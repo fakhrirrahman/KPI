@@ -103,15 +103,23 @@ kpi/
 │
 ├── components/                   # Komponen UI lintas route
 │   ├── ui/                       # Komponen primitif shadcn/ui (button, card, field, input, label, sidebar, ...)
-│   ├── features/                 # Komponen spesifik domain/fitur
+│   ├── features/                 # Komponen spesifik domain/fitur (modular per fitur)
 │   │   ├── auth/
+│   │   │   ├── AccessDenied.tsx  # Tampilan 403 bersama untuk halaman terproteksi RBAC
 │   │   │   ├── Can.tsx           # Helper UI kondisional berbasis RBAC permission
 │   │   │   ├── LoginForm.tsx     # Form login berbasis shadcn login-03
 │   │   │   └── RegisterForm.tsx  # Form registrasi akun baru
 │   │   ├── roles/
-│   │   │   └── RolesManager.tsx  # UI manajemen Role & matriks Permission (/roles)
+│   │   │   ├── RolesWorkspace.tsx    # Orkestrator halaman /roles
+│   │   │   ├── RoleListNav.tsx       # Panel daftar role (split-pane kiri)
+│   │   │   ├── PermissionMatrix.tsx  # Matriks permission + Switch (split-pane kanan)
+│   │   │   └── CreateRoleDialog.tsx  # Modal buat role baru
 │   │   └── users/
-│   │       └── UsersManager.tsx  # UI manajemen User, tambah user & assign role (/users)
+│   │       ├── UsersWorkspace.tsx    # Orkestrator halaman /users
+│   │       ├── UsersTable.tsx        # Tabel user + filter pencarian & role
+│   │       ├── RoleCheckboxList.tsx  # Multi-select role bersama (Checkbox)
+│   │       ├── CreateUserDialog.tsx  # Modal tambah user baru
+│   │       └── EditUserDialog.tsx    # Modal edit profil, status & role user
 │   └── layouts/                  # Komponen layout bersama
 │       ├── AppSidebar.tsx        # Sidebar utama dashboard berbasis shadcn/ui Sidebar
 │       ├── ModeToggle.tsx        # Switcher Light / Dark / System (next-themes)
@@ -150,7 +158,7 @@ kpi/
 │
 ├── public/                       # Static assets
 │   ├── images/
-│   └── fonts/                    # Self-hosted variable fonts (Geist Mono & Geist via next/font/local)
+│   └── fonts/                    # Self-hosted fonts (Poppins untuk UI/heading & Geist Mono untuk mono/angka via next/font/local)
 │
 ├── proxy.ts                      # Request proxy (pengganti middleware.ts di Next.js 16)
 ├── prisma.config.ts              # Konfigurasi CLI Prisma 8 (contract path & DATABASE_URL)
