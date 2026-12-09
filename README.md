@@ -77,9 +77,10 @@ kpi/
 │   └── not-found.tsx             # Halaman 404
 │
 ├── components/                   # Komponen UI lintas route
-│   ├── ui/                       # Komponen primitif shadcn/ui (button, card, input, label, ...)
+│   ├── ui/                       # Komponen primitif shadcn/ui (button, card, input, label, sidebar, ...)
 │   ├── features/                 # Komponen spesifik domain/fitur (auth/, dashboard/, kpi/, dll.)
-│   └── layouts/                  # Komponen layout bersama (Sidebar, Header, DashboardShell)
+│   └── layouts/                  # Komponen layout bersama
+│       └── AppSidebar.tsx        # Sidebar utama dashboard berbasis shadcn/ui Sidebar
 │
 ├── lib/                          # Inti aplikasi (server logic, DB, validasi, utilitas)
 │   ├── actions/                  # Server Actions ("use server"), dipisah per domain
@@ -98,6 +99,7 @@ kpi/
 │   └── contract.d.ts             # TypeScript types (generated, commit ke git)
 │
 ├── hooks/                        # Custom React hooks (client-side)
+│   └── use-mobile.ts             # Deteksi viewport mobile (dibutuhkan shadcn Sidebar)
 ├── stores/                       # Client-side UI state (Zustand / Jotai) — BUKAN server state
 ├── types/                        # Global TypeScript type definitions
 │   └── index.ts
@@ -109,7 +111,7 @@ kpi/
 │
 ├── public/                       # Static assets
 │   ├── images/
-│   └── fonts/
+│   └── fonts/                    # Self-hosted variable fonts (Geist Mono & Geist via next/font/local)
 │
 ├── proxy.ts                      # Request proxy (pengganti middleware.ts di Next.js 16)
 ├── prisma.config.ts              # Konfigurasi CLI Prisma 8 (contract path & DATABASE_URL)
@@ -117,6 +119,7 @@ kpi/
 ├── next.config.ts                # Konfigurasi Next.js (cacheComponents, partialPrefetching)
 ├── tsconfig.json                 # Konfigurasi TypeScript (alias @/* -> ./*)
 ├── eslint.config.mjs             # Konfigurasi ESLint
+├── AGENTS.md                     # Aturan & guardrails untuk AI coding agent
 └── .env.example                  # Template environment variables
 ```
 
@@ -160,11 +163,12 @@ const user = await db.orm.public.User
 
 ### 3. Workflow shadcn/ui (Tailwind CSS v4)
 - Konfigurasi ada di `components.json` (preset `base-nova`, icon `lucide`, CSS variables di `app/globals.css`).
-- Komponen dasar yang sudah terpasang: `button`, `card`, `input`, `label`.
+- Komponen dasar yang sudah terpasang: `button`, `card`, `input`, `label`, `sidebar`, `sheet`, `tooltip`, `separator`, `skeleton`, `toast`.
+- Sidebar dashboard sudah diimplementasikan di `components/layouts/AppSidebar.tsx` dan dipasang pada `app/(dashboard)/layout.tsx` (dengan `TooltipProvider` dan `Toaster` di `app/layout.tsx`).
 - Untuk menambah komponen baru:
 
 ```bash
-bunx shadcn@latest add dialog table badge form
+bunx --bun shadcn@latest add dialog table badge form
 ```
 
 ### 4. Server Components vs Client Components

@@ -36,3 +36,82 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+---
+
+# Project Guidelines & Guardrails (`kpi`)
+
+Follow these rules strictly on every task so architecture, styling, database access, and conventions stay consistent.
+
+## 1. Tech Stack & Package Manager
+
+- **Package manager:** Always use **Bun** (`bun add`, `bunx --bun`, `bun run ...`). Never use `npm`, `yarn`, or `pnpm`.
+- **Core stack:**
+  - Next.js `16.5.x` (App Router, Turbopack, `cacheComponents: true`, `partialPrefetching: true`)
+  - React `19.x` + TypeScript `5.x` (`strict: true`)
+  - Tailwind CSS `v4` (`@tailwindcss/turbopack`, CSS-first config in `app/globals.css`)
+  - shadcn/ui (`base-nova` preset on `@base-ui/react`)
+  - Icons: `lucide-react`
+  - Database: PostgreSQL (`>= 15`) + **Prisma ORM 8** (`@prisma/orm-postgres`, `pg`)
+
+## 2. Folder Structure & Dependency Boundaries
+
+- All source folders live at the **project root** (NO `src/` folder, NO legacy `pages/` router). Path alias `@/*` resolves to `./*`.
+- Keep imports strictly **one-way**:
+  `app/ -> components/ -> lib/ -> prisma/` (and `agents/ -> lib/`)
+- Never import from `app/` or `components/` inside `lib/`.
+- Placement rules:
+  - `app/`: Routing files only (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`). Keep route files thin — do not put raw DB queries or heavy business logic in `page.tsx`. Use route groups `(auth)`, `(dashboard)` and private `_components/` for single-route colocation.
+  - `components/ui/`: Managed exclusively by shadcn/ui CLI (`bunx --bun shadcn@latest add <name>`).
+  - `components/features/<domain>/`: Domain/feature components grouped by feature.
+  - `components/layouts/`: Shared layout components (e.g., `AppSidebar.tsx`).
+  - `lib/actions/<domain>.ts`: Server Actions (`"use server"`).
+  - `lib/db/prisma.ts`: Singleton Prisma 8 client (`db`).
+  - `lib/db/queries/<domain>.ts`: Reusable Data Access Layer queries (`React.cache()`).
+  - `lib/auth/`: Auth config and session helpers.
+  - `lib/validations/`: Input validation schemas (e.g., Zod).
+  - `lib/utils.ts`: Shared `cn` and pure utilities (do NOT create a `lib/utils/` folder).
+  - `hooks/` & `stores/`: Strictly client-side (`stores/` is for client UI state only — never store database/server state in Zustand/Jotai).
+  - `prisma/`: `contract.prisma` (editable schema), `contract.json` & `contract.d.ts` (generated).
+  - `agents/`: AI/LLM prompts, tools, and workflows (do not scatter LLM calls across route handlers).
+  - `proxy.ts`: Next.js 16 request proxy (NEVER create `middleware.ts`).
+
+## 3. UI, Typography, Icons & Toast Conventions
+
+- **shadcn/ui (`base-nova` / Base UI):**
+  - Always add primitives via `bunx --bun shadcn@latest add <component>` instead of hand-rolling duplicates.
+  - Base UI uses the `render` prop for composition (e.g., `render={<Link href="/dashboard" />}`) — **NEVER** use Radix's `asChild` prop.
+- **Sidebar:** Dashboard routes under `app/(dashboard)/` use shadcn `Sidebar` via `components/layouts/AppSidebar.tsx` and `app/(dashboard)/layout.tsx` (with `<TooltipProvider>` in `app/layout.tsx`).
+- **Font:** Primary app font is **Geist Mono** (self-hosted `.woff2` variable fonts in `public/fonts/`, loaded via `next/font/local` in `app/layout.tsx`, `--font-geist-mono` mapped to `--font-mono`, applied on `html` in `app/globals.css`). Do not switch back to `next/font/google` or override pages/containers back to `font-sans` unless explicitly requested.
+- **Icons:** Use **`lucide-react`** exclusively. Do not install or import other icon libraries.
+- **Toast / Notifications:** Use the installed shadcn Base UI toast from `@/components/ui/toast` (`toast.add({ title, description, type })` or `toast.promise(...)`), mounted globally via `<Toaster>` in `app/layout.tsx`. Do not install `sonner` or other toast libraries unless explicitly requested.
+- **Tailwind CSS v4:** Configure theme tokens in `app/globals.css` (`@theme inline`). Do not create `tailwind.config.ts` or `tailwind.config.js`.
+
+## 4. Next.js 16 & React 19 Rules
+
+- Every component is a **Server Component by default**. Push `"use client"` down to the smallest interactive leaf component.
+- Always `await` dynamic request APIs: `await params`, `await searchParams`, `await cookies()`, `await headers()`.
+- `cacheComponents: true` is enabled in `next.config.ts`:
+  - Caching is opt-in via `"use cache"`.
+  - **NEVER** use removed route segment configs (`export const dynamic`, `export const revalidate`, `export const fetchCache`).
+- `error.tsx` uses `{ error: unknown; retry: () => void }` (not `reset`).
+- Respect React 19 ESLint rules (no synchronous `setState` inside `useEffect`; use `useSyncExternalStore` for external browser subscriptions).
+- Use **Server Actions** (`lib/actions/`) for internal mutations; use **Route Handlers** (`app/api/`) only for webhooks, OAuth callbacks, streaming, file downloads, healthchecks, or external API consumers.
+- Keep `proxy.ts` lightweight (redirects, headers, optimistic cookie checks only — never DB queries or full session validation).
+
+## 5. Prisma ORM 8 (PostgreSQL) Rules
+
+- This project uses **Prisma ORM 8** (`@prisma/orm-postgres` + `pg`) — **NOT** Prisma 6/7 (`@prisma/client`).
+- Edit models in `prisma/contract.prisma` (configured in `prisma.config.ts`).
+- After every schema change, run `bun run contract:emit` to regenerate `prisma/contract.json` and `prisma/contract.d.ts` (commit both; never edit generated files manually).
+- **NEVER** run `prisma generate` (removed in Prisma 8). Use `bun run contract:emit` and `bun prisma db init`.
+- Always import the singleton `db` from `@/lib/db/prisma` and query via `db.orm.public.<Model>...` inside `lib/db/queries/` or `lib/actions/`. Never instantiate `postgres(...)` inside route files.
+
+## 6. Security & Verification
+
+- Never prefix secrets (`DATABASE_URL`, API keys, auth secrets) with `NEXT_PUBLIC_`. Document new env var keys in `.env.example` (never commit `.env`).
+- Always check **both authentication and authorization (ownership/role)** inside every Server Action and Route Handler, validate client input on the server, and return minimal DTOs (never raw sensitive DB rows).
+- Before finishing any code change, run and ensure all pass with 0 errors:
+  1. `bun run lint`
+  2. `bunx tsc --noEmit`
+  3. `bun run build` (and `bun run contract:emit` if `prisma/contract.prisma` changed)
