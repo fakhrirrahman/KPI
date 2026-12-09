@@ -12,9 +12,11 @@
         "@prisma/orm-target-postgres": "8.0.0-rc.28",
         "@prisma/orm-toolchain": "8.0.0-rc.28",
         "@types/pg": "^8.20.0",
+        "bcryptjs": "^3.0.3",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
         "dotenv": "^18.0.10",
+        "jose": "^6.3.1",
         "lucide-react": "^1.89.0",
         "next": "16.5.1",
         "next-themes": "^0.4.6",
@@ -717,6 +719,8 @@
     "bare-url": ["bare-url@2.7.0", "", { "dependencies": { "bare-buffer": "^3.0.0", "bare-path": "^3.0.0" } }, "sha512-48b3W9LRAceBrmsMr5IbSyC1MedLDfhOUOmpnBhCBNCPskfFf+2Ruo0uGn17BxfLTjBavg4bfAOZKRXWRAF1gg=="],
 
     "baseline-browser-mapping": ["baseline-browser-mapping@2.11.43", "", { "bin": { "baseline-browser-mapping": "dist/cli.cjs" } }, "sha512-eIcauK+vxL4+QPckplIkzxBlJtVec3UlcoOQJIDr43rq+SmUTdfw/qzGx7MqjBYoE5VbwyZU4QYP7qlm9wI+9w=="],
+
+    "bcryptjs": ["bcryptjs@3.0.3", "", { "bin": { "bcrypt": "bin/bcrypt" } }, "sha512-GlF5wPWnSa/X5LKM1o0wz0suXIINz1iHRLvTS+sLyi7XPbe5ycmYI3DlZqVGZZtDgl4DmasFg7gOB3JYbphV5g=="],
 
     "better-result": ["better-result@2.10.0", "", {}, "sha512-oQhh0y1qo2/ZKdAAEvHZAqKKiHOFU5k/bW96fE2ScgQOVkJRiHwB+nOS1SgFsYqRlxMDWvefXi9Q3px7QvgNDw=="],
 

@@ -1,20 +1,65 @@
 // use prisma-8
 
 model User {
-  id        Int                @id @default(autoincrement())
-  email     String             @unique
-  username  String?
-  name      String?
-  posts     Post[]
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+  id           Int                @id @default(autoincrement())
+  email        String             @unique
+  username     String?            @unique
+  name         String?
+  passwordHash String
+  isActive     Boolean            @default(true)
+  roles        UserRole[]
+  posts        Post[]
+  createdAt    DateTime           @default(now()) @onCreate(now())
+  updatedAt    temporal.UpdatedAt
+}
+
+model Role {
+  id          Int                @id @default(autoincrement())
+  code        String             @unique
+  name        String
+  description String?
+  isSystem    Boolean            @default(false)
+  users       UserRole[]
+  permissions RolePermission[]
+  createdAt   DateTime           @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique
+  resource    String
+  action      String
+  description String?
+  roles       RolePermission[]
+  createdAt   DateTime         @default(now()) @onCreate(now())
+}
+
+model UserRole {
+  userId     Int
+  roleId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now()) @onCreate(now())
+
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  assignedAt   DateTime   @default(now()) @onCreate(now())
+
+  @@id([roleId, permissionId])
 }
 
 model Post {
   id        Int                @id @default(autoincrement())
   title     String
   content   String?
-  author    User               @relation(fields: [authorId], references: [id])
+  author    User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
   authorId  Int
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt

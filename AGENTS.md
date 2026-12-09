@@ -69,15 +69,15 @@ Follow these rules strictly on every task so architecture, styling, database acc
   - `lib/actions/<domain>.ts`: Server Actions (`"use server"`). Use shared response/validation helpers from `lib/actions/helpers.ts` (`ActionResult`, `actionSuccess`, `actionError`, `validateActionInput`) — keep `helpers.ts` without `"use server"`.
   - `lib/db/prisma.ts`: Singleton Prisma 8 client (`db`).
   - `lib/db/queries/<domain>.ts`: Reusable Data Access Layer queries (`React.cache()`).
-  - `lib/auth/`: Auth config and session helpers.
+  - `lib/auth/`: JWT auth (`jose` HS256 in `jwt.ts`), password hashing (`bcryptjs` in `password.ts`), dynamic RBAC constants (`PERMISSIONS`, `DEFAULT_ROLES`, `SUPERADMIN_ROLE_CODE` in `permissions.ts`), live RBAC resolver/predicates (`getUserAccess`, `getCurrentUserAccess`, `hasPermission` in `rbac.ts`), and cookie/session helpers (`session.ts`).
   - `lib/validations/`: Input validation schemas using **Zod v4** (`z.email()`, `z.url()`, `z.flattenError()`).
-  - `lib/env.ts`: Validated server/public environment variables (`getServerEnv()`, `publicEnv`).
+  - `lib/env.ts`: Validated server/JWT/public environment variables (`getServerEnv()`, `getJwtEnv()`, `publicEnv`).
   - `lib/utils.ts`: Shared `cn` and pure utilities (do NOT create a `lib/utils/` folder).
   - `hooks/` & `stores/`: Strictly client-side (`stores/` is for client UI state only — never store database/server state in Zustand/Jotai).
   - `app/api/`: Per-feature REST API backend using the **Repository Pattern** with a single centralized route registry (do NOT create a separate root `server/` folder):
     - `app/api/[[...route]]/route.ts`: Single catch-all Route Handler forwarding `GET`/`POST`/`PUT`/`PATCH`/`DELETE` to `app/api/_http/router.ts`.
     - `app/api/routes.ts`: **Single central route file** that imports and spreads each feature's routes (`...userRoutes`, `...kpiRoutes`, etc.).
-    - `app/api/_http/`: Shared HTTP core (`errors.ts`, `response.ts`, `router.ts`).
+    - `app/api/_http/`: Shared HTTP core (`auth.ts` with `requireApiAuth`, `requireApiPermission`, `requireApiAnyPermission`, `requireApiAllPermissions`, `errors.ts`, `response.ts`, `router.ts`).
     - `app/api/<feature>/`: One folder per API feature (e.g., `app/api/users/`, `app/api/kpi/`), containing layer subfolders (and **NO** `route.ts` inside feature folders):
       - `routes/<feature>.routes.ts`: Feature route definitions (`ApiRoute[]`) mapping `{ method, path, handler }` to its controller.
       - `payload/<feature>.payload.ts`: Zod v4 request schemas + response DTOs (`to*Dto`).

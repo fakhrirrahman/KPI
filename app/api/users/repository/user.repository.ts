@@ -1,43 +1,102 @@
 import { db } from "@/lib/db/prisma";
-import type {
-  CreateUserPayload,
-  UpdateUserPayload,
-} from "@/app/api/users/payload/user.payload";
 
 export const userRepository = {
   async findAll() {
-    return db.orm.public.User.all();
+    return db.orm.public.User.include("roles", (ur) => ur.include("role")).all();
   },
 
   async findById(id: number) {
-    return db.orm.public.User.first({ id });
+    return db.orm.public.User.where({ id })
+      .include("roles", (ur) => ur.include("role"))
+      .first();
   },
 
   async findByEmail(email: string) {
-    return db.orm.public.User.first({ email });
+    return db.orm.public.User.first({ email: email.toLowerCase() });
   },
 
-  async create(payload: CreateUserPayload) {
-    return db.orm.public.User.create({
-      email: payload.email,
-      username: payload.username ?? null,
-      name: payload.name ?? null,
+  async findByUsername(username: string) {
+    return db.orm.public.User.first({ username });
+  },
+
+  async findAllRoles() {
+    return db.orm.public.Role.all();
+  },
+
+  async create(input: {
+    email: string;
+    username: string | null;
+    name: string | null;
+    passwordHash: string;
+    isActive: boolean;
+    roleIds: number[];
+  }) {
+    const created = await db.orm.public.User.create({
+      email: input.email.toLowerCase(),
+      username: input.username,
+      name: input.name,
+      passwordHash: input.passwordHash,
+      isActive: input.isActive,
     });
+
+    for (const roleId of input.roleIds) {
+      await db.orm.public.UserRole.create({
+        userId: created.id,
+        roleId,
+      });
+    }
+
+    return userRepository.findById(created.id);
   },
 
-  async update(id: number, payload: UpdateUserPayload) {
+  async update(
+    id: number,
+    input: {
+      email?: string;
+      username?: string | null;
+      name?: string | null;
+      passwordHash?: string;
+      isActive?: boolean;
+      roleIds?: number[];
+    }
+  ) {
     const data: {
       email?: string;
       username?: string | null;
       name?: string | null;
+      passwordHash?: string;
+      isActive?: boolean;
     } = {};
 
-    if (payload.email !== undefined) data.email = payload.email;
-    if (payload.username !== undefined) data.username = payload.username;
-    if (payload.name !== undefined) data.name = payload.name;
+    if (input.email !== undefined) data.email = input.email.toLowerCase();
+    if (input.username !== undefined) data.username = input.username;
+    if (input.name !== undefined) data.name = input.name;
+    if (input.passwordHash !== undefined) data.passwordHash = input.passwordHash;
+    if (input.isActive !== undefined) data.isActive = input.isActive;
 
-    await db.orm.public.User.where({ id }).update(data);
-    return db.orm.public.User.first({ id });
+    if (Object.keys(data).length > 0) {
+      await db.orm.public.User.where({ id }).update(data);
+    }
+
+    if (input.roleIds !== undefined) {
+      await userRepository.replaceRoles(id, input.roleIds);
+    }
+
+    return userRepository.findById(id);
+  },
+
+  async replaceRoles(userId: number, roleIds: number[]) {
+    await db.orm.public.UserRole.where({ userId }).delete();
+
+    const uniqueRoleIds = Array.from(new Set(roleIds));
+    for (const roleId of uniqueRoleIds) {
+      await db.orm.public.UserRole.create({
+        userId,
+        roleId,
+      });
+    }
+
+    return userRepository.findById(userId);
   },
 
   async remove(id: number) {

@@ -29,13 +29,16 @@ Aplikasi full-stack berbasis **Next.js 16 (App Router)**, **React 19**, **TypeSc
 
    ```env
    DATABASE_URL="postgresql://user:password@localhost:5432/mydb"
+   JWT_SECRET="replace-with-at-least-32-chars-random-secret-key"
+   JWT_EXPIRES_IN="7d"
    ```
 
-3. **Inisialisasi database & jalankan dev server:**
+3. **Inisialisasi database, jalankan seeder SUPERADMIN, & dev server:**
 
    ```bash
-   bun prisma contract emit   # Emit contract.json & contract.d.ts dari prisma/contract.prisma
+   bun run contract:emit      # Emit contract.json & contract.d.ts dari prisma/contract.prisma
    bun prisma db init         # Buat tabel di database PostgreSQL
+   bun run db:seed            # Seed akun awal SUPERADMIN (idempotent)
    bun dev                    # Jalankan development server di http://localhost:3000
    ```
 
@@ -48,8 +51,9 @@ bun start                  # Start production server
 bun run lint               # ESLint check
 bun run contract:emit      # Regenerate prisma/contract.json & prisma/contract.d.ts
 bun prisma db init         # Sync / inisialisasi tabel ke PostgreSQL
+bun run db:seed            # Jalankan seeder SUPERADMIN (prisma/seed.ts)
 bun prisma migration status # Cek status migrasi
-bunx shadcn@latest add <component> # Tambah komponen shadcn/ui ke components/ui/
+bunx --bun shadcn@latest add <component> # Tambah komponen shadcn/ui ke components/ui/
 ```
 
 ---
@@ -65,12 +69,22 @@ kpi/
 │   │   └── layout.tsx            # Layout khusus halaman auth (minimal, tanpa sidebar)
 │   ├── (dashboard)/              # Route group aplikasi terautentikasi
 │   │   ├── dashboard/page.tsx    # /dashboard
+│   │   ├── users/page.tsx        # /users (manajemen pengguna & assign multi-role)
+│   │   ├── roles/page.tsx        # /roles (manajemen Role & Permission RBAC)
 │   │   ├── settings/page.tsx     # /settings
-│   │   └── layout.tsx            # Layout dashboard (sidebar, navbar)
+│   │   └── layout.tsx            # Layout dashboard (verifikasi sesi, RBAC sidebar, navbar)
 │   ├── api/                      # REST API per-fitur dengan Repository Pattern
 │   │   ├── [[...route]]/route.ts # 1 Catch-all Route Handler -> dispatch ke routes.ts
 │   │   ├── routes.ts             # 1 FILE PUSAT: gabungkan route dari tiap fitur (...*Routes)
-│   │   ├── _http/                # Core HTTP (errors.ts, response.ts, router.ts)
+│   │   ├── _http/                # Core HTTP (auth.ts, errors.ts, response.ts, router.ts)
+│   │   ├── auth/                 # Fitur Auth JWT (login, register, logout, me)
+│   │   │   ├── routes/auth.routes.ts
+│   │   │   ├── controller/auth.controller.ts
+│   │   │   ├── service/auth.service.ts
+│   │   │   ├── repository/auth.repository.ts
+│   │   │   └── payload/auth.payload.ts
+│   │   ├── roles/                # Fitur RBAC Roles (CRUD role + sync permissions)
+│   │   ├── permissions/          # Fitur RBAC Permissions (daftar permission terkelompok)
 │   │   ├── health/
 │   │   │   ├── routes/health.routes.ts
 │   │   │   └── controller/health.controller.ts
@@ -90,8 +104,14 @@ kpi/
 ├── components/                   # Komponen UI lintas route
 │   ├── ui/                       # Komponen primitif shadcn/ui (button, card, field, input, label, sidebar, ...)
 │   ├── features/                 # Komponen spesifik domain/fitur
-│   │   └── auth/
-│   │       └── LoginForm.tsx     # Form login berbasis shadcn login-03
+│   │   ├── auth/
+│   │   │   ├── Can.tsx           # Helper UI kondisional berbasis RBAC permission
+│   │   │   ├── LoginForm.tsx     # Form login berbasis shadcn login-03
+│   │   │   └── RegisterForm.tsx  # Form registrasi akun baru
+│   │   ├── roles/
+│   │   │   └── RolesManager.tsx  # UI manajemen Role & matriks Permission (/roles)
+│   │   └── users/
+│   │       └── UsersManager.tsx  # UI manajemen User, tambah user & assign role (/users)
 │   └── layouts/                  # Komponen layout bersama
 │       ├── AppSidebar.tsx        # Sidebar utama dashboard berbasis shadcn/ui Sidebar
 │       ├── ModeToggle.tsx        # Switcher Light / Dark / System (next-themes)
@@ -112,9 +132,10 @@ kpi/
 │   └── utils.ts                  # Helper `cn` untuk shadcn/ui & utilitas umum
 │
 ├── prisma/                       # Prisma ORM 8 Data Contract (PostgreSQL)
-│   ├── contract.prisma           # Definisi model/tabel (edit file ini)
+│   ├── contract.prisma           # Definisi model/tabel RBAC (User, Role, Permission, UserRole, RolePermission)
 │   ├── contract.json             # Compiled contract (generated, commit ke git)
-│   └── contract.d.ts             # TypeScript types (generated, commit ke git)
+│   ├── contract.d.ts             # TypeScript types (generated, commit ke git)
+│   └── seed.ts                   # Seeder RBAC (default permissions, 4 roles, & superadmin via `bun run db:seed`)
 │
 ├── hooks/                        # Custom React hooks (client-side)
 │   └── use-mobile.ts             # Deteksi viewport mobile (dibutuhkan shadcn Sidebar)
