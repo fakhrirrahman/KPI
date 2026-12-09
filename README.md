@@ -67,8 +67,19 @@ kpi/
 │   │   ├── dashboard/page.tsx    # /dashboard
 │   │   ├── settings/page.tsx     # /settings
 │   │   └── layout.tsx            # Layout dashboard (sidebar, navbar)
-│   ├── api/                      # Route Handlers (webhook, streaming, API eksternal)
-│   │   └── health/route.ts       # GET /api/health
+│   ├── api/                      # REST API per-fitur dengan Repository Pattern
+│   │   ├── [[...route]]/route.ts # 1 Catch-all Route Handler -> dispatch ke routes.ts
+│   │   ├── routes.ts             # 1 FILE PUSAT: gabungkan route dari tiap fitur (...*Routes)
+│   │   ├── _http/                # Core HTTP (errors.ts, response.ts, router.ts)
+│   │   ├── health/
+│   │   │   ├── routes/health.routes.ts
+│   │   │   └── controller/health.controller.ts
+│   │   └── users/                # Contoh fitur API lengkap (pola tiap fitur baru)
+│   │       ├── routes/user.routes.ts
+│   │       ├── controller/user.controller.ts
+│   │       ├── service/user.service.ts
+│   │       ├── repository/user.repository.ts
+│   │       └── payload/user.payload.ts
 │   ├── globals.css               # Global styles, Tailwind CSS v4 & tema CSS variables shadcn/ui
 │   ├── layout.tsx                # Root layout
 │   ├── page.tsx                  # Homepage (/)
@@ -77,20 +88,27 @@ kpi/
 │   └── not-found.tsx             # Halaman 404
 │
 ├── components/                   # Komponen UI lintas route
-│   ├── ui/                       # Komponen primitif shadcn/ui (button, card, input, label, sidebar, ...)
-│   ├── features/                 # Komponen spesifik domain/fitur (auth/, dashboard/, kpi/, dll.)
+│   ├── ui/                       # Komponen primitif shadcn/ui (button, card, field, input, label, sidebar, ...)
+│   ├── features/                 # Komponen spesifik domain/fitur
+│   │   └── auth/
+│   │       └── LoginForm.tsx     # Form login berbasis shadcn login-03
 │   └── layouts/                  # Komponen layout bersama
-│       └── AppSidebar.tsx        # Sidebar utama dashboard berbasis shadcn/ui Sidebar
+│       ├── AppSidebar.tsx        # Sidebar utama dashboard berbasis shadcn/ui Sidebar
+│       ├── ModeToggle.tsx        # Switcher Light / Dark / System (next-themes)
+│       └── ThemeProvider.tsx     # Wrapper next-themes ThemeProvider
 │
 ├── lib/                          # Inti aplikasi (server logic, DB, validasi, utilitas)
 │   ├── actions/                  # Server Actions ("use server"), dipisah per domain
+│   │   └── helpers.ts            # Shared ActionResult & validasi Zod (tanpa "use server")
 │   ├── api/                      # API client wrapper (untuk panggilan dari Client Component)
 │   ├── db/                       # Layer database
 │   │   ├── prisma.ts             # Singleton Prisma 8 Postgres client (HMR-safe)
 │   │   └── queries/              # Reusable DB query functions / Data Access Layer
 │   │       └── users.ts          # Contoh query Prisma 8 dengan React cache()
 │   ├── auth/                     # Konfigurasi autentikasi & helper sesi
-│   ├── validations/              # Schema validasi (Zod/Valibot)
+│   ├── validations/              # Schema validasi Zod v4
+│   │   └── auth.ts               # Contoh schema login & register
+│   ├── env.ts                    # Validasi environment variables (Zod)
 │   └── utils.ts                  # Helper `cn` untuk shadcn/ui & utilitas umum
 │
 ├── prisma/                       # Prisma ORM 8 Data Contract (PostgreSQL)
@@ -132,8 +150,12 @@ Jaga alur import tetap satu arah agar batas server/client dan arsitektur tetap b
 
 ```text
 app/  ──▶  components/  ──▶  lib/  ──▶  prisma/
-                              ▲
-agents/ ──────────────────────┘
+ │                            ▲
+ ├──▶ app/api/routes.ts ──▶ <fitur>/routes/ ──▶ <fitur>/controller/ ──▶ <fitur>/service/ ──▶ <fitur>/repository/ ──┘
+ │                                                  │                       │                     │
+ │                                                  └───────────────────────┴─────────────────────┴──▶ <fitur>/payload/
+ │
+agents/ ────────────────────────────────────────────────────────────────────────────────────────────────────────────▶ lib/
 ```
 
 - **`app/`**: Tipis dan fokus pada orkestrasi route (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`). Jangan menaruh query DB mentah atau bisnis logic berat langsung di `page.tsx`.
@@ -163,7 +185,8 @@ const user = await db.orm.public.User
 
 ### 3. Workflow shadcn/ui (Tailwind CSS v4)
 - Konfigurasi ada di `components.json` (preset `base-nova`, icon `lucide`, CSS variables di `app/globals.css`).
-- Komponen dasar yang sudah terpasang: `button`, `card`, `input`, `label`, `sidebar`, `sheet`, `tooltip`, `separator`, `skeleton`, `toast`.
+- Komponen dasar yang sudah terpasang: `button`, `card`, `dropdown-menu`, `field`, `input`, `label`, `sidebar`, `sheet`, `tooltip`, `separator`, `skeleton`, `toast` (plus block `login-03` di `components/features/auth/LoginForm.tsx`).
+- Dark mode menggunakan `next-themes` (`ThemeProvider` di `app/layout.tsx` dengan `attribute="class"`, dan `ModeToggle` di header `app/(dashboard)/layout.tsx`).
 - Sidebar dashboard sudah diimplementasikan di `components/layouts/AppSidebar.tsx` dan dipasang pada `app/(dashboard)/layout.tsx` (dengan `TooltipProvider` dan `Toaster` di `app/layout.tsx`).
 - Untuk menambah komponen baru:
 
@@ -182,8 +205,16 @@ bunx --bun shadcn@latest add dialog table badge form
   - Awali file dengan `"use server"`.
   - Selalu lakukan: **cek autentikasi & otorisasi** → **validasi input (Zod)** → **mutasi via `db`** → **invalidasi cache (`revalidatePath` / `revalidateTag` / `updateTag`)**.
   - Kembalikan hanya data minimal yang dibutuhkan UI (jangan kembalikan raw DB record sensitif).
-- **Route Handlers (`app/api/**/route.ts`)**:
-  - Gunakan hanya untuk kebutuhan HTTP eksplisit: webhook, callback OAuth, streaming AI response, export file (CSV/PDF), healthcheck, atau API untuk client eksternal.
+- **Route Handlers (`app/api/`):**
+  - Seluruh REST API menggunakan **Repository Pattern per fitur** di `app/api/<nama-fitur>/` dan **1 file route pusat** di `app/api/routes.ts` (dijalankan oleh `app/api/[[...route]]/route.ts`).
+  - Alur membuat fitur API baru (misal `kpi`):
+    1. Buat folder `app/api/kpi/` dengan subfolder:
+       - `payload/kpi.payload.ts` (Zod v4 schema + DTO)
+       - `repository/kpi.repository.ts` (query Prisma 8)
+       - `service/kpi.service.ts` (business logic & `AppError`)
+       - `controller/kpi.controller.ts` (parse request → panggil service → `ok()`/`created()`)
+       - `routes/kpi.routes.ts` (daftar endpoint fitur `kpi` → `kpiController`)
+    2. Cukup panggil & spread `...kpiRoutes` di `app/api/routes.ts` (jangan buat `route.ts` baru di dalam folder fitur).
 
 ### 6. Data Fetching & Caching di Next.js 16
 - Project ini mengaktifkan `cacheComponents: true` dan `partialPrefetching: true` di `next.config.ts`.

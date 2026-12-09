@@ -58,20 +58,32 @@ Follow these rules strictly on every task so architecture, styling, database acc
 
 - All source folders live at the **project root** (NO `src/` folder, NO legacy `pages/` router). Path alias `@/*` resolves to `./*`.
 - Keep imports strictly **one-way**:
-  `app/ -> components/ -> lib/ -> prisma/` (and `agents/ -> lib/`)
+  - UI/App: `app/ -> components/ -> lib/ -> prisma/` (and `agents/ -> lib/`)
+  - REST API (Per-Feature Repository Pattern): `app/api/[[...route]]/route.ts -> app/api/routes.ts -> app/api/<feature>/routes/ -> app/api/<feature>/controller/ -> app/api/<feature>/service/ -> app/api/<feature>/repository/ -> lib/db/prisma.ts` (all feature layers may import DTOs/schemas from `app/api/<feature>/payload/` and shared HTTP helpers from `app/api/_http/`)
 - Never import from `app/` or `components/` inside `lib/`.
 - Placement rules:
   - `app/`: Routing files only (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`). Keep route files thin — do not put raw DB queries or heavy business logic in `page.tsx`. Use route groups `(auth)`, `(dashboard)` and private `_components/` for single-route colocation.
   - `components/ui/`: Managed exclusively by shadcn/ui CLI (`bunx --bun shadcn@latest add <name>`).
   - `components/features/<domain>/`: Domain/feature components grouped by feature.
   - `components/layouts/`: Shared layout components (e.g., `AppSidebar.tsx`).
-  - `lib/actions/<domain>.ts`: Server Actions (`"use server"`).
+  - `lib/actions/<domain>.ts`: Server Actions (`"use server"`). Use shared response/validation helpers from `lib/actions/helpers.ts` (`ActionResult`, `actionSuccess`, `actionError`, `validateActionInput`) — keep `helpers.ts` without `"use server"`.
   - `lib/db/prisma.ts`: Singleton Prisma 8 client (`db`).
   - `lib/db/queries/<domain>.ts`: Reusable Data Access Layer queries (`React.cache()`).
   - `lib/auth/`: Auth config and session helpers.
-  - `lib/validations/`: Input validation schemas (e.g., Zod).
+  - `lib/validations/`: Input validation schemas using **Zod v4** (`z.email()`, `z.url()`, `z.flattenError()`).
+  - `lib/env.ts`: Validated server/public environment variables (`getServerEnv()`, `publicEnv`).
   - `lib/utils.ts`: Shared `cn` and pure utilities (do NOT create a `lib/utils/` folder).
   - `hooks/` & `stores/`: Strictly client-side (`stores/` is for client UI state only — never store database/server state in Zustand/Jotai).
+  - `app/api/`: Per-feature REST API backend using the **Repository Pattern** with a single centralized route registry (do NOT create a separate root `server/` folder):
+    - `app/api/[[...route]]/route.ts`: Single catch-all Route Handler forwarding `GET`/`POST`/`PUT`/`PATCH`/`DELETE` to `app/api/_http/router.ts`.
+    - `app/api/routes.ts`: **Single central route file** that imports and spreads each feature's routes (`...userRoutes`, `...kpiRoutes`, etc.).
+    - `app/api/_http/`: Shared HTTP core (`errors.ts`, `response.ts`, `router.ts`).
+    - `app/api/<feature>/`: One folder per API feature (e.g., `app/api/users/`, `app/api/kpi/`), containing layer subfolders (and **NO** `route.ts` inside feature folders):
+      - `routes/<feature>.routes.ts`: Feature route definitions (`ApiRoute[]`) mapping `{ method, path, handler }` to its controller.
+      - `payload/<feature>.payload.ts`: Zod v4 request schemas + response DTOs (`to*Dto`).
+      - `repository/<feature>.repository.ts`: Prisma 8 DB access ONLY (`db.orm.public.<Model>...`).
+      - `service/<feature>.service.ts`: Business logic, authorization/ownership checks, domain errors (`AppError` subclasses from `app/api/_http/errors.ts`).
+      - `controller/<feature>.controller.ts`: HTTP parsing (`parseJsonBody`, `parsePositiveIntParam`) -> call service -> formatted JSON response (`ok`, `created`, `noContent` from `app/api/_http/response.ts`).
   - `prisma/`: `contract.prisma` (editable schema), `contract.json` & `contract.d.ts` (generated).
   - `agents/`: AI/LLM prompts, tools, and workflows (do not scatter LLM calls across route handlers).
   - `proxy.ts`: Next.js 16 request proxy (NEVER create `middleware.ts`).
@@ -82,6 +94,7 @@ Follow these rules strictly on every task so architecture, styling, database acc
   - Always add primitives via `bunx --bun shadcn@latest add <component>` instead of hand-rolling duplicates.
   - Base UI uses the `render` prop for composition (e.g., `render={<Link href="/dashboard" />}`) — **NEVER** use Radix's `asChild` prop.
 - **Sidebar:** Dashboard routes under `app/(dashboard)/` use shadcn `Sidebar` via `components/layouts/AppSidebar.tsx` and `app/(dashboard)/layout.tsx` (with `<TooltipProvider>` in `app/layout.tsx`).
+- **Dark Mode:** Managed with `next-themes` via `components/layouts/ThemeProvider.tsx` (`attribute="class"`, `defaultTheme="system"`, `enableSystem`, `suppressHydrationWarning` on `<html>`) and `components/layouts/ModeToggle.tsx` in the dashboard header. Use semantic shadcn color tokens (`bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, etc.) instead of hardcoded light/dark colors.
 - **Font:** Primary app font is **Geist Mono** (self-hosted `.woff2` variable fonts in `public/fonts/`, loaded via `next/font/local` in `app/layout.tsx`, `--font-geist-mono` mapped to `--font-mono`, applied on `html` in `app/globals.css`). Do not switch back to `next/font/google` or override pages/containers back to `font-sans` unless explicitly requested.
 - **Icons:** Use **`lucide-react`** exclusively. Do not install or import other icon libraries.
 - **Toast / Notifications:** Use the installed shadcn Base UI toast from `@/components/ui/toast` (`toast.add({ title, description, type })` or `toast.promise(...)`), mounted globally via `<Toaster>` in `app/layout.tsx`. Do not install `sonner` or other toast libraries unless explicitly requested.
