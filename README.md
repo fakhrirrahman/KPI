@@ -1,36 +1,207 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KPI — Full-Stack Next.js 16 Project
+
+Aplikasi full-stack berbasis **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **shadcn/ui**, dan **Prisma ORM 8 (PostgreSQL)** dengan arsitektur terstruktur untuk skala produksi.
+
+## Tech Stack
+
+- **Framework:** Next.js 16.5 (App Router, Turbopack, Cache Components)
+- **UI & Styling:** React 19, Tailwind CSS v4 (`@tailwindcss/turbopack`), shadcn/ui (`base-nova`, `lucide-react`)
+- **Database & ORM:** PostgreSQL (>= 15) + Prisma ORM 8 (`@prisma/orm-postgres`, `pg`)
+- **Language:** TypeScript 5 (`strict: true`, `moduleResolution: "bundler"`)
+- **Runtime / Package Manager:** Bun (`bun@1.4+`)
+- **Linting:** ESLint 10 (`eslint-config-next`)
 
 ## Getting Started
 
-First, run the development server:
+1. **Install dependencies:**
+
+   ```bash
+   bun install
+   ```
+
+2. **Setup environment variables:**
+
+   Salin `.env.example` menjadi `.env` lalu isi `DATABASE_URL` PostgreSQL kamu (minimal PostgreSQL 15):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   ```env
+   DATABASE_URL="postgresql://user:password@localhost:5432/mydb"
+   ```
+
+3. **Inisialisasi database & jalankan dev server:**
+
+   ```bash
+   bun prisma contract emit   # Emit contract.json & contract.d.ts dari prisma/contract.prisma
+   bun prisma db init         # Buat tabel di database PostgreSQL
+   bun dev                    # Jalankan development server di http://localhost:3000
+   ```
+
+## Available Scripts
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun dev                    # Development server (Turbopack)
+bun run build              # Production build
+bun start                  # Start production server
+bun run lint               # ESLint check
+bun run contract:emit      # Regenerate prisma/contract.json & prisma/contract.d.ts
+bun prisma db init         # Sync / inisialisasi tabel ke PostgreSQL
+bun prisma migration status # Cek status migrasi
+bunx shadcn@latest add <component> # Tambah komponen shadcn/ui ke components/ui/
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Folder Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```text
+kpi/
+├── app/                          # App Router — khusus routing, layout, dan HTTP entry points
+│   ├── (auth)/                   # Route group auth (tidak menambah segmen URL)
+│   │   ├── login/page.tsx        # /login
+│   │   ├── register/page.tsx     # /register
+│   │   └── layout.tsx            # Layout khusus halaman auth (minimal, tanpa sidebar)
+│   ├── (dashboard)/              # Route group aplikasi terautentikasi
+│   │   ├── dashboard/page.tsx    # /dashboard
+│   │   ├── settings/page.tsx     # /settings
+│   │   └── layout.tsx            # Layout dashboard (sidebar, navbar)
+│   ├── api/                      # Route Handlers (webhook, streaming, API eksternal)
+│   │   └── health/route.ts       # GET /api/health
+│   ├── globals.css               # Global styles, Tailwind CSS v4 & tema CSS variables shadcn/ui
+│   ├── layout.tsx                # Root layout
+│   ├── page.tsx                  # Homepage (/)
+│   ├── loading.tsx               # Global loading UI
+│   ├── error.tsx                 # Global error boundary ("use client")
+│   └── not-found.tsx             # Halaman 404
+│
+├── components/                   # Komponen UI lintas route
+│   ├── ui/                       # Komponen primitif shadcn/ui (button, card, input, label, ...)
+│   ├── features/                 # Komponen spesifik domain/fitur (auth/, dashboard/, kpi/, dll.)
+│   └── layouts/                  # Komponen layout bersama (Sidebar, Header, DashboardShell)
+│
+├── lib/                          # Inti aplikasi (server logic, DB, validasi, utilitas)
+│   ├── actions/                  # Server Actions ("use server"), dipisah per domain
+│   ├── api/                      # API client wrapper (untuk panggilan dari Client Component)
+│   ├── db/                       # Layer database
+│   │   ├── prisma.ts             # Singleton Prisma 8 Postgres client (HMR-safe)
+│   │   └── queries/              # Reusable DB query functions / Data Access Layer
+│   │       └── users.ts          # Contoh query Prisma 8 dengan React cache()
+│   ├── auth/                     # Konfigurasi autentikasi & helper sesi
+│   ├── validations/              # Schema validasi (Zod/Valibot)
+│   └── utils.ts                  # Helper `cn` untuk shadcn/ui & utilitas umum
+│
+├── prisma/                       # Prisma ORM 8 Data Contract (PostgreSQL)
+│   ├── contract.prisma           # Definisi model/tabel (edit file ini)
+│   ├── contract.json             # Compiled contract (generated, commit ke git)
+│   └── contract.d.ts             # TypeScript types (generated, commit ke git)
+│
+├── hooks/                        # Custom React hooks (client-side)
+├── stores/                       # Client-side UI state (Zustand / Jotai) — BUKAN server state
+├── types/                        # Global TypeScript type definitions
+│   └── index.ts
+│
+├── agents/                       # Integrasi AI & LLM (opsional, siap pakai)
+│   ├── prompts/                  # System prompts & template ter-versi
+│   ├── tools/                    # Definisi tool/function calling
+│   └── workflows/                # Multi-step AI workflows
+│
+├── public/                       # Static assets
+│   ├── images/
+│   └── fonts/
+│
+├── proxy.ts                      # Request proxy (pengganti middleware.ts di Next.js 16)
+├── prisma.config.ts              # Konfigurasi CLI Prisma 8 (contract path & DATABASE_URL)
+├── components.json               # Konfigurasi shadcn/ui (Tailwind v4, aliases)
+├── next.config.ts                # Konfigurasi Next.js (cacheComponents, partialPrefetching)
+├── tsconfig.json                 # Konfigurasi TypeScript (alias @/* -> ./*)
+├── eslint.config.mjs             # Konfigurasi ESLint
+└── .env.example                  # Template environment variables
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Arsitektur & Konvensi
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 1. Aturan Arah Dependency
+Jaga alur import tetap satu arah agar batas server/client dan arsitektur tetap bersih:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```text
+app/  ──▶  components/  ──▶  lib/  ──▶  prisma/
+                              ▲
+agents/ ──────────────────────┘
+```
 
-## Deploy on Vercel
+- **`app/`**: Tipis dan fokus pada orkestrasi route (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`). Jangan menaruh query DB mentah atau bisnis logic berat langsung di `page.tsx`.
+- **Colocation**: File yang hanya dipakai satu route boleh ditaruh di private folder berawalan underscore, misal `app/(dashboard)/dashboard/_components/`.
+- **`components/ui/`**: Dikelola oleh shadcn/ui CLI (`bunx shadcn@latest add ...`).
+- **`components/features/`**: Komponen sadar domain, dikelompokkan per fitur.
+- **`lib/`**: Inti aplikasi — **tidak boleh** meng-import dari `components/` atau `app/`.
+- **`hooks/` & `stores/`**: Khusus client-side (membutuhkan konteks `"use client"`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 2. Workflow Prisma ORM 8 (PostgreSQL)
+Prisma 8 menggunakan **contract-based workflow** (`prisma/contract.prisma` + `prisma.config.ts`) dan tidak lagi memakai `prisma generate`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Edit model di `prisma/contract.prisma`.
+2. Jalankan `bun run contract:emit` untuk memperbarui `prisma/contract.json` dan `prisma/contract.d.ts` (keduanya di-commit ke git).
+3. Jalankan `bun prisma db init` (atau perintah migrasi Prisma 8) untuk sinkronisasi ke PostgreSQL.
+4. Import singleton `db` dari `@/lib/db/prisma` di dalam `lib/db/queries/` atau `lib/actions/`:
+
+```ts
+import { db } from "@/lib/db/prisma";
+
+const user = await db.orm.public.User
+  .where({ email: "alice@example.com" })
+  .first();
+```
+
+> **Catatan:** Jangan instansiasi `postgres(...)` secara langsung di tiap file. Selalu gunakan singleton `@/lib/db/prisma` agar connection pool PostgreSQL tidak bocor saat Hot Module Replacement di mode development.
+
+### 3. Workflow shadcn/ui (Tailwind CSS v4)
+- Konfigurasi ada di `components.json` (preset `base-nova`, icon `lucide`, CSS variables di `app/globals.css`).
+- Komponen dasar yang sudah terpasang: `button`, `card`, `input`, `label`.
+- Untuk menambah komponen baru:
+
+```bash
+bunx shadcn@latest add dialog table badge form
+```
+
+### 4. Server Components vs Client Components
+- Semua komponen di App Router adalah **Server Component secara default**.
+- Tambahkan `"use client"` **hanya** pada komponen yang membutuhkan state (`useState`, `useEffect`, `useActionState`), event handler (`onClick`, `onChange`), atau browser API (`window`, `localStorage`).
+- **Push `"use client"` ke leaf components:** biarkan layout, page, dan wrapper tetap Server Component; jadikan hanya form, filter, modal, atau chart interaktif sebagai Client Component.
+
+### 5. Server Actions vs Route Handlers (`app/api/`)
+- **Server Actions (`lib/actions/<domain>.ts`)**:
+  - Gunakan untuk mutasi data dari UI aplikasi sendiri (form submit, CRUD).
+  - Awali file dengan `"use server"`.
+  - Selalu lakukan: **cek autentikasi & otorisasi** → **validasi input (Zod)** → **mutasi via `db`** → **invalidasi cache (`revalidatePath` / `revalidateTag` / `updateTag`)**.
+  - Kembalikan hanya data minimal yang dibutuhkan UI (jangan kembalikan raw DB record sensitif).
+- **Route Handlers (`app/api/**/route.ts`)**:
+  - Gunakan hanya untuk kebutuhan HTTP eksplisit: webhook, callback OAuth, streaming AI response, export file (CSV/PDF), healthcheck, atau API untuk client eksternal.
+
+### 6. Data Fetching & Caching di Next.js 16
+- Project ini mengaktifkan `cacheComponents: true` dan `partialPrefetching: true` di `next.config.ts`.
+- **Caching bersifat opt-in**: gunakan `"use cache"` pada fungsi/komponen yang memang ingin di-cache, dan hindari route segment config lama yang sudah dihapus saat `cacheComponents` aktif (seperti `export const dynamic = "force-dynamic"`).
+- Akses `params`, `searchParams`, `cookies()`, dan `headers()` wajib `async` (`await params`, `await cookies()`).
+- Bungkus query database di `lib/db/queries/` dan gunakan `React.cache()` untuk deduplikasi query dalam satu request.
+
+### 7. Request Proxy (`proxy.ts`)
+- Di Next.js 16, `middleware.ts` digantikan oleh `proxy.ts` (dengan export fungsi `proxy`).
+- Gunakan hanya untuk operasi ringan (redirect, rewrite, header, cek cookie optimistik) — **bukan** untuk query DB atau validasi sesi penuh.
+
+### 8. Environment Variables & Keamanan
+- Variabel dengan prefix `NEXT_PUBLIC_` akan ikut masuk ke client bundle.
+- Rahasia seperti `DATABASE_URL` dan API key **tidak boleh** memakai prefix `NEXT_PUBLIC_`, disimpan di `.env` / `.env.local` (gitignored), dan nama key-nya didokumentasikan di `.env.example`.
+
+---
+
+## Hal yang Perlu Dihindari
+
+- **Jangan** membuat folder `pages/` — gunakan App Router (`app/`) sepenuhnya.
+- **Jangan** menaruh semua komponen flat di `components/` — kelompokkan ke `ui/`, `features/`, atau `layouts/`.
+- **Jangan** menaruh query DB langsung di `page.tsx` — ekstrak ke `lib/db/queries/`.
+- **Jangan** menyimpan server state di Zustand/Jotai (`stores/`) — gunakan `stores/` hanya untuk client UI state.
+- **Jangan** memakai `middleware.ts` — gunakan `proxy.ts`.
+- **Jangan** mengedit `prisma/contract.json` atau `prisma/contract.d.ts` secara manual — edit `prisma/contract.prisma` lalu jalankan `bun run contract:emit`.
