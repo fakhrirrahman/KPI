@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { RoleSummary, UserAccess } from "@/lib/auth/rbac";
+import type {
+  RoleSummary,
+  UserAccess,
+  UserUnitAssignment,
+} from "@/lib/auth/rbac";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
 
 export const loginPayloadSchema = loginSchema;
@@ -17,6 +21,9 @@ export interface AuthUserDto {
   roles: RoleSummary[];
   permissions: string[];
   isSuperadmin: boolean;
+  hasAllUnitsAccess: boolean;
+  allowedUnitIds: number[];
+  unitAssignments: UserUnitAssignment[];
 }
 
 export function toAuthUserDto(access: UserAccess): AuthUserDto {
@@ -29,5 +36,8 @@ export function toAuthUserDto(access: UserAccess): AuthUserDto {
     roles: access.roles,
     permissions: access.permissions,
     isSuperadmin: access.isSuperadmin,
+    hasAllUnitsAccess: access.hasAllUnitsAccess,
+    allowedUnitIds: access.allowedUnitIds,
+    unitAssignments: access.unitAssignments,
   };
 }

@@ -6,11 +6,16 @@ import {
 } from "@/app/api/_http/errors";
 import {
   toUserDto,
+  type AssignUserRolesPayload,
   type CreateUserPayload,
+  type RoleAssignmentInput,
   type UpdateUserPayload,
   type UserDto,
 } from "@/app/api/users/payload/user.payload";
-import { userRepository } from "@/app/api/users/repository/user.repository";
+import {
+  userRepository,
+  type NormalizedRoleAssignment,
+} from "@/app/api/users/repository/user.repository";
 import { hashPassword } from "@/lib/auth/password";
 import {
   DEFAULT_ROLE_CODES,
@@ -18,41 +23,72 @@ import {
 } from "@/lib/auth/permissions";
 import type { UserAccess } from "@/lib/auth/rbac";
 
-async function resolveAndValidateRoleIds(
-  requestedRoleIds: number[] | undefined,
+async function resolveAndValidateRoleAssignments(
+  input: {
+    roleIds?: number[];
+    roleAssignments?: RoleAssignmentInput[];
+  },
   actor: UserAccess,
-  fallbackToEmployee: boolean
-): Promise<number[]> {
-  const allRoles = await userRepository.findAllRoles();
+  fallbackToUnit: boolean
+): Promise<NormalizedRoleAssignment[]> {
+  const [allRoles, allUnits] = await Promise.all([
+    userRepository.findAllRoles(),
+    userRepository.findAllUnits(),
+  ]);
+
   const roleById = new Map(allRoles.map((r) => [r.id, r]));
+  const unitById = new Map(allUnits.map((u) => [u.id, u]));
 
-  let uniqueIds: number[];
+  let rawAssignments: NormalizedRoleAssignment[];
 
-  if (requestedRoleIds === undefined) {
-    if (!fallbackToEmployee) {
-      return [];
-    }
-    const employeeRole = allRoles.find(
-      (r) => r.code === DEFAULT_ROLE_CODES.EMPLOYEE
-    );
-    uniqueIds = employeeRole ? [employeeRole.id] : [];
+  if (input.roleAssignments !== undefined) {
+    rawAssignments = input.roleAssignments.map((item) => ({
+      roleId: item.roleId,
+      unitId: item.unitId ?? null,
+    }));
+  } else if (input.roleIds !== undefined) {
+    rawAssignments = input.roleIds.map((roleId) => ({
+      roleId,
+      unitId: null,
+    }));
+  } else if (fallbackToUnit) {
+    const unitRole = allRoles.find((r) => r.code === DEFAULT_ROLE_CODES.UNIT);
+    rawAssignments = unitRole ? [{ roleId: unitRole.id, unitId: null }] : [];
   } else {
-    uniqueIds = Array.from(new Set(requestedRoleIds));
+    return [];
   }
 
-  for (const roleId of uniqueIds) {
-    const role = roleById.get(roleId);
+  const deduped: NormalizedRoleAssignment[] = [];
+  const seen = new Set<string>();
+
+  for (const assignment of rawAssignments) {
+    const role = roleById.get(assignment.roleId);
     if (!role) {
-      throw new BadRequestError(`Role dengan id ${roleId} tidak ditemukan.`);
+      throw new BadRequestError(
+        `Role dengan id ${assignment.roleId} tidak ditemukan.`
+      );
     }
+
     if (role.code === SUPERADMIN_ROLE_CODE && !actor.isSuperadmin) {
       throw new ForbiddenError(
         "Hanya SUPERADMIN yang dapat menetapkan role superadmin."
       );
     }
+
+    if (assignment.unitId !== null && !unitById.has(assignment.unitId)) {
+      throw new BadRequestError(
+        `Unit dengan id ${assignment.unitId} tidak ditemukan.`
+      );
+    }
+
+    const key = `${assignment.roleId}:${assignment.unitId ?? "null"}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      deduped.push(assignment);
+    }
   }
 
-  return uniqueIds;
+  return deduped;
 }
 
 export const userService = {
@@ -88,8 +124,11 @@ export const userService = {
       }
     }
 
-    const roleIds = await resolveAndValidateRoleIds(
-      payload.roleIds,
+    const roleAssignments = await resolveAndValidateRoleAssignments(
+      {
+        roleIds: payload.roleIds,
+        roleAssignments: payload.roleAssignments,
+      },
       actor,
       true
     );
@@ -101,7 +140,7 @@ export const userService = {
       name: payload.name ?? null,
       passwordHash,
       isActive: payload.isActive,
-      roleIds,
+      roleAssignments,
     });
 
     if (!created) {
@@ -138,10 +177,7 @@ export const userService = {
       }
     }
 
-    if (
-      payload.username &&
-      payload.username !== current.username
-    ) {
+    if (payload.username && payload.username !== current.username) {
       const existingUsername = await userRepository.findByUsername(
         payload.username
       );
@@ -154,17 +190,33 @@ export const userService = {
       throw new BadRequestError("Tidak dapat menonaktifkan akun sendiri.");
     }
 
-    const roleIds =
-      payload.roleIds !== undefined
-        ? await resolveAndValidateRoleIds(payload.roleIds, actor, false)
-        : undefined;
+    const hasRoleChange =
+      payload.roleIds !== undefined || payload.roleAssignments !== undefined;
 
-    if (id === actor.userId && actor.isSuperadmin && roleIds !== undefined) {
+    const roleAssignments = hasRoleChange
+      ? await resolveAndValidateRoleAssignments(
+          {
+            roleIds: payload.roleIds,
+            roleAssignments: payload.roleAssignments,
+          },
+          actor,
+          false
+        )
+      : undefined;
+
+    if (
+      id === actor.userId &&
+      actor.isSuperadmin &&
+      roleAssignments !== undefined
+    ) {
       const allRoles = await userRepository.findAllRoles();
       const superadminRole = allRoles.find(
         (r) => r.code === SUPERADMIN_ROLE_CODE
       );
-      if (superadminRole && !roleIds.includes(superadminRole.id)) {
+      if (
+        superadminRole &&
+        !roleAssignments.some((ra) => ra.roleId === superadminRole.id)
+      ) {
         throw new BadRequestError(
           "Tidak dapat mencabut role superadmin dari akun sendiri."
         );
@@ -181,7 +233,7 @@ export const userService = {
       name: payload.name,
       passwordHash,
       isActive: payload.isActive,
-      roleIds,
+      roleAssignments,
     });
 
     if (!updated) {
@@ -193,7 +245,7 @@ export const userService = {
 
   async assignRoles(
     id: number,
-    roleIds: number[],
+    payload: AssignUserRolesPayload,
     actor: UserAccess
   ): Promise<UserDto> {
     const current = await userRepository.findById(id);
@@ -210,21 +262,28 @@ export const userService = {
       );
     }
 
-    const validRoleIds = await resolveAndValidateRoleIds(roleIds, actor, false);
+    const validAssignments = await resolveAndValidateRoleAssignments(
+      payload,
+      actor,
+      false
+    );
 
     if (id === actor.userId && actor.isSuperadmin) {
       const allRoles = await userRepository.findAllRoles();
       const superadminRole = allRoles.find(
         (r) => r.code === SUPERADMIN_ROLE_CODE
       );
-      if (superadminRole && !validRoleIds.includes(superadminRole.id)) {
+      if (
+        superadminRole &&
+        !validAssignments.some((ra) => ra.roleId === superadminRole.id)
+      ) {
         throw new BadRequestError(
           "Tidak dapat mencabut role superadmin dari akun sendiri."
         );
       }
     }
 
-    const updated = await userRepository.replaceRoles(id, validRoleIds);
+    const updated = await userRepository.replaceRoles(id, validAssignments);
     if (!updated) {
       throw new NotFoundError(`User dengan id ${id} tidak ditemukan.`);
     }

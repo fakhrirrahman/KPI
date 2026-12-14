@@ -1,8 +1,19 @@
 import { z } from "zod";
-import type { RoleSummary } from "@/lib/auth/rbac";
+import type {
+  RoleSummary,
+  UnitSummary,
+  UserUnitAssignment,
+} from "@/lib/auth/rbac";
 import type { UserDto } from "@/types/user";
 
 export type { UserDto };
+
+export const roleAssignmentInputSchema = z.object({
+  roleId: z.number().int().positive(),
+  unitId: z.number().int().positive().nullable().optional(),
+});
+
+export type RoleAssignmentInput = z.infer<typeof roleAssignmentInputSchema>;
 
 export const createUserPayloadSchema = z.object({
   email: z.email("Format email tidak valid."),
@@ -23,6 +34,7 @@ export const createUserPayloadSchema = z.object({
   password: z.string().min(8, "Password minimal 8 karakter."),
   isActive: z.boolean().default(true),
   roleIds: z.array(z.number().int().positive()).optional(),
+  roleAssignments: z.array(roleAssignmentInputSchema).optional(),
 });
 
 export const updateUserPayloadSchema = z
@@ -45,14 +57,24 @@ export const updateUserPayloadSchema = z
     password: z.string().min(8, "Password minimal 8 karakter.").optional(),
     isActive: z.boolean().optional(),
     roleIds: z.array(z.number().int().positive()).optional(),
+    roleAssignments: z.array(roleAssignmentInputSchema).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Minimal satu field harus diisi untuk update.",
   });
 
-export const assignUserRolesPayloadSchema = z.object({
-  roleIds: z.array(z.number().int().positive()),
-});
+export const assignUserRolesPayloadSchema = z
+  .object({
+    roleIds: z.array(z.number().int().positive()).optional(),
+    roleAssignments: z.array(roleAssignmentInputSchema).optional(),
+  })
+  .refine(
+    (data) =>
+      data.roleIds !== undefined || data.roleAssignments !== undefined,
+    {
+      message: "Harus menyertakan roleIds atau roleAssignments.",
+    }
+  );
 
 export type CreateUserPayload = z.infer<typeof createUserPayloadSchema>;
 export type UpdateUserPayload = z.infer<typeof updateUserPayloadSchema>;
@@ -67,26 +89,53 @@ export function toUserDto(row: {
   name: string | null;
   isActive: boolean;
   roles?: ReadonlyArray<{
+    id: number;
+    unitId: number | null;
     role: RoleSummary | null;
+    unit?: UnitSummary | null;
   }>;
   createdAt: Date | { toString(): string };
   updatedAt: Date | { toString(): string };
 }): UserDto {
+  const roleMap = new Map<number, RoleSummary>();
+  const unitAssignments: UserUnitAssignment[] = [];
+
+  for (const ur of row.roles ?? []) {
+    if (!ur.role) continue;
+
+    roleMap.set(ur.role.id, {
+      id: ur.role.id,
+      code: ur.role.code,
+      name: ur.role.name,
+      isSystem: ur.role.isSystem,
+    });
+
+    unitAssignments.push({
+      id: ur.id,
+      roleId: ur.role.id,
+      roleCode: ur.role.code,
+      roleName: ur.role.name,
+      unitId: ur.unitId,
+      unit: ur.unit
+        ? {
+            id: ur.unit.id,
+            code: ur.unit.code,
+            name: ur.unit.name,
+            level: ur.unit.level,
+            unitGroupId: ur.unit.unitGroupId,
+          }
+        : null,
+    });
+  }
+
   return {
     id: row.id,
     email: row.email,
     username: row.username,
     name: row.name,
     isActive: row.isActive,
-    roles: (row.roles ?? [])
-      .map((ur) => ur.role)
-      .filter((role): role is RoleSummary => role !== null)
-      .map((role) => ({
-        id: role.id,
-        code: role.code,
-        name: role.name,
-        isSystem: role.isSystem,
-      })),
+    roles: Array.from(roleMap.values()),
+    unitAssignments,
     createdAt:
       row.createdAt instanceof Date
         ? row.createdAt.toISOString()

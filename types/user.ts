@@ -1,4 +1,4 @@
-import type { RoleSummary } from "@/lib/auth/rbac";
+import type { RoleSummary, UserUnitAssignment } from "@/lib/auth/rbac";
 
 export interface UserDto {
   id: number;
@@ -7,6 +7,7 @@ export interface UserDto {
   name: string | null;
   isActive: boolean;
   roles: RoleSummary[];
+  unitAssignments: UserUnitAssignment[];
   createdAt: string;
   updatedAt: string;
 }

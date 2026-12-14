@@ -60,7 +60,7 @@ export const authService = {
     }
 
     const defaultRole = await authRepository.findRoleByCode(
-      DEFAULT_ROLE_CODES.EMPLOYEE
+      DEFAULT_ROLE_CODES.UNIT
     );
     const passwordHash = await hashPassword(payload.password);
 

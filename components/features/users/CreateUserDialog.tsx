@@ -47,7 +47,7 @@ export function CreateUserDialog({
   onCreated,
 }: CreateUserDialogProps) {
   const defaultRoleId =
-    roles.find((r) => r.code === DEFAULT_ROLE_CODES.EMPLOYEE)?.id ?? null;
+    roles.find((r) => r.code === DEFAULT_ROLE_CODES.UNIT)?.id ?? null;
 
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");

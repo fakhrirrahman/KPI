@@ -3,8 +3,7 @@ export const SUPERADMIN_ROLE_CODE = "superadmin" as const;
 export const DEFAULT_ROLE_CODES = {
   SUPERADMIN: "superadmin",
   ADMIN: "admin",
-  MANAGER: "manager",
-  EMPLOYEE: "employee",
+  UNIT: "unit",
 } as const;
 
 export const PERMISSIONS = {
@@ -20,15 +19,29 @@ export const PERMISSIONS = {
   ROLES_UPDATE: "roles:update",
   ROLES_DELETE: "roles:delete",
 
-  // KPI
-  KPI_READ: "kpi:read",
-  KPI_CREATE: "kpi:create",
-  KPI_UPDATE: "kpi:update",
-  KPI_DELETE: "kpi:delete",
-  KPI_SUBMIT: "kpi:submit",
-  KPI_APPROVE: "kpi:approve",
+  // Units & Unit Groups
+  UNITS_READ: "units:read",
+  UNITS_MANAGE: "units:manage",
 
-  // Reports
+  // Periods
+  PERIODS_READ: "periods:read",
+  PERIODS_MANAGE: "periods:manage",
+
+  // Master KPI (KpiDefinition)
+  KPI_DEFINITION_READ: "kpi_definition:read",
+  KPI_DEFINITION_MANAGE: "kpi_definition:manage",
+
+  // KPI Entries (Realisasi Bulanan)
+  KPI_ENTRY_READ: "kpi_entry:read",
+  KPI_ENTRY_CREATE: "kpi_entry:create",
+  KPI_ENTRY_UPDATE: "kpi_entry:update",
+  KPI_ENTRY_CHECK: "kpi_entry:check",
+  KPI_ENTRY_DELETE: "kpi_entry:delete",
+
+  // Audit Log
+  AUDIT_LOG_READ: "audit_log:read",
+
+  // Reports / Dashboard
   REPORTS_READ: "reports:read",
   REPORTS_EXPORT: "reports:export",
 
@@ -64,7 +77,7 @@ export const DEFAULT_PERMISSIONS: readonly PermissionSeedDefinition[] = [
     code: PERMISSIONS.USERS_UPDATE,
     resource: "users",
     action: "update",
-    description: "Mengubah data pengguna dan assign role",
+    description: "Mengubah data pengguna dan assign role/unit",
   },
   {
     code: PERMISSIONS.USERS_DELETE,
@@ -99,42 +112,86 @@ export const DEFAULT_PERMISSIONS: readonly PermissionSeedDefinition[] = [
     description: "Menghapus role non-sistem",
   },
 
-  // KPI
+  // Units
   {
-    code: PERMISSIONS.KPI_READ,
-    resource: "kpi",
+    code: PERMISSIONS.UNITS_READ,
+    resource: "units",
     action: "read",
-    description: "Melihat daftar dan detail KPI",
+    description: "Melihat daftar grup unit dan unit kerja",
   },
   {
-    code: PERMISSIONS.KPI_CREATE,
-    resource: "kpi",
+    code: PERMISSIONS.UNITS_MANAGE,
+    resource: "units",
+    action: "manage",
+    description: "Mengelola grup unit dan unit kerja",
+  },
+
+  // Periods
+  {
+    code: PERMISSIONS.PERIODS_READ,
+    resource: "periods",
+    action: "read",
+    description: "Melihat daftar periode bulanan KPI",
+  },
+  {
+    code: PERMISSIONS.PERIODS_MANAGE,
+    resource: "periods",
+    action: "manage",
+    description: "Membuat, membuka, dan mengunci periode bulanan KPI",
+  },
+
+  // Master KPI
+  {
+    code: PERMISSIONS.KPI_DEFINITION_READ,
+    resource: "kpi_definition",
+    action: "read",
+    description: "Melihat daftar master definisi KPI",
+  },
+  {
+    code: PERMISSIONS.KPI_DEFINITION_MANAGE,
+    resource: "kpi_definition",
+    action: "manage",
+    description: "Membuat, mengubah, import, dan menonaktifkan master KPI",
+  },
+
+  // KPI Entry
+  {
+    code: PERMISSIONS.KPI_ENTRY_READ,
+    resource: "kpi_entry",
+    action: "read",
+    description: "Melihat isian realisasi KPI bulanan",
+  },
+  {
+    code: PERMISSIONS.KPI_ENTRY_CREATE,
+    resource: "kpi_entry",
     action: "create",
-    description: "Membuat indikator & target KPI",
+    description: "Mengisi realisasi KPI bulanan unit",
   },
   {
-    code: PERMISSIONS.KPI_UPDATE,
-    resource: "kpi",
+    code: PERMISSIONS.KPI_ENTRY_UPDATE,
+    resource: "kpi_entry",
     action: "update",
-    description: "Mengubah indikator & target KPI",
+    description: "Mengubah realisasi KPI bulanan unit",
   },
   {
-    code: PERMISSIONS.KPI_DELETE,
-    resource: "kpi",
+    code: PERMISSIONS.KPI_ENTRY_CHECK,
+    resource: "kpi_entry",
+    action: "check",
+    description: "Memverifikasi / mengecek atau meminta revisi isian KPI",
+  },
+  {
+    code: PERMISSIONS.KPI_ENTRY_DELETE,
+    resource: "kpi_entry",
     action: "delete",
-    description: "Menghapus KPI",
+    description: "Menghapus isian realisasi KPI",
   },
+
+  // Audit Log
   {
-    code: PERMISSIONS.KPI_SUBMIT,
-    resource: "kpi",
-    action: "submit",
-    description: "Menginput realisasi / capaian KPI",
-  },
-  {
-    code: PERMISSIONS.KPI_APPROVE,
-    resource: "kpi",
-    action: "approve",
-    description: "Menyetujui atau menilai realisasi KPI",
+    code: PERMISSIONS.AUDIT_LOG_READ,
+    resource: "audit_log",
+    action: "read",
+    description: "Melihat riwayat audit perubahan data KPI",
   },
 
   // Reports
@@ -142,13 +199,13 @@ export const DEFAULT_PERMISSIONS: readonly PermissionSeedDefinition[] = [
     code: PERMISSIONS.REPORTS_READ,
     resource: "reports",
     action: "read",
-    description: "Melihat laporan dan analitik KPI",
+    description: "Melihat dashboard agregasi dan laporan KPI",
   },
   {
     code: PERMISSIONS.REPORTS_EXPORT,
     resource: "reports",
     action: "export",
-    description: "Export laporan KPI (CSV/PDF)",
+    description: "Export laporan KPI (CSV/Excel/PDF)",
   },
 
   // Settings
@@ -180,26 +237,33 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
   {
     code: DEFAULT_ROLE_CODES.SUPERADMIN,
     name: "Super Admin",
-    description: "Akses penuh ke seluruh fitur, role, dan pengaturan sistem",
+    description: "Akses penuh ke seluruh fitur, role, unit, dan pengaturan sistem",
     isSystem: true,
     permissions: ALL_PERMISSION_CODES,
   },
   {
     code: DEFAULT_ROLE_CODES.ADMIN,
     name: "Admin",
-    description: "Kelola pengguna, master KPI, laporan, dan pengaturan",
+    description:
+      "Kelola pengguna, master unit, periode, master KPI, verifikasi isian KPI, dan audit log untuk semua unit",
     isSystem: true,
     permissions: [
       PERMISSIONS.USERS_READ,
       PERMISSIONS.USERS_CREATE,
       PERMISSIONS.USERS_UPDATE,
       PERMISSIONS.ROLES_READ,
-      PERMISSIONS.KPI_READ,
-      PERMISSIONS.KPI_CREATE,
-      PERMISSIONS.KPI_UPDATE,
-      PERMISSIONS.KPI_DELETE,
-      PERMISSIONS.KPI_SUBMIT,
-      PERMISSIONS.KPI_APPROVE,
+      PERMISSIONS.UNITS_READ,
+      PERMISSIONS.UNITS_MANAGE,
+      PERMISSIONS.PERIODS_READ,
+      PERMISSIONS.PERIODS_MANAGE,
+      PERMISSIONS.KPI_DEFINITION_READ,
+      PERMISSIONS.KPI_DEFINITION_MANAGE,
+      PERMISSIONS.KPI_ENTRY_READ,
+      PERMISSIONS.KPI_ENTRY_CREATE,
+      PERMISSIONS.KPI_ENTRY_UPDATE,
+      PERMISSIONS.KPI_ENTRY_CHECK,
+      PERMISSIONS.KPI_ENTRY_DELETE,
+      PERMISSIONS.AUDIT_LOG_READ,
       PERMISSIONS.REPORTS_READ,
       PERMISSIONS.REPORTS_EXPORT,
       PERMISSIONS.SETTINGS_READ,
@@ -207,29 +271,19 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
     ],
   },
   {
-    code: DEFAULT_ROLE_CODES.MANAGER,
-    name: "Manager",
-    description: "Kelola KPI tim, setujui capaian, dan lihat laporan",
+    code: DEFAULT_ROLE_CODES.UNIT,
+    name: "Unit",
+    description:
+      "Melihat dan menginput realisasi KPI bulanan sesuai unit kerja yang dipegang",
     isSystem: true,
     permissions: [
-      PERMISSIONS.KPI_READ,
-      PERMISSIONS.KPI_CREATE,
-      PERMISSIONS.KPI_UPDATE,
-      PERMISSIONS.KPI_SUBMIT,
-      PERMISSIONS.KPI_APPROVE,
+      PERMISSIONS.UNITS_READ,
+      PERMISSIONS.PERIODS_READ,
+      PERMISSIONS.KPI_DEFINITION_READ,
+      PERMISSIONS.KPI_ENTRY_READ,
+      PERMISSIONS.KPI_ENTRY_CREATE,
+      PERMISSIONS.KPI_ENTRY_UPDATE,
       PERMISSIONS.REPORTS_READ,
-      PERMISSIONS.REPORTS_EXPORT,
-      PERMISSIONS.SETTINGS_READ,
-    ],
-  },
-  {
-    code: DEFAULT_ROLE_CODES.EMPLOYEE,
-    name: "Employee",
-    description: "Melihat KPI pribadi dan menginput realisasi capaian",
-    isSystem: true,
-    permissions: [
-      PERMISSIONS.KPI_READ,
-      PERMISSIONS.KPI_SUBMIT,
       PERMISSIONS.SETTINGS_READ,
     ],
   },

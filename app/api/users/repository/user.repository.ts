@@ -1,13 +1,20 @@
 import { db } from "@/lib/db/prisma";
 
+export interface NormalizedRoleAssignment {
+  roleId: number;
+  unitId: number | null;
+}
+
 export const userRepository = {
   async findAll() {
-    return db.orm.public.User.include("roles", (ur) => ur.include("role")).all();
+    return db.orm.public.User.include("roles", (ur) =>
+      ur.include("role").include("unit")
+    ).all();
   },
 
   async findById(id: number) {
     return db.orm.public.User.where({ id })
-      .include("roles", (ur) => ur.include("role"))
+      .include("roles", (ur) => ur.include("role").include("unit"))
       .first();
   },
 
@@ -23,13 +30,17 @@ export const userRepository = {
     return db.orm.public.Role.all();
   },
 
+  async findAllUnits() {
+    return db.orm.public.Unit.all();
+  },
+
   async create(input: {
     email: string;
     username: string | null;
     name: string | null;
     passwordHash: string;
     isActive: boolean;
-    roleIds: number[];
+    roleAssignments: NormalizedRoleAssignment[];
   }) {
     const created = await db.orm.public.User.create({
       email: input.email.toLowerCase(),
@@ -39,10 +50,11 @@ export const userRepository = {
       isActive: input.isActive,
     });
 
-    for (const roleId of input.roleIds) {
+    for (const assignment of input.roleAssignments) {
       await db.orm.public.UserRole.create({
         userId: created.id,
-        roleId,
+        roleId: assignment.roleId,
+        unitId: assignment.unitId,
       });
     }
 
@@ -57,7 +69,7 @@ export const userRepository = {
       name?: string | null;
       passwordHash?: string;
       isActive?: boolean;
-      roleIds?: number[];
+      roleAssignments?: NormalizedRoleAssignment[];
     }
   ) {
     const data: {
@@ -78,21 +90,29 @@ export const userRepository = {
       await db.orm.public.User.where({ id }).update(data);
     }
 
-    if (input.roleIds !== undefined) {
-      await userRepository.replaceRoles(id, input.roleIds);
+    if (input.roleAssignments !== undefined) {
+      await userRepository.replaceRoles(id, input.roleAssignments);
     }
 
     return userRepository.findById(id);
   },
 
-  async replaceRoles(userId: number, roleIds: number[]) {
+  async replaceRoles(
+    userId: number,
+    roleAssignments: NormalizedRoleAssignment[]
+  ) {
     await db.orm.public.UserRole.where({ userId }).delete();
 
-    const uniqueRoleIds = Array.from(new Set(roleIds));
-    for (const roleId of uniqueRoleIds) {
+    const seen = new Set<string>();
+    for (const assignment of roleAssignments) {
+      const key = `${assignment.roleId}:${assignment.unitId ?? "null"}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
       await db.orm.public.UserRole.create({
         userId,
-        roleId,
+        roleId: assignment.roleId,
+        unitId: assignment.unitId,
       });
     }
 

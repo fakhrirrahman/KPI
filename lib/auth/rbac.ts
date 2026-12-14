@@ -1,5 +1,6 @@
 import { cache } from "react";
 import {
+  DEFAULT_ROLE_CODES,
   SUPERADMIN_ROLE_CODE,
   type PermissionCode,
 } from "@/lib/auth/permissions";
@@ -13,6 +14,23 @@ export interface RoleSummary {
   isSystem: boolean;
 }
 
+export interface UnitSummary {
+  id: number;
+  code: string;
+  name: string;
+  level: string;
+  unitGroupId: number;
+}
+
+export interface UserUnitAssignment {
+  id: number;
+  roleId: number;
+  roleCode: string;
+  roleName: string;
+  unitId: number | null;
+  unit: UnitSummary | null;
+}
+
 export interface UserAccess {
   userId: number;
   email: string;
@@ -23,17 +41,22 @@ export interface UserAccess {
   roleCodes: string[];
   permissions: string[];
   isSuperadmin: boolean;
+  hasAllUnitsAccess: boolean;
+  allowedUnitIds: number[];
+  unitAssignments: UserUnitAssignment[];
 }
 
 export const getUserAccess = cache(
   async (userId: number): Promise<UserAccess | null> => {
     const user = await db.orm.public.User.where({ id: userId })
       .include("roles", (userRoles) =>
-        userRoles.include("role", (role) =>
-          role.include("permissions", (rolePerms) =>
-            rolePerms.include("permission")
+        userRoles
+          .include("unit")
+          .include("role", (role) =>
+            role.include("permissions", (rolePerms) =>
+              rolePerms.include("permission")
+            )
           )
-        )
       )
       .first();
 
@@ -43,6 +66,8 @@ export const getUserAccess = cache(
 
     const roleMap = new Map<number, RoleSummary>();
     const permissionSet = new Set<string>();
+    const unitIdSet = new Set<number>();
+    const unitAssignments: UserUnitAssignment[] = [];
 
     for (const userRole of user.roles) {
       const role = userRole.role;
@@ -60,11 +85,40 @@ export const getUserAccess = cache(
           permissionSet.add(rolePerm.permission.code);
         }
       }
+
+      const unitSummary: UnitSummary | null = userRole.unit
+        ? {
+            id: userRole.unit.id,
+            code: userRole.unit.code,
+            name: userRole.unit.name,
+            level: userRole.unit.level,
+            unitGroupId: userRole.unit.unitGroupId,
+          }
+        : null;
+
+      if (userRole.unitId !== null) {
+        unitIdSet.add(userRole.unitId);
+      }
+
+      unitAssignments.push({
+        id: userRole.id,
+        roleId: role.id,
+        roleCode: role.code,
+        roleName: role.name,
+        unitId: userRole.unitId,
+        unit: unitSummary,
+      });
     }
 
     const roles = Array.from(roleMap.values());
     const roleCodes = roles.map((r) => r.code);
     const isSuperadmin = roleCodes.includes(SUPERADMIN_ROLE_CODE);
+    const hasAllUnitsAccess =
+      isSuperadmin ||
+      roleCodes.includes(DEFAULT_ROLE_CODES.ADMIN) ||
+      unitAssignments.some(
+        (ua) => ua.unitId === null && ua.roleCode !== DEFAULT_ROLE_CODES.UNIT
+      );
 
     return {
       userId: user.id,
@@ -76,6 +130,9 @@ export const getUserAccess = cache(
       roleCodes,
       permissions: Array.from(permissionSet).sort(),
       isSuperadmin,
+      hasAllUnitsAccess,
+      allowedUnitIds: Array.from(unitIdSet).sort((a, b) => a - b),
+      unitAssignments,
     };
   }
 );
@@ -118,4 +175,12 @@ export function hasAllPermissions(
 ): boolean {
   if (access.isSuperadmin) return true;
   return permissions.every((code) => access.permissions.includes(code));
+}
+
+export function canAccessUnit(
+  access: Pick<UserAccess, "isSuperadmin" | "hasAllUnitsAccess" | "allowedUnitIds">,
+  unitId: number
+): boolean {
+  if (access.isSuperadmin || access.hasAllUnitsAccess) return true;
+  return access.allowedUnitIds.includes(unitId);
 }

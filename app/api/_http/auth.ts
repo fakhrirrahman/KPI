@@ -3,6 +3,7 @@ import { ForbiddenError, UnauthorizedError } from "@/app/api/_http/errors";
 import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth/jwt";
 import type { PermissionCode } from "@/lib/auth/permissions";
 import {
+  canAccessUnit,
   getUserAccess,
   hasAllPermissions,
   hasAnyPermission,
@@ -84,4 +85,15 @@ export async function requireApiAllPermissions(
   }
 
   return access;
+}
+
+export function requireApiUnitAccess(
+  access: UserAccess,
+  unitId: number
+): void {
+  if (!canAccessUnit(access, unitId)) {
+    throw new ForbiddenError(
+      "Akses ditolak. Kamu tidak memiliki wewenang untuk unit kerja ini."
+    );
+  }
 }

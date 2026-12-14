@@ -1,16 +1,20 @@
 // use prisma-8
 
 model User {
-  id           Int                @id @default(autoincrement())
-  email        String             @unique
-  username     String?            @unique
-  name         String?
-  passwordHash String
-  isActive     Boolean            @default(true)
-  roles        UserRole[]
-  posts        Post[]
-  createdAt    DateTime           @default(now()) @onCreate(now())
-  updatedAt    temporal.UpdatedAt
+  id              Int                @id @default(autoincrement())
+  email           String             @unique
+  username        String?            @unique
+  name            String?
+  passwordHash    String
+  isActive        Boolean            @default(true)
+  roles           UserRole[]
+  lockedPeriods   Period[]           @relation("PeriodLockedBy")
+  createdEntries  KpiEntry[]         @relation("KpiEntryCreatedBy")
+  updatedEntries  KpiEntry[]         @relation("KpiEntryUpdatedBy")
+  checkedEntries  KpiEntry[]         @relation("KpiEntryCheckedBy")
+  auditLogs       AuditLog[]
+  createdAt       DateTime           @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
 }
 
 model Role {
@@ -36,13 +40,18 @@ model Permission {
 }
 
 model UserRole {
+  id         Int      @id @default(autoincrement())
   userId     Int
   roleId     Int
+  unitId     Int?
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  unit       Unit?    @relation(fields: [unitId], references: [id], onDelete: Cascade)
   assignedAt DateTime @default(now()) @onCreate(now())
 
-  @@id([userId, roleId])
+  @@unique([userId, roleId, unitId])
+  @@index([userId])
+  @@index([unitId])
 }
 
 model RolePermission {
@@ -55,12 +64,127 @@ model RolePermission {
   @@id([roleId, permissionId])
 }
 
-model Post {
-  id        Int                @id @default(autoincrement())
-  title     String
-  content   String?
-  author    User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  authorId  Int
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+model UnitGroup {
+  id           Int                @id @default(autoincrement())
+  code         String             @unique
+  name         String
+  inTotalScore Boolean            @default(true)
+  sortOrder    Int                @default(0)
+  isActive     Boolean            @default(true)
+  units        Unit[]
+  createdAt    DateTime           @default(now()) @onCreate(now())
+  updatedAt    temporal.UpdatedAt
+}
+
+model Unit {
+  id             Int                @id @default(autoincrement())
+  unitGroupId    Int
+  code           String             @unique
+  name           String
+  level          String             @default("L2")
+  sortOrder      Int                @default(0)
+  isActive       Boolean            @default(true)
+  unitGroup      UnitGroup          @relation(fields: [unitGroupId], references: [id], onDelete: Restrict)
+  userRoles      UserRole[]
+  kpiDefinitions KpiDefinition[]
+  auditLogs      AuditLog[]
+  createdAt      DateTime           @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+
+  @@index([unitGroupId])
+}
+
+model Period {
+  id         Int                @id @default(autoincrement())
+  year       Int
+  month      Int
+  label      String
+  status     String             @default("OPEN")
+  lockedAt   DateTime?
+  lockedById Int?
+  lockedBy   User?              @relation("PeriodLockedBy", fields: [lockedById], references: [id], onDelete: SetNull)
+  entries    KpiEntry[]
+  auditLogs  AuditLog[]
+  createdAt  DateTime           @default(now()) @onCreate(now())
+  updatedAt  temporal.UpdatedAt
+
+  @@unique([year, month])
+}
+
+model KpiDefinition {
+  id              Int                @id @default(autoincrement())
+  unitId          Int
+  code            String             @unique
+  service         String
+  scope           String
+  metric          String
+  description     String?
+  target          String
+  weight          Float              @default(0)
+  scoringCriteria String?
+  sortOrder       Int                @default(0)
+  isActive        Boolean            @default(true)
+  unit            Unit               @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  entries         KpiEntry[]
+  createdAt       DateTime           @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+
+  @@index([unitId])
+}
+
+model KpiEntry {
+  id                Int                @id @default(autoincrement())
+  kpiDefinitionId   Int
+  periodId          Int
+  actualValue       String?
+  score             Float              @default(0)
+  weightSnapshot    Float              @default(0)
+  achievementStatus String             @default("ON_PROGRESS")
+  remark            String?
+  status            String             @default("DRAFT")
+  isChecked         Boolean            @default(false)
+  reviewNote        String?
+  checkedById       Int?
+  checkedAt         DateTime?
+  createdById       Int
+  updatedById       Int?
+  kpiDefinition     KpiDefinition      @relation(fields: [kpiDefinitionId], references: [id], onDelete: Cascade)
+  period            Period             @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  checkedBy         User?              @relation("KpiEntryCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+  createdBy         User               @relation("KpiEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy         User?              @relation("KpiEntryUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime           @default(now()) @onCreate(now())
+  updatedAt         temporal.UpdatedAt
+
+  @@unique([kpiDefinitionId, periodId])
+  @@index([periodId])
+  @@index([kpiDefinitionId])
+}
+
+model AuditLog {
+  id            Int       @id @default(autoincrement())
+  occurredAt    DateTime  @default(now()) @onCreate(now())
+  userId        Int?
+  actorName     String
+  actorRole     String
+  action        String
+  entityType    String
+  entityId      String
+  unitId        Int?
+  periodId      Int?
+  oldValues     Json?
+  newValues     Json?
+  changedFields Json?
+  reason        String?
+  ipAddress     String?
+  requestId     String?
+  userAgent     String?
+  user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  unit          Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  period        Period?   @relation(fields: [periodId], references: [id], onDelete: SetNull)
+
+  @@index([occurredAt])
+  @@index([entityType, entityId])
+  @@index([unitId, periodId])
+  @@index([userId])
 }

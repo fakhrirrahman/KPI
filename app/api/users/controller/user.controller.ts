@@ -48,7 +48,7 @@ export const userController = {
     const actor = await requireApiPermission(request, PERMISSIONS.USERS_UPDATE);
     const id = parsePositiveIntParam(params.id, "id");
     const payload = await parseJsonBody(request, assignUserRolesPayloadSchema);
-    const user = await userService.assignRoles(id, payload.roleIds, actor);
+    const user = await userService.assignRoles(id, payload, actor);
     return ok(user, "Role user berhasil diperbarui.");
   },
 
