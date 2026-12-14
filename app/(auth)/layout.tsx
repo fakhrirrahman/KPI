@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3 } from "lucide-react";
+import { BrandLogo } from "@/components/layouts/BrandLogo";
 import { ModeToggle } from "@/components/layouts/ModeToggle";
 
 export default function AuthLayout({
@@ -15,12 +15,10 @@ export default function AuthLayout({
       <div className="flex w-full max-w-sm flex-col gap-6">
         <Link
           href="/"
-          className="flex items-center gap-2 self-center font-medium"
+          className="flex items-center justify-center self-center"
+          aria-label="Beranda NSOC KPI"
         >
-          <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <BarChart3 className="size-4" />
-          </div>
-          KPI
+          <BrandLogo className="h-11 px-3" imageClassName="h-14" />
         </Link>
         {children}
       </div>

@@ -13,6 +13,16 @@ export const dashboardRepository = {
     return periods[0] ?? null;
   },
 
+  async findAllPeriods() {
+    const periods = await db.orm.public.Period.all();
+    return periods.sort((a, b) => a.year - b.year || a.month - b.month);
+  },
+
+  async findPeriodsByYear(year: number) {
+    const periods = await db.orm.public.Period.where({ year }).all();
+    return periods.sort((a, b) => a.month - b.month);
+  },
+
   async findActiveUnitGroupsWithUnits() {
     const groups = await db.orm.public.UnitGroup.where({ isActive: true })
       .include("units")
@@ -29,5 +39,9 @@ export const dashboardRepository = {
     return db.orm.public.KpiEntry.where({ periodId })
       .include("kpiDefinition")
       .all();
+  },
+
+  async findAllEntriesWithDefinition() {
+    return db.orm.public.KpiEntry.include("kpiDefinition").all();
   },
 };

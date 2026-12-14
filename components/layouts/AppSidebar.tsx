@@ -4,14 +4,19 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BarChart3,
+  Building2,
+  CalendarRange,
+  ClipboardCheck,
+  History,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Settings,
   ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { BrandLogo } from "@/components/layouts/BrandLogo";
 import { PERMISSIONS, type PermissionCode } from "@/lib/auth/permissions";
 import {
   Sidebar,
@@ -35,29 +40,79 @@ interface NavItem {
   permission?: PermissionCode;
 }
 
-const navItems: NavItem[] = [
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const navGroups: NavGroup[] = [
   {
-    title: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
+    label: "KPI Workspace",
+    items: [
+      {
+        title: "Dashboard",
+        href: "/dashboard",
+        icon: LayoutDashboard,
+      },
+      {
+        title: "Input KPI",
+        href: "/kpi/entries",
+        icon: ClipboardCheck,
+        permission: PERMISSIONS.KPI_ENTRY_READ,
+      },
+      {
+        title: "Master KPI",
+        href: "/kpi/master",
+        icon: ListChecks,
+        permission: PERMISSIONS.KPI_DEFINITION_READ,
+      },
+    ],
   },
   {
-    title: "Users",
-    href: "/users",
-    icon: Users,
-    permission: PERMISSIONS.USERS_READ,
+    label: "Organisasi & Periode",
+    items: [
+      {
+        title: "Units & Groups",
+        href: "/units",
+        icon: Building2,
+        permission: PERMISSIONS.UNITS_READ,
+      },
+      {
+        title: "Periods",
+        href: "/periods",
+        icon: CalendarRange,
+        permission: PERMISSIONS.PERIODS_READ,
+      },
+    ],
   },
   {
-    title: "Roles & Access",
-    href: "/roles",
-    icon: ShieldCheck,
-    permission: PERMISSIONS.ROLES_READ,
-  },
-  {
-    title: "Settings",
-    href: "/settings",
-    icon: Settings,
-    permission: PERMISSIONS.SETTINGS_READ,
+    label: "Administrasi",
+    items: [
+      {
+        title: "Audit Log",
+        href: "/audit-logs",
+        icon: History,
+        permission: PERMISSIONS.AUDIT_LOG_READ,
+      },
+      {
+        title: "Users",
+        href: "/users",
+        icon: Users,
+        permission: PERMISSIONS.USERS_READ,
+      },
+      {
+        title: "Roles & Access",
+        href: "/roles",
+        icon: ShieldCheck,
+        permission: PERMISSIONS.ROLES_READ,
+      },
+      {
+        title: "Settings",
+        href: "/settings",
+        icon: Settings,
+        permission: PERMISSIONS.SETTINGS_READ,
+      },
+    ],
   },
 ];
 
@@ -75,10 +130,15 @@ export function AppSidebar({
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
-  const visibleItems = navItems.filter((item) => {
-    if (!item.permission || isSuperadmin) return true;
-    return permissions.includes(item.permission);
-  });
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (!item.permission || isSuperadmin) return true;
+        return permissions.includes(item.permission);
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -107,47 +167,56 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <BarChart3 className="size-4" />
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">KPI</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  Workspace
-                </span>
-              </div>
+            <SidebarMenuButton
+              render={<Link href="/dashboard" />}
+              className="h-11 gap-2.5 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+              tooltip="NSOC KPI Monitoring"
+            >
+              <BrandLogo
+                className="h-8 group-data-[collapsible=icon]:h-7 group-data-[collapsible=icon]:w-7"
+                imageClassName="h-11 group-data-[collapsible=icon]:h-6"
+              />
+              <span
+                aria-hidden="true"
+                className="h-5 w-px shrink-0 bg-sidebar-border group-data-[collapsible=icon]:hidden"
+              />
+              <span className="truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+                KPI Monitoring
+              </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Menu</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {visibleItems.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
+        {visibleGroups.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const isActive =
+                    pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
 
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      render={<Link href={item.href} />}
-                      isActive={isActive}
-                      tooltip={item.title}
-                    >
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton
+                        render={<Link href={item.href} />}
+                        isActive={isActive}
+                        tooltip={item.title}
+                        className="relative data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary before:opacity-0 data-[active=true]:before:opacity-100"
+                      >
+                        <item.icon aria-hidden="true" />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
 
       <SidebarFooter>
@@ -158,7 +227,7 @@ export function AppSidebar({
               disabled={isLoggingOut}
               tooltip="Logout"
             >
-              <LogOut />
+              <LogOut aria-hidden="true" />
               <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
