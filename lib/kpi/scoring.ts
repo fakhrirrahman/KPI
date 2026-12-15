@@ -198,3 +198,297 @@ export function summarizeDashboardScore(
     groups: sortedGroups,
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Master Scoring Rules & Evaluator                                           */
+/* -------------------------------------------------------------------------- */
+
+export const SCORING_VALUE_TYPES = [
+  "PERCENTAGE",
+  "DURATION_MIN",
+  "DURATION_HR",
+  "COMPLIANCE",
+  "COUNT",
+] as const;
+
+export type ScoringValueType = (typeof SCORING_VALUE_TYPES)[number];
+
+export const SCORING_DIRECTIONS = [
+  "HIGHER_BETTER",
+  "LOWER_BETTER",
+  "EXACT",
+] as const;
+
+export type ScoringDirection = (typeof SCORING_DIRECTIONS)[number];
+
+export const SCORING_OPERATORS = [
+  "GTE",
+  "GT",
+  "LTE",
+  "LT",
+  "BETWEEN",
+  "EQ",
+  "OPTION",
+] as const;
+
+export type ScoringOperator = (typeof SCORING_OPERATORS)[number];
+
+export const SCORING_ACHIEVEMENT_STATUSES = [
+  "ACHIEVED",
+  "ON_PROGRESS",
+  "NOT_ACHIEVED",
+] as const;
+
+export type ScoringAchievementStatus =
+  (typeof SCORING_ACHIEVEMENT_STATUSES)[number];
+
+export const PERIOD_MEASUREMENTS = [
+  "Monthly",
+  "Quarter",
+  "Per Shift",
+  "Semester",
+  "On Demand",
+] as const;
+
+export type PeriodMeasurement = (typeof PERIOD_MEASUREMENTS)[number];
+
+export const VALUE_TYPE_LABELS: Record<ScoringValueType, string> = {
+  PERCENTAGE: "Persentase (%)",
+  DURATION_MIN: "Durasi (Menit)",
+  DURATION_HR: "Durasi (Jam)",
+  COMPLIANCE: "Compliance / Pilihan",
+  COUNT: "Jumlah / Deliverable",
+};
+
+export const DIRECTION_LABELS: Record<ScoringDirection, string> = {
+  HIGHER_BETTER: "Makin tinggi makin baik",
+  LOWER_BETTER: "Makin rendah makin baik",
+  EXACT: "Cocok pilihan",
+};
+
+export const OPERATOR_LABELS: Record<ScoringOperator, string> = {
+  GTE: ">= (Minimal)",
+  GT: "> (Lebih dari)",
+  LTE: "<= (Maksimal)",
+  LT: "< (Kurang dari)",
+  BETWEEN: "Rentang (Min - Maks)",
+  EQ: "= (Sama dengan)",
+  OPTION: "Pilihan Teks",
+};
+
+export interface ScoringTierRule {
+  id?: number;
+  label: string;
+  operator: string;
+  minValue: number | null;
+  maxValue: number | null;
+  matchText: string | null;
+  scoreRatio: number;
+  achievementStatus: string;
+  sortOrder: number;
+}
+
+export interface ScoringSchemeRule {
+  id: number;
+  code: string;
+  name: string;
+  valueType: string;
+  direction: string;
+  unitLabel: string | null;
+  tiers: ScoringTierRule[];
+}
+
+export interface ScoringEvaluationResult {
+  matched: boolean;
+  tier: ScoringTierRule | null;
+  scoreRatio: number;
+  earnedScore: number;
+  achievementStatus: "ACHIEVED" | "ON_PROGRESS" | "NOT_ACHIEVED" | "NA";
+  numericValue: number | null;
+}
+
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonSafeValue =
+  | JsonPrimitive
+  | JsonSafeValue[]
+  | { [key: string]: JsonSafeValue };
+
+export function parseNumericActual(
+  raw: string | null | undefined
+): number | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/,/g, ".");
+  const match = cleaned.match(/-?\d+(\.\d+)?/);
+  if (!match) return null;
+  const parsed = Number(match[0]);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizeStatus(
+  status: string
+): "ACHIEVED" | "ON_PROGRESS" | "NOT_ACHIEVED" {
+  if (status === "ACHIEVED") return "ACHIEVED";
+  if (status === "NOT_ACHIEVED") return "NOT_ACHIEVED";
+  return "ON_PROGRESS";
+}
+
+function matchesTier(
+  tier: ScoringTierRule,
+  rawText: string,
+  numericValue: number | null
+): boolean {
+  const op = tier.operator.toUpperCase();
+
+  if (op === "OPTION") {
+    const normalizedInput = rawText.trim().toLowerCase();
+    const expected = (tier.matchText ?? tier.label).trim().toLowerCase();
+    if (!expected) return false;
+    return (
+      normalizedInput === expected ||
+      normalizedInput === tier.label.trim().toLowerCase()
+    );
+  }
+
+  if (numericValue === null) return false;
+
+  switch (op) {
+    case "GTE":
+      return tier.minValue !== null && numericValue >= tier.minValue;
+    case "GT":
+      return tier.minValue !== null && numericValue > tier.minValue;
+    case "LTE":
+      return tier.maxValue !== null && numericValue <= tier.maxValue;
+    case "LT":
+      return tier.maxValue !== null && numericValue < tier.maxValue;
+    case "BETWEEN":
+      return (
+        tier.minValue !== null &&
+        tier.maxValue !== null &&
+        numericValue >= tier.minValue &&
+        numericValue <= tier.maxValue
+      );
+    case "EQ":
+      return tier.minValue !== null && numericValue === tier.minValue;
+    default:
+      return false;
+  }
+}
+
+export function evaluateScoring(
+  scheme: ScoringSchemeRule,
+  actualValue: string | null | undefined,
+  weight: number
+): ScoringEvaluationResult {
+  const raw = (actualValue ?? "").trim();
+  if (!raw) {
+    return {
+      matched: false,
+      tier: null,
+      scoreRatio: 0,
+      earnedScore: 0,
+      achievementStatus: "ON_PROGRESS",
+      numericValue: null,
+    };
+  }
+
+  const numericValue = parseNumericActual(raw);
+  const orderedTiers = [...scheme.tiers].sort(
+    (a, b) => a.sortOrder - b.sortOrder
+  );
+
+  for (const tier of orderedTiers) {
+    if (matchesTier(tier, raw, numericValue)) {
+      return {
+        matched: true,
+        tier,
+        scoreRatio: tier.scoreRatio,
+        earnedScore: roundScore(weight * tier.scoreRatio),
+        achievementStatus: normalizeStatus(tier.achievementStatus),
+        numericValue,
+      };
+    }
+  }
+
+  return {
+    matched: false,
+    tier: null,
+    scoreRatio: 0,
+    earnedScore: 0,
+    achievementStatus: "NOT_ACHIEVED",
+    numericValue,
+  };
+}
+
+export function formatTierCondition(
+  tier: Pick<
+    ScoringTierRule,
+    "label" | "operator" | "minValue" | "maxValue" | "matchText"
+  >,
+  unitLabel?: string | null
+): string {
+  const suffix = unitLabel ? (unitLabel === "%" ? "%" : ` ${unitLabel}`) : "";
+  switch (tier.operator.toUpperCase()) {
+    case "GTE":
+      return `>= ${tier.minValue ?? 0}${suffix}`;
+    case "GT":
+      return `> ${tier.minValue ?? 0}${suffix}`;
+    case "LTE":
+      return `<= ${tier.maxValue ?? 0}${suffix}`;
+    case "LT":
+      return `< ${tier.maxValue ?? 0}${suffix}`;
+    case "BETWEEN":
+      return `${tier.minValue ?? 0} - ${tier.maxValue ?? 0}${suffix}`;
+    case "EQ":
+      return `= ${tier.minValue ?? 0}${suffix}`;
+    case "OPTION":
+      return tier.matchText || tier.label;
+    default:
+      return tier.label;
+  }
+}
+
+export function summarizeScoringScheme(scheme: ScoringSchemeRule): string {
+  const ordered = [...scheme.tiers].sort((a, b) => a.sortOrder - b.sortOrder);
+  return ordered
+    .map((tier) => {
+      const pct = Math.round(tier.scoreRatio * 100);
+      const cond =
+        tier.operator === "OPTION"
+          ? tier.label
+          : formatTierCondition(tier, scheme.unitLabel);
+      return `${cond} (${pct}%)`;
+    })
+    .join(" | ");
+}
+
+export function buildScoringSnapshot(
+  scheme: ScoringSchemeRule,
+  actualValue: string | null | undefined,
+  weight: number
+): JsonSafeValue {
+  const evaluation = evaluateScoring(scheme, actualValue, weight);
+  return {
+    schemeId: scheme.id,
+    schemeCode: scheme.code,
+    schemeName: scheme.name,
+    valueType: scheme.valueType,
+    direction: scheme.direction,
+    unitLabel: scheme.unitLabel,
+    matched: evaluation.matched,
+    matchedTierLabel: evaluation.tier?.label ?? null,
+    scoreRatio: evaluation.scoreRatio,
+    calculatedScore: evaluation.earnedScore,
+    tiers: [...scheme.tiers]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((tier) => ({
+        label: tier.label,
+        operator: tier.operator,
+        minValue: tier.minValue,
+        maxValue: tier.maxValue,
+        matchText: tier.matchText,
+        scoreRatio: tier.scoreRatio,
+        achievementStatus: tier.achievementStatus,
+        sortOrder: tier.sortOrder,
+      })),
+  };
+}

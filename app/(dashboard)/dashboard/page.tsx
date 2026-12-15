@@ -8,7 +8,7 @@ import { getCurrentUserAccess } from "@/lib/auth/rbac";
 async function DashboardContent() {
   const access = await getCurrentUserAccess();
   if (!access) {
-    redirect("/login");
+    redirect("/");
   }
 
   const initialData = await dashboardService.getSummary(access);
@@ -23,21 +23,25 @@ async function DashboardContent() {
 
 function DashboardSkeleton() {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-4 w-80" />
+    <div className="flex flex-col gap-[18px]" aria-label="Memuat ringkasan KPI">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-7 w-56 rounded-lg" />
+        <div className="flex gap-2">
+          <Skeleton className="h-10 w-40 rounded-[10px]" />
+          <Skeleton className="h-10 w-48 rounded-[10px]" />
+          <Skeleton className="h-10 w-28 rounded-[10px]" />
         </div>
-        <Skeleton className="h-9 w-56" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Skeleton className="h-28 rounded-xl" />
-        <Skeleton className="h-28 rounded-xl" />
-        <Skeleton className="h-28 rounded-xl" />
-        <Skeleton className="h-28 rounded-xl" />
+      <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
+        <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-36 rounded-2xl" />
+        <Skeleton className="h-36 rounded-2xl" />
       </div>
-      <Skeleton className="h-72 rounded-xl" />
+      <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-12">
+        <Skeleton className="h-80 rounded-2xl lg:col-span-8" />
+        <Skeleton className="h-80 rounded-2xl lg:col-span-4" />
+      </div>
     </div>
   );
 }

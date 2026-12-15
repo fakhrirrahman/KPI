@@ -8,11 +8,13 @@ import {
   CalendarRange,
   ClipboardCheck,
   History,
-  LayoutDashboard,
-  ListChecks,
+  Home,
+  Layers,
   LogOut,
+  Monitor,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +32,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
 
@@ -38,6 +41,7 @@ interface NavItem {
   href: string;
   icon: LucideIcon;
   permission?: PermissionCode;
+  action?: "wallboard";
 }
 
 interface NavGroup {
@@ -47,13 +51,24 @@ interface NavGroup {
 
 const navGroups: NavGroup[] = [
   {
-    label: "KPI Workspace",
+    label: "Ringkasan",
     items: [
       {
-        title: "Dashboard",
+        title: "Ringkasan Eksekutif",
         href: "/dashboard",
-        icon: LayoutDashboard,
+        icon: Home,
       },
+      {
+        title: "Wallboard",
+        href: "/dashboard?wallboard=1",
+        icon: Monitor,
+        action: "wallboard",
+      },
+    ],
+  },
+  {
+    label: "Kinerja",
+    items: [
       {
         title: "Input KPI",
         href: "/kpi/entries",
@@ -63,7 +78,13 @@ const navGroups: NavGroup[] = [
       {
         title: "Master KPI",
         href: "/kpi/master",
-        icon: ListChecks,
+        icon: Layers,
+        permission: PERMISSIONS.KPI_DEFINITION_READ,
+      },
+      {
+        title: "Master Scoring",
+        href: "/kpi/scoring",
+        icon: SlidersHorizontal,
         permission: PERMISSIONS.KPI_DEFINITION_READ,
       },
     ],
@@ -72,13 +93,13 @@ const navGroups: NavGroup[] = [
     label: "Organisasi & Periode",
     items: [
       {
-        title: "Units & Groups",
+        title: "Unit & Grup",
         href: "/units",
         icon: Building2,
         permission: PERMISSIONS.UNITS_READ,
       },
       {
-        title: "Periods",
+        title: "Periode",
         href: "/periods",
         icon: CalendarRange,
         permission: PERMISSIONS.PERIODS_READ,
@@ -86,7 +107,7 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "Administrasi",
+    label: "Data & Admin",
     items: [
       {
         title: "Audit Log",
@@ -95,19 +116,19 @@ const navGroups: NavGroup[] = [
         permission: PERMISSIONS.AUDIT_LOG_READ,
       },
       {
-        title: "Users",
+        title: "Manajemen Pengguna",
         href: "/users",
         icon: Users,
         permission: PERMISSIONS.USERS_READ,
       },
       {
-        title: "Roles & Access",
+        title: "Peran & Akses",
         href: "/roles",
         icon: ShieldCheck,
         permission: PERMISSIONS.ROLES_READ,
       },
       {
-        title: "Settings",
+        title: "Pengaturan",
         href: "/settings",
         icon: Settings,
         permission: PERMISSIONS.SETTINGS_READ,
@@ -119,15 +140,30 @@ const navGroups: NavGroup[] = [
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   permissions?: readonly string[];
   isSuperadmin?: boolean;
+  userName?: string;
+  userRoleLabel?: string;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "NS";
+  return parts
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
 export function AppSidebar({
   permissions = [],
   isSuperadmin = false,
+  userName = "Pengguna",
+  userRoleLabel = "Operator",
   ...props
 }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { setOpenMobile } = useSidebar();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const visibleGroups = navGroups
@@ -146,10 +182,10 @@ export function AppSidebar({
       await fetch("/api/auth/logout", { method: "POST" });
       toast.add({
         title: "Logout berhasil",
-        description: "Kamu telah keluar dari sesi.",
+        description: "Kamu telah keluar dari sesi NSOC PULSE.",
         type: "info",
       });
-      router.push("/login");
+      router.push("/");
       router.refresh();
     } catch {
       toast.add({
@@ -162,52 +198,88 @@ export function AppSidebar({
     }
   }
 
+  function handleWallboardClick() {
+    setOpenMobile(false);
+    if (pathname === "/dashboard") {
+      window.dispatchEvent(new CustomEvent("pulse:open-wallboard"));
+    } else {
+      router.push("/dashboard?wallboard=1");
+    }
+  }
+
+  const initials = getInitials(userName);
+
   return (
-    <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<Link href="/dashboard" />}
-              className="h-11 gap-2.5 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-              tooltip="NSOC KPI Monitoring"
-            >
-              <BrandLogo
-                className="h-8 group-data-[collapsible=icon]:h-7 group-data-[collapsible=icon]:w-7"
-                imageClassName="h-11 group-data-[collapsible=icon]:h-6"
-              />
-              <span
-                aria-hidden="true"
-                className="h-5 w-px shrink-0 bg-sidebar-border group-data-[collapsible=icon]:hidden"
-              />
-              <span className="truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-                KPI Monitoring
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+    <Sidebar
+      collapsible="icon"
+      className="border-r border-sidebar-border bg-sidebar"
+      {...props}
+    >
+      <SidebarHeader className="pulse-sb-head p-0">
+        <Link
+          href="/dashboard"
+          onClick={() => setOpenMobile(false)}
+          aria-label="Beranda NSOC PULSE"
+          className="relative z-10 flex items-center px-[18px] py-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
+        >
+          <BrandLogo
+            size="md"
+            inverted
+            className="group-data-[collapsible=icon]:hidden"
+          />
+          <BrandLogo
+            size="md"
+            inverted
+            collapsed
+            className="hidden group-data-[collapsible=icon]:flex"
+          />
+        </Link>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="px-3 py-3.5 group-data-[collapsible=icon]:px-2">
         {visibleGroups.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+          <SidebarGroup key={group.label} className="p-0 pb-2">
+            <SidebarGroupLabel className="h-auto px-3 pt-3 pb-1.5 text-[10.5px] font-semibold tracking-[1.2px] text-muted-foreground uppercase group-data-[collapsible=icon]:hidden">
+              {group.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-0.5">
                 {group.items.map((item) => {
                   const isActive =
-                    pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`);
+                    !item.action &&
+                    (pathname === item.href ||
+                      pathname.startsWith(`${item.href}/`));
+
+                  if (item.action === "wallboard") {
+                    return (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          type="button"
+                          onClick={handleWallboardClick}
+                          tooltip={item.title}
+                          className="h-11 rounded-[10px] px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+                        >
+                          <item.icon aria-hidden="true" className="size-[18px]" />
+                          <span>{item.title}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  }
 
                   return (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
-                        render={<Link href={item.href} />}
+                        render={
+                          <Link
+                            href={item.href}
+                            onClick={() => setOpenMobile(false)}
+                          />
+                        }
                         isActive={isActive}
                         tooltip={item.title}
-                        className="relative data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary before:opacity-0 data-[active=true]:before:opacity-100"
+                        className="relative h-11 rounded-[10px] px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:bg-[var(--pulse-bad-bg)] data-[active=true]:font-semibold data-[active=true]:text-[var(--pulse-bad-text)] before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-sm before:bg-[var(--pulse-red)] before:opacity-0 data-[active=true]:before:opacity-100 sm:h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:before:-left-2"
                       >
-                        <item.icon aria-hidden="true" />
+                        <item.icon aria-hidden="true" className="size-[18px]" />
                         <span>{item.title}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -219,19 +291,33 @@ export function AppSidebar({
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-              tooltip="Logout"
-            >
-              <LogOut aria-hidden="true" />
-              <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarFooter className="border-t border-sidebar-border p-3.5">
+        <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2">
+          <div
+            aria-hidden="true"
+            className="grid size-[38px] shrink-0 place-items-center rounded-full bg-[image:var(--pulse-grad)] text-xs font-bold text-white"
+          >
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+            <div className="truncate text-[13px] font-bold text-foreground">
+              {userName}
+            </div>
+            <div className="truncate text-[11px] text-muted-foreground">
+              {userRoleLabel}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            aria-label="Keluar dari akun"
+            title={isLoggingOut ? "Memproses keluar..." : "Keluar"}
+            className="grid size-11 shrink-0 place-items-center rounded-[10px] border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-[var(--pulse-red-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:size-10"
+          >
+            <LogOut aria-hidden="true" className="size-[18px]" />
+          </button>
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

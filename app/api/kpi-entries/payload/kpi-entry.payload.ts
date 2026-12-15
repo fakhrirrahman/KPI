@@ -73,6 +73,7 @@ export interface KpiEntryDto {
   actualValue: string | null;
   score: number;
   weightSnapshot: number;
+  scoringSnapshot?: unknown;
   achievementStatus: string;
   remark: string | null;
   status: string;
@@ -100,6 +101,7 @@ export function toKpiEntryDto(row: {
   actualValue: string | null;
   score: number;
   weightSnapshot: number;
+  scoringSnapshot?: unknown;
   achievementStatus: string;
   remark: string | null;
   status: string;
@@ -166,6 +168,7 @@ export function toKpiEntryDto(row: {
     actualValue: row.actualValue,
     score: row.score,
     weightSnapshot: row.weightSnapshot,
+    scoringSnapshot: row.scoringSnapshot ?? null,
     achievementStatus: row.achievementStatus,
     remark: row.remark,
     status: row.status,

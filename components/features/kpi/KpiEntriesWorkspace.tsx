@@ -55,6 +55,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
+import {
+  evaluateScoring,
+  formatTierCondition,
+  summarizeScoringScheme,
+} from "@/lib/kpi/scoring";
 
 interface KpiEntriesWorkspaceProps {
   periods: PeriodDto[];
@@ -169,6 +174,29 @@ export function KpiEntriesWorkspace({
       ),
     [definitions, selectedUnitId]
   );
+
+  function handleActualValueChange(nextVal: string) {
+    setActualValue(nextVal);
+    if (!activeDef?.scoringScheme) return;
+    const evaluation = evaluateScoring(
+      activeDef.scoringScheme,
+      nextVal,
+      activeDef.weight
+    );
+    if (evaluation.matched) {
+      setScore(String(evaluation.earnedScore));
+      setAchievementStatus(evaluation.achievementStatus);
+    }
+  }
+
+  const liveScoringEval = React.useMemo(() => {
+    if (!activeDef?.scoringScheme) return null;
+    return evaluateScoring(
+      activeDef.scoringScheme,
+      actualValue,
+      activeDef.weight
+    );
+  }, [activeDef, actualValue]);
 
   function openEntryDialog(def: KpiDefinitionDto) {
     const existing = entryByDefId.get(def.id);
@@ -525,24 +553,80 @@ export function KpiEntriesWorkspace({
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveEntry} className="space-y-4">
-            {activeDef?.scoringCriteria && (
+            {activeDef?.scoringScheme ? (
+              <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="font-mono text-foreground">
+                    Master Scoring: {activeDef.scoringScheme.code}
+                  </strong>
+                  {liveScoringEval?.matched && liveScoringEval.tier && (
+                    <span className="pulse-chip-good rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold">
+                      Cocok: {liveScoringEval.tier.label} (
+                      {Math.round(liveScoringEval.scoreRatio * 100)}%)
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-muted-foreground">
+                  {summarizeScoringScheme(activeDef.scoringScheme)}
+                </p>
+              </div>
+            ) : activeDef?.scoringCriteria ? (
               <div className="rounded-md bg-muted p-2.5 text-xs text-muted-foreground">
                 <strong>Kriteria Penilaian:</strong> {activeDef.scoringCriteria}
               </div>
-            )}
+            ) : null}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="entry-actual">Actual Value</Label>
-                <Input
-                  id="entry-actual"
-                  value={actualValue}
-                  onChange={(e) => setActualValue(e.target.value)}
-                  placeholder="Mis. 99.4% atau 0 incident"
-                />
+                {activeDef?.scoringScheme?.valueType === "COMPLIANCE" ? (
+                  <Select
+                    value={actualValue || "__empty__"}
+                    onValueChange={(v) =>
+                      handleActualValueChange(
+                        !v || v === "__empty__" ? "" : v
+                      )
+                    }
+                  >
+                    <SelectTrigger id="entry-actual" className="w-full">
+                      <SelectValue>
+                        {activeDef.scoringScheme.tiers.find(
+                          (t) => (t.matchText || t.label) === actualValue
+                        )?.label || "Pilih hasil compliance..."}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__empty__">
+                        Pilih hasil compliance...
+                      </SelectItem>
+                      {activeDef.scoringScheme.tiers.map((tier, idx) => {
+                        const val = tier.matchText || tier.label;
+                        return (
+                          <SelectItem key={tier.id ?? idx} value={val}>
+                            {tier.label} ({Math.round(tier.scoreRatio * 100)}%)
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    id="entry-actual"
+                    value={actualValue}
+                    onChange={(e) => handleActualValueChange(e.target.value)}
+                    placeholder={
+                      activeDef?.scoringScheme?.tiers[0]
+                        ? `Mis. ${formatTierCondition(activeDef.scoringScheme.tiers[0], activeDef.scoringScheme.unitLabel)}`
+                        : "Mis. 99.4% atau 0 incident"
+                    }
+                  />
+                )}
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="entry-score">Score</Label>
+                <Label htmlFor="entry-score">
+                  Score{" "}
+                  {activeDef?.scoringScheme ? "(Otomatis / bisa diedit)" : ""}
+                </Label>
                 <Input
                   id="entry-score"
                   type="number"
@@ -552,46 +636,59 @@ export function KpiEntriesWorkspace({
                   value={score}
                   onChange={(e) => setScore(e.target.value)}
                   required
+                  className="font-mono"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="entry-achievement">Achievement Status</Label>
-                <select
-                  id="entry-achievement"
+                <Select
                   value={achievementStatus}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     setAchievementStatus(
-                      e.target.value as
+                      (v as
                         | "ACHIEVED"
                         | "NOT_ACHIEVED"
                         | "ON_PROGRESS"
-                        | "NA"
+                        | "NA") || "ON_PROGRESS"
                     )
                   }
-                  className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
                 >
-                  <option value="ACHIEVED">ACHIEVED</option>
-                  <option value="ON_PROGRESS">ON_PROGRESS</option>
-                  <option value="NOT_ACHIEVED">NOT_ACHIEVED</option>
-                  <option value="NA">NA</option>
-                </select>
+                  <SelectTrigger id="entry-achievement" className="w-full">
+                    <SelectValue>{achievementStatus}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ACHIEVED">ACHIEVED</SelectItem>
+                    <SelectItem value="ON_PROGRESS">ON_PROGRESS</SelectItem>
+                    <SelectItem value="NOT_ACHIEVED">NOT_ACHIEVED</SelectItem>
+                    <SelectItem value="NA">NA</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="entry-status">Status Pengisian</Label>
-                <select
-                  id="entry-status"
+                <Select
                   value={entryStatus}
-                  onChange={(e) =>
-                    setEntryStatus(e.target.value as "DRAFT" | "SUBMITTED")
+                  onValueChange={(v) =>
+                    setEntryStatus((v as "DRAFT" | "SUBMITTED") || "SUBMITTED")
                   }
-                  className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
                 >
-                  <option value="SUBMITTED">SUBMITTED (Siap Dicek)</option>
-                  <option value="DRAFT">DRAFT</option>
-                </select>
+                  <SelectTrigger id="entry-status" className="w-full">
+                    <SelectValue>
+                      {entryStatus === "SUBMITTED"
+                        ? "SUBMITTED (Siap Dicek)"
+                        : "DRAFT"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SUBMITTED">
+                      SUBMITTED (Siap Dicek)
+                    </SelectItem>
+                    <SelectItem value="DRAFT">DRAFT</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 

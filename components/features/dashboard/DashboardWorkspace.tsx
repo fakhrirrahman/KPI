@@ -2,10 +2,31 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, ClipboardCheck, MoreHorizontal, RefreshCw } from "lucide-react";
-import type { DashboardSummaryResponse } from "@/app/api/dashboard/service/dashboard.service";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  Layers,
+  Layers2,
+  MoreHorizontal,
+  RefreshCw,
+  Search,
+  Star,
+  TrendingDown,
+} from "lucide-react";
+import type {
+  DashboardSummaryResponse,
+  DashboardWatchlistItem,
+} from "@/app/api/dashboard/service/dashboard.service";
 import { DashboardCharts } from "@/components/features/dashboard/DashboardCharts";
 import { DashboardDateRangeFilter } from "@/components/features/dashboard/DashboardDateRangeFilter";
+import { KpiDetailDrawer } from "@/components/features/dashboard/KpiDetailDrawer";
+import { WallboardOverlay } from "@/components/features/dashboard/WallboardOverlay";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,14 +35,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 
 interface DashboardWorkspaceProps {
@@ -29,45 +48,92 @@ interface DashboardWorkspaceProps {
   hasAllUnitsAccess: boolean;
 }
 
-function StatusIndicator({ status }: { status: string }) {
-  const color =
-    status === "OPEN"
-      ? "bg-emerald-500"
-      : status === "LOCKED"
-        ? "bg-amber-500"
-        : "bg-muted-foreground";
-  const label =
-    status === "OPEN" ? "Open" : status === "LOCKED" ? "Locked" : "Closed";
+function maturityLabel(score: number): string {
+  if (score >= 98) return "Optimal";
+  if (score >= 95) return "Unggul";
+  if (score >= 90) return "Mapan";
+  if (score >= 80) return "Berkembang";
+  return "Awal";
+}
+
+function scoreStatus(
+  score: number,
+  hasData: boolean
+): "ok" | "warn" | "bad" | "na" {
+  if (!hasData) return "na";
+  if (score >= 95) return "ok";
+  if (score >= 80) return "warn";
+  return "bad";
+}
+
+function DeltaPill({
+  current,
+  previous,
+  inverted = false,
+}: {
+  current: number;
+  previous: number | null;
+  inverted?: boolean;
+}) {
+  if (previous === null) return null;
+  const diff = current - previous;
+  const isFlat = Math.abs(diff) < 0.05;
+  const isUp = diff > 0;
+
+  const colorClass = inverted
+    ? "bg-white/20 text-white"
+    : isFlat
+      ? "bg-[var(--pulse-na-bg)] text-[var(--pulse-na-text)]"
+      : isUp
+        ? "bg-[var(--pulse-ok-bg)] text-[var(--pulse-ok-text)]"
+        : "bg-[var(--pulse-bad-bg)] text-[var(--pulse-bad-text)]";
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground">
-      <span aria-hidden="true" className={`size-1.5 rounded-full ${color}`} />
-      {label}
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums ${colorClass}`}
+    >
+      <span aria-hidden="true">
+        {isFlat ? "=" : isUp ? "+" : "-"}
+      </span>
+      {Math.abs(diff).toFixed(2)} poin
     </span>
   );
 }
 
-function ScoreTrack({
+function ProgressBar({
   value,
-  accent = false,
+  tone = "brand",
 }: {
   value: number;
-  accent?: boolean;
+  tone?: "brand" | "white" | "ok" | "warn" | "bad" | "na";
 }) {
   const clamped = Math.max(0, Math.min(100, value));
+  const trackCls =
+    tone === "white" ? "bg-white/20" : "bg-[var(--pulse-surface-2)]";
+  const fillStyle: React.CSSProperties =
+    tone === "white"
+      ? { width: `${clamped}%`, background: "#FFFFFF" }
+      : tone === "ok"
+        ? { width: `${clamped}%`, background: "var(--pulse-ok)" }
+        : tone === "warn"
+          ? { width: `${clamped}%`, background: "var(--pulse-warn)" }
+          : tone === "bad"
+            ? { width: `${clamped}%`, background: "var(--pulse-bad)" }
+            : tone === "na"
+              ? { width: `${clamped}%`, background: "var(--pulse-na)" }
+              : { width: `${clamped}%`, background: "var(--pulse-grad)" };
+
   return (
     <div
       role="progressbar"
       aria-valuenow={Math.round(clamped)}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+      className={`h-2 w-full overflow-hidden rounded-full ${trackCls}`}
     >
       <div
-        className={`h-full rounded-full transition-all duration-300 ${
-          accent ? "bg-primary" : "bg-foreground/75"
-        }`}
-        style={{ width: `${clamped}%` }}
+        className="h-full rounded-full transition-all duration-300"
+        style={fillStyle}
       />
     </div>
   );
@@ -77,6 +143,8 @@ export function DashboardWorkspace({
   initialData,
   hasAllUnitsAccess,
 }: DashboardWorkspaceProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [data, setData] = React.useState<DashboardSummaryResponse>(initialData);
   const [startDate, setStartDate] = React.useState<string>(
     initialData.range.startDate
@@ -84,18 +152,39 @@ export function DashboardWorkspace({
   const [endDate, setEndDate] = React.useState<string>(
     initialData.range.endDate
   );
+  const [selectedPeriodId, setSelectedPeriodId] = React.useState<string>(
+    initialData.range.periodCount === 1 && initialData.period
+      ? String(initialData.period.id)
+      : "range"
+  );
   const [activeGroupTab, setActiveGroupTab] = React.useState<string>("all");
+  const [unitSearch, setUnitSearch] = React.useState<string>("");
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [selectedWatchItem, setSelectedWatchItem] =
+    React.useState<DashboardWatchlistItem | null>(null);
+  const [wallboardOpen, setWallboardOpen] = React.useState(false);
+  const isWallboardOpen =
+    wallboardOpen || searchParams.get("wallboard") === "1";
 
-  async function loadSummary(nextStartDate: string, nextEndDate: string) {
+  React.useEffect(() => {
+    const onOpenWallboard = () => setWallboardOpen(true);
+    window.addEventListener("pulse:open-wallboard", onOpenWallboard);
+    return () =>
+      window.removeEventListener("pulse:open-wallboard", onOpenWallboard);
+  }, []);
+
+  function handleCloseWallboard() {
+    setWallboardOpen(false);
+    if (searchParams.get("wallboard") === "1") {
+      router.replace("/dashboard", { scroll: false });
+    }
+  }
+
+  async function fetchSummary(params: URLSearchParams) {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const params = new URLSearchParams({
-        startDate: nextStartDate,
-        endDate: nextEndDate,
-      });
       const res = await fetch(`/api/dashboard/summary?${params.toString()}`);
       const json = (await res.json()) as {
         ok: boolean;
@@ -106,6 +195,8 @@ export function DashboardWorkspace({
         throw new Error(json.error?.message || "Gagal memuat ringkasan KPI.");
       }
       setData(json.data);
+      setStartDate(json.data.range.startDate);
+      setEndDate(json.data.range.endDate);
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : "Gagal memuat ringkasan KPI.";
@@ -121,53 +212,297 @@ export function DashboardWorkspace({
   }
 
   function handleRangeChange(nextStartDate: string, nextEndDate: string) {
+    setSelectedPeriodId("range");
     setStartDate(nextStartDate);
     setEndDate(nextEndDate);
-    void loadSummary(nextStartDate, nextEndDate);
+    const params = new URLSearchParams({
+      startDate: nextStartDate,
+      endDate: nextEndDate,
+    });
+    void fetchSummary(params);
   }
 
-  const { summary, period, range } = data;
-  const activePeriodId = period ? String(period.id) : "";
-  const includedGroupCount = summary.groups.filter((g) => g.inTotalScore).length;
+  function handlePeriodSelect(value: string) {
+    setSelectedPeriodId(value);
+    if (value === "range") {
+      void fetchSummary(new URLSearchParams());
+      return;
+    }
+    const params = new URLSearchParams({ periodId: value });
+    void fetchSummary(params);
+  }
+
+  function handleRefresh() {
+    if (selectedPeriodId !== "range") {
+      void fetchSummary(new URLSearchParams({ periodId: selectedPeriodId }));
+    } else {
+      void fetchSummary(new URLSearchParams({ startDate, endDate }));
+    }
+  }
+
+  const {
+    summary,
+    period,
+    availablePeriods,
+    range,
+    overallPrevScore,
+    levels,
+    statusMix,
+    watchlist,
+    monthlyTrend,
+  } = data;
+
+  const activePeriodId = !data.isMockData && period ? String(period.id) : "";
+  const hasOverallData = summary.filledKpis > 0;
+  const onTargetPct =
+    statusMix.measured > 0
+      ? Math.round((statusMix.achieved / statusMix.measured) * 100)
+      : 0;
+
+  const allUnits = React.useMemo(
+    () =>
+      summary.groups.flatMap((g) =>
+        g.units.map((u) => ({
+          ...u,
+          groupName: g.name,
+          inTotalScore: g.inTotalScore,
+        }))
+      ),
+    [summary.groups]
+  );
 
   const visibleUnits = React.useMemo(() => {
-    const groupsToShow =
-      activeGroupTab === "all"
-        ? summary.groups
-        : summary.groups.filter(
-            (g) => String(g.unitGroupId) === activeGroupTab
-          );
+    const q = unitSearch.trim().toLowerCase();
+    return allUnits.filter((u) => {
+      if (
+        activeGroupTab !== "all" &&
+        String(u.unitGroupId) !== activeGroupTab
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        u.unitName.toLowerCase().includes(q) ||
+        u.unitCode.toLowerCase().includes(q) ||
+        u.groupName.toLowerCase().includes(q) ||
+        u.unitLevel.toLowerCase().includes(q)
+      );
+    });
+  }, [allUnits, activeGroupTab, unitSearch]);
 
-    return groupsToShow.flatMap((g) =>
-      g.units.map((u) => ({
-        ...u,
-        groupName: g.name,
-        inTotalScore: g.inTotalScore,
-      }))
-    );
-  }, [summary.groups, activeGroupTab]);
+  // Real executive highlights derived strictly from live DB metrics
+  const measuredUnits = allUnits
+    .filter((u) => u.filledKpis > 0)
+    .sort((a, b) => b.weightedScore - a.weightedScore);
+  const bestUnit = measuredUnits[0] ?? null;
+  const worstUnit =
+    measuredUnits.length > 1
+      ? measuredUnits[measuredUnits.length - 1]!
+      : measuredUnits[0] ?? null;
+  const unfilledKpis = Math.max(0, summary.totalKpis - summary.filledKpis);
+  const overallDelta =
+    overallPrevScore !== null ? summary.totalScore - overallPrevScore : null;
+
+  const highlights: Array<{
+    tone: "ok" | "warn" | "bad" | "wc";
+    icon: React.ComponentType<{ className?: string }>;
+    content: React.ReactNode;
+  }> = [];
+
+  if (bestUnit) {
+    highlights.push({
+      tone: "ok",
+      icon: Star,
+      content: (
+        <>
+          <strong className="font-semibold text-foreground">
+            {bestUnit.unitName} ({bestUnit.unitLevel})
+          </strong>{" "}
+          memimpin dengan skor berbobot{" "}
+          <span className="font-mono font-semibold">
+            {bestUnit.weightedScore.toFixed(1)}%
+          </span>
+          .
+        </>
+      ),
+    });
+  }
+
+  if (worstUnit && worstUnit.weightedScore < 99.9 && worstUnit !== bestUnit) {
+    highlights.push({
+      tone: "warn",
+      icon: TrendingDown,
+      content: (
+        <>
+          <strong className="font-semibold text-foreground">
+            {worstUnit.unitName} ({worstUnit.unitLevel})
+          </strong>{" "}
+          terendah di{" "}
+          <span className="font-mono font-semibold">
+            {worstUnit.weightedScore.toFixed(1)}%
+          </span>{" "}
+          sebagai fokus perbaikan utama.
+        </>
+      ),
+    });
+  }
+
+  if (watchlist[0]) {
+    highlights.push({
+      tone: "bad",
+      icon: AlertTriangle,
+      content: (
+        <>
+          Risiko teratas:{" "}
+          <strong className="font-semibold text-foreground">
+            {watchlist[0].metric}
+          </strong>{" "}
+          ({watchlist[0].code}) dengan aktual{" "}
+          <span className="font-mono">{watchlist[0].actualValue || "-"}</span>{" "}
+          vs target {watchlist[0].target}.
+        </>
+      ),
+    });
+  }
+
+  if (summary.filledKpis > 0) {
+    highlights.push({
+      tone: summary.checkedRate >= 90 ? "ok" : "wc",
+      icon: CheckCircle2,
+      content: (
+        <>
+          Verifikasi admin mencapai{" "}
+          <strong className="font-mono font-semibold text-foreground">
+            {summary.checkedKpis}/{summary.totalKpis}
+          </strong>{" "}
+          KPI ({summary.checkedRate.toFixed(1)}%).
+        </>
+      ),
+    });
+  }
+
+  if (unfilledKpis > 0) {
+    highlights.push({
+      tone: "wc",
+      icon: Calendar,
+      content: (
+        <>
+          <strong className="font-mono font-semibold text-foreground">
+            {unfilledKpis}
+          </strong>{" "}
+          KPI belum memiliki isian pada periode {range.label} dan perlu
+          dilengkapi melalui Input KPI.
+        </>
+      ),
+    });
+  }
+
+  const l1Tone = scoreStatus(levels.l1.score, levels.l1.filledKpis > 0);
+  const l2Tone = scoreStatus(levels.l2.score, levels.l2.filledKpis > 0);
+
+  const icoClass = (tone: "ok" | "warn" | "bad" | "na" | "wc") => {
+    switch (tone) {
+      case "ok":
+        return "bg-[var(--pulse-ok-bg)] text-[var(--pulse-ok-text)]";
+      case "warn":
+        return "bg-[var(--pulse-warn-bg)] text-[var(--pulse-warn-text)]";
+      case "bad":
+        return "bg-[var(--pulse-bad-bg)] text-[var(--pulse-bad-text)]";
+      case "wc":
+        return "bg-[var(--pulse-wc-bg)] text-[var(--pulse-wc-text)]";
+      default:
+        return "bg-[var(--pulse-na-bg)] text-[var(--pulse-na-text)]";
+    }
+  };
+
+  const deptLeftBorder = (tone: "ok" | "warn" | "bad" | "na") => {
+    switch (tone) {
+      case "ok":
+        return "border-l-[var(--pulse-ok)]";
+      case "warn":
+        return "border-l-[var(--pulse-warn)]";
+      case "bad":
+        return "border-l-[var(--pulse-bad)]";
+      default:
+        return "border-l-[var(--pulse-na)]";
+    }
+  };
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-            {range.periodCount === 1 && period ? (
-              <StatusIndicator status={period.status} />
-            ) : (
-              <span className="inline-flex items-center rounded-md border border-border bg-muted/40 px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">
-                {range.periodCount} periode
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Rekap skor KPI operasional dan progres verifikasi ({range.label}).
-          </p>
+    <div className="flex flex-col gap-[18px]">
+      {/* Period & Filter Control Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            Periode kinerja:
+          </span>
+          <span className="rounded-md border border-border bg-card px-2.5 py-1 font-mono text-xs font-semibold text-foreground">
+            {range.label}
+          </span>
+          {range.periodCount === 1 && period ? (
+            <span
+              className={`pulse-chip ${
+                period.status === "OPEN"
+                  ? "pulse-chip-ok"
+                  : period.status === "LOCKED"
+                    ? "pulse-chip-warn"
+                    : "pulse-chip-na"
+              }`}
+            >
+              {period.status === "OPEN"
+                ? "Open"
+                : period.status === "LOCKED"
+                  ? "Locked"
+                  : "Closed"}
+            </span>
+          ) : (
+            <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
+              {range.periodCount} periode
+            </span>
+          )}
+          {data.isMockData && (
+            <span
+              title="Menampilkan data mock ilustrasi karena belum ada entri KPI aktual di database"
+              className="pulse-chip pulse-chip-wc"
+            >
+              Data Mock
+            </span>
+          )}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {availablePeriods.length > 0 && (
+            <Select
+              value={selectedPeriodId}
+              onValueChange={(v) => {
+                if (v) handlePeriodSelect(v);
+              }}
+              disabled={isLoading}
+            >
+              <SelectTrigger
+                id="dashboard-period-select"
+                aria-label="Pilih periode cepat"
+                className="h-10 min-w-[180px] rounded-[10px] border-border bg-card text-xs font-medium hover:border-primary"
+              >
+                <SelectValue>
+                  {selectedPeriodId === "range"
+                    ? "Rentang (12 periode)"
+                    : (availablePeriods.find(
+                        (p) => String(p.id) === selectedPeriodId
+                      )?.label ?? "Rentang (12 periode)")}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="range">Rentang (12 periode)</SelectItem>
+                {availablePeriods.map((p) => (
+                  <SelectItem key={p.id} value={String(p.id)}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
           <DashboardDateRangeFilter
             startDate={startDate}
             endDate={endDate}
@@ -175,54 +510,51 @@ export function DashboardWorkspace({
             disabled={isLoading}
           />
 
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => void loadSummary(startDate, endDate)}
+          <button
+            type="button"
+            onClick={handleRefresh}
             disabled={isLoading}
             aria-label="Muat ulang data dashboard"
             title="Muat ulang"
+            className="grid size-10 place-items-center rounded-[10px] border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-[var(--pulse-red-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
             <RefreshCw
               aria-hidden="true"
               className={`size-4 ${isLoading ? "animate-spin" : ""}`}
             />
-          </Button>
+          </button>
 
-          <Button
-            nativeButton={false}
-            render={
-              <Link
-                href={
-                  activePeriodId
-                    ? `/kpi/entries?periodId=${encodeURIComponent(activePeriodId)}`
-                    : "/kpi/entries"
-                }
-              />
+          <Link
+            href={
+              activePeriodId
+                ? `/kpi/entries?periodId=${encodeURIComponent(activePeriodId)}`
+                : "/kpi/entries"
             }
+            className="pulse-btn-primary inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
+            <ClipboardCheck aria-hidden="true" className="size-4" />
             Input KPI
-          </Button>
+          </Link>
         </div>
       </div>
 
-      {/* Explicit Error State (R-27) */}
+      {/* Explicit Error Banner (R-27) */}
       {errorMessage && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-foreground"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--pulse-bad)]/40 bg-[var(--pulse-bad-bg)] px-4 py-3 text-sm text-foreground"
         >
           <div className="flex items-center gap-2">
             <AlertCircle
               aria-hidden="true"
-              className="size-4 shrink-0 text-destructive"
+              className="size-4 shrink-0 text-[var(--pulse-bad-text)]"
             />
             <span>{errorMessage}</span>
           </div>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void loadSummary(startDate, endDate)}
+            onClick={handleRefresh}
             disabled={isLoading}
           >
             Coba Lagi
@@ -230,228 +562,566 @@ export function DashboardWorkspace({
         </div>
       )}
 
-      {/* Asymmetric Scoreboard: Focal point (Total Score) + Readiness */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      {/* Row 1: 4-Column KPI Stat Grid */}
+      <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
+        {/* Card 1: Crimson Gradient Hero Tile */}
+        <article className="pulse-hero flex flex-col justify-between gap-2 p-5">
+          <div className="relative z-10 flex items-center gap-1.5 text-xs font-medium text-white/90">
+            <Activity aria-hidden="true" className="size-4" />
+            <span>Indeks KPI NSOC</span>
+          </div>
+          <div className="relative z-10 font-mono text-[30px] leading-[1.1] font-bold text-white tabular-nums">
+            {hasOverallData ? `${summary.totalScore.toFixed(2)}%` : "-"}
+          </div>
+          <div className="relative z-10 flex flex-wrap items-center gap-2">
+            {hasOverallData && (
+              <DeltaPill
+                current={summary.totalScore}
+                previous={overallPrevScore}
+                inverted
+              />
+            )}
+            <span className="text-xs text-white/85">
+              Maturitas:{" "}
+              <strong className="font-semibold text-white">
+                {hasOverallData ? maturityLabel(summary.totalScore) : "-"}
+              </strong>
+            </span>
+          </div>
+          <div className="relative z-10 mt-1">
+            <ProgressBar
+              value={hasOverallData ? summary.totalScore : 0}
+              tone="white"
+            />
+          </div>
+        </article>
+
+        {/* Card 2: L1 Index */}
+        <article className="pulse-card relative flex flex-col justify-between gap-2 p-5">
+          <div
+            aria-hidden="true"
+            className={`absolute top-4 right-4 grid size-10 place-items-center rounded-[12px] ${icoClass(l1Tone === "na" ? "wc" : l1Tone)}`}
+          >
+            <Layers className="size-[18px]" />
+          </div>
+          <div className="pr-12 text-xs font-medium text-muted-foreground">
+            Indeks L1
+          </div>
+          <div className="font-mono text-[30px] leading-[1.1] font-bold text-foreground tabular-nums">
+            {levels.l1.filledKpis > 0 ? `${levels.l1.score.toFixed(2)}%` : "-"}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {levels.l1.filledKpis > 0 && (
+              <DeltaPill
+                current={levels.l1.score}
+                previous={levels.l1.prevScore}
+              />
+            )}
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {levels.l1.filledKpis}/{levels.l1.totalKpis} KPI terukur
+            </span>
+          </div>
+          <div className="mt-1">
+            <ProgressBar
+              value={levels.l1.filledKpis > 0 ? levels.l1.score : 0}
+              tone="brand"
+            />
+          </div>
+        </article>
+
+        {/* Card 3: L2 Index */}
+        <article className="pulse-card relative flex flex-col justify-between gap-2 p-5">
+          <div
+            aria-hidden="true"
+            className={`absolute top-4 right-4 grid size-10 place-items-center rounded-[12px] ${icoClass(l2Tone === "na" ? "wc" : l2Tone)}`}
+          >
+            <Layers2 className="size-[18px]" />
+          </div>
+          <div className="pr-12 text-xs font-medium text-muted-foreground">
+            Indeks L2
+          </div>
+          <div className="font-mono text-[30px] leading-[1.1] font-bold text-foreground tabular-nums">
+            {levels.l2.filledKpis > 0 ? `${levels.l2.score.toFixed(2)}%` : "-"}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {levels.l2.filledKpis > 0 && (
+              <DeltaPill
+                current={levels.l2.score}
+                previous={levels.l2.prevScore}
+              />
+            )}
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {levels.l2.filledKpis}/{levels.l2.totalKpis} KPI terukur
+            </span>
+          </div>
+          <div className="mt-1">
+            <ProgressBar
+              value={levels.l2.filledKpis > 0 ? levels.l2.score : 0}
+              tone="brand"
+            />
+          </div>
+        </article>
+
+        {/* Card 4: KPIs On Target */}
+        <article className="pulse-card relative flex flex-col justify-between gap-2 p-5">
+          <div
+            aria-hidden="true"
+            className={`absolute top-4 right-4 grid size-10 place-items-center rounded-[12px] ${icoClass("ok")}`}
+          >
+            <Check className="size-[18px]" />
+          </div>
+          <div className="pr-12 text-xs font-medium text-muted-foreground">
+            KPI Mencapai Target
+          </div>
+          <div className="font-mono text-[30px] leading-[1.1] font-bold text-foreground tabular-nums">
+            {statusMix.measured > 0 ? `${onTargetPct}%` : "-"}
+          </div>
+          <div className="font-mono text-xs text-muted-foreground tabular-nums">
+            {statusMix.achieved} dari {statusMix.measured} KPI terukur
+          </div>
+          <div className="mt-1">
+            <ProgressBar
+              value={statusMix.measured > 0 ? onTargetPct : 0}
+              tone="ok"
+            />
+          </div>
+        </article>
+      </div>
+
+      {/* Row 2: Trend Line + Status Mix Donut */}
+      <DashboardCharts
+        rangeLabel={range.label}
+        monthlyTrend={monthlyTrend}
+        statusMix={statusMix}
+      />
+
+      {/* Row 3: Executive Narrative + Priority Watchlist */}
+      <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-12">
+        {/* Executive Narrative */}
         <section
-          aria-label="Total Score"
-          className="flex flex-col justify-between rounded-xl border bg-card p-5 lg:col-span-5"
+          aria-label="Narasi Eksekutif"
+          className="pulse-card p-5 lg:col-span-7"
         >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
-                Total Score Operasional
-              </span>
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {includedGroupCount} grup aktif
-              </span>
-            </div>
-
-            <div className="flex items-baseline gap-2">
-              <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums">
-                {summary.totalScore.toFixed(2)}
-              </span>
-              <span className="font-mono text-sm text-muted-foreground">
-                / 100
-              </span>
-            </div>
-
-            <ScoreTrack value={summary.totalScore} accent />
+          <div className="mb-3.5">
+            <h2 className="m-0 text-[15px] font-semibold text-foreground">
+              Narasi Eksekutif
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {data.isMockData
+                ? "Sorotan utama berdasarkan data mock ilustrasi"
+                : "Sorotan utama berdasarkan data aktual database"}
+            </p>
           </div>
 
-          <div className="mt-5 flex items-center justify-between border-t pt-4">
-            <div>
-              <div className="text-xs font-medium text-foreground">
-                Supporting Score
-              </div>
-              <div className="text-xs text-muted-foreground">
-                Dilaporkan terpisah dari Total Score
-              </div>
+          <p className="m-0 text-sm leading-[1.75] text-foreground">
+            {hasOverallData ? (
+              <>
+                Untuk periode{" "}
+                <strong className="font-semibold text-[var(--pulse-red-text)]">
+                  {range.label}
+                </strong>
+                , NSOC Service Delivery mencatat indeks KPI berbobot{" "}
+                <strong className="font-mono font-semibold text-[var(--pulse-red-text)]">
+                  {summary.totalScore.toFixed(2)}%
+                </strong>{" "}
+                (L1{" "}
+                <span className="font-mono">
+                  {levels.l1.filledKpis > 0
+                    ? `${levels.l1.score.toFixed(2)}%`
+                    : "-"}
+                </span>{" "}
+                &middot; L2{" "}
+                <span className="font-mono">
+                  {levels.l2.filledKpis > 0
+                    ? `${levels.l2.score.toFixed(2)}%`
+                    : "-"}
+                </span>{" "}
+                &middot; Supporting{" "}
+                <span className="font-mono">
+                  {summary.supportingScore.toFixed(2)}%
+                </span>
+                )
+                {overallDelta !== null && Math.abs(overallDelta) >= 0.05 && (
+                  <>
+                    , {overallDelta >= 0 ? "naik" : "turun"}{" "}
+                    <span className="font-mono font-medium">
+                      {Math.abs(overallDelta).toFixed(2)} poin
+                    </span>{" "}
+                    dibanding periode sebelumnya
+                  </>
+                )}
+                .{" "}
+                <strong className="font-mono font-semibold text-[var(--pulse-red-text)]">
+                  {statusMix.achieved}
+                </strong>{" "}
+                dari {statusMix.measured} KPI terukur mencapai target,{" "}
+                {statusMix.onProgress} di bawah target, dan{" "}
+                {statusMix.notAchieved} tidak tercapai. Level maturitas operasi
+                NSOC:{" "}
+                <strong className="font-semibold text-[var(--pulse-red-text)]">
+                  {maturityLabel(summary.totalScore)}
+                </strong>
+                .
+              </>
+            ) : (
+              <>
+                Belum terdapat realisasi KPI pada periode{" "}
+                <strong className="font-semibold text-[var(--pulse-red-text)]">
+                  {range.label}
+                </strong>
+                . Mulai pengisian realisasi di menu{" "}
+                <Link
+                  href="/kpi/entries"
+                  className="font-semibold text-[var(--pulse-red-text)] underline-offset-4 hover:underline"
+                >
+                  Input KPI
+                </Link>{" "}
+                untuk menampilkan indeks berbobot dan analisa kinerja otomatis.
+              </>
+            )}
+          </p>
+
+          {highlights.length > 0 && (
+            <div className="mt-4 divide-y divide-dashed divide-border">
+              {highlights.map((hl, idx) => (
+                <div key={idx} className="flex items-start gap-3 py-3 first:pt-2 last:pb-0">
+                  <div
+                    aria-hidden="true"
+                    className={`grid size-[34px] shrink-0 place-items-center rounded-[10px] ${icoClass(hl.tone)}`}
+                  >
+                    <hl.icon className="size-4" />
+                  </div>
+                  <p className="m-0 pt-1 text-[13.5px] leading-relaxed text-foreground">
+                    {hl.content}
+                  </p>
+                </div>
+              ))}
             </div>
-            <div className="font-mono text-xl font-semibold tabular-nums">
-              {summary.supportingScore.toFixed(2)}
-            </div>
-          </div>
+          )}
         </section>
 
+        {/* Priority Watchlist */}
         <section
-          aria-label="Progres pengisian dan skor grup"
-          className="flex flex-col justify-between rounded-xl border bg-card p-5 lg:col-span-7"
+          aria-label="Daftar Pantauan Prioritas"
+          className="pulse-card flex flex-col p-5 lg:col-span-5"
         >
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Pengisian Unit
-                </span>
-                <span className="font-mono text-sm font-semibold tabular-nums">
-                  {summary.completionRate.toFixed(1)}%
-                </span>
-              </div>
-              <ScoreTrack value={summary.completionRate} />
-              <div className="font-mono text-xs text-muted-foreground tabular-nums">
-                {summary.filledKpis} / {summary.totalKpis} KPI terisi
-              </div>
+          <div className="mb-3.5 flex items-start justify-between gap-2">
+            <div>
+              <h2 className="m-0 text-[15px] font-semibold text-foreground">
+                Daftar Pantauan Prioritas
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                KPI yang perlu perhatian dan tindak lanjut
+              </p>
             </div>
-
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Verifikasi Admin
-                </span>
-                <span className="font-mono text-sm font-semibold tabular-nums">
-                  {summary.checkedRate.toFixed(1)}%
-                </span>
-              </div>
-              <ScoreTrack value={summary.checkedRate} />
-              <div className="font-mono text-xs text-muted-foreground tabular-nums">
-                {summary.checkedKpis} / {summary.totalKpis} KPI terverifikasi
-              </div>
-            </div>
+            <Link
+              href={
+                activePeriodId
+                  ? `/kpi/entries?periodId=${encodeURIComponent(activePeriodId)}`
+                  : "/kpi/entries"
+              }
+              className="inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-[var(--pulse-red-text)]"
+            >
+              Lihat semua
+            </Link>
           </div>
 
-          {summary.groups.length > 0 && (
-            <div className="mt-5 border-t pt-4">
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                {summary.groups.map((group) => {
-                  const isSelected =
-                    activeGroupTab === String(group.unitGroupId);
-                  return (
-                    <button
-                      key={group.unitGroupId}
-                      type="button"
-                      onClick={() =>
-                        setActiveGroupTab(
-                          isSelected ? "all" : String(group.unitGroupId)
-                        )
-                      }
-                      aria-pressed={isSelected}
-                      className={`rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:bg-muted/50"
+          {watchlist.length > 0 ? (
+            <div className="divide-y divide-dashed divide-border">
+              {watchlist.slice(0, 7).map((item) => {
+                const isCritical = item.achievementStatus === "NOT_ACHIEVED";
+                return (
+                  <button
+                    key={item.entryId}
+                    type="button"
+                    onClick={() => setSelectedWatchItem(item)}
+                    className="flex w-full items-center gap-3 rounded-lg py-3 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className={`grid size-[34px] shrink-0 place-items-center rounded-[10px] ${icoClass(isCritical ? "bad" : "warn")}`}
+                    >
+                      <AlertTriangle className="size-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13.5px] font-semibold text-foreground">
+                        {item.metric}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {item.code} &middot; {item.unitName} &middot;{" "}
+                        {item.actualValue || "-"} vs {item.target}
+                      </div>
+                    </div>
+                    <span
+                      className={`pulse-chip shrink-0 ${
+                        isCritical ? "pulse-chip-bad" : "pulse-chip-warn"
                       }`}
                     >
-                      <div className="truncate text-xs font-medium text-muted-foreground">
-                        {group.name}
-                      </div>
-                      <div className="mt-1 font-mono text-base font-semibold tabular-nums">
-                        {group.averageScore.toFixed(1)}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                        {group.unitCount} unit
-                      </div>
-                    </button>
-                  );
-                })}
+                      {isCritical ? "Kritis" : "Waspada"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center">
+              <div
+                aria-hidden="true"
+                className={`grid size-12 place-items-center rounded-2xl ${icoClass(hasOverallData ? "ok" : "na")}`}
+              >
+                <CheckCircle2 className="size-6" />
               </div>
+              <p className="m-0 max-w-xs text-sm text-muted-foreground">
+                {hasOverallData
+                  ? "Seluruh KPI terukur mencapai target pada periode ini."
+                  : "Belum ada data KPI pada periode ini. Silakan input realisasi terlebih dahulu."}
+              </p>
             </div>
           )}
         </section>
       </div>
 
-      {/* Question-Driven Charts (Real DB Data) */}
-      <DashboardCharts
-        rangeLabel={range.label}
-        monthlyTrend={data.monthlyTrend}
-        groups={summary.groups}
-      />
-
-      {/* Unified Tabbed Unit Performance Table */}
-      <section aria-label="Rincian performa per unit" className="rounded-xl border bg-card">
-        <div className="flex flex-col gap-3 border-b px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <Tabs
-            value={activeGroupTab}
-            onValueChange={(val) => setActiveGroupTab(String(val))}
-          >
-            <TabsList variant="line" className="flex-wrap">
-              <TabsTrigger value="all">
-                Semua Unit ({summary.totalUnits})
-              </TabsTrigger>
-              {summary.groups.map((group) => (
-                <TabsTrigger
-                  key={group.unitGroupId}
-                  value={String(group.unitGroupId)}
-                >
-                  {group.name}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+      {/* Row 4: Department / Unit Performance Tiles */}
+      <section
+        aria-label="Kinerja Departemen dan Unit"
+        className="pulse-card p-5"
+      >
+        <div className="mb-3.5">
+          <h2 className="m-0 text-[15px] font-semibold text-foreground">
+            Kinerja Departemen &amp; Unit
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Indeks berbobot per unit kerja. Klik unit untuk memfilter tabel di
+            bawah.
+          </p>
         </div>
 
-        {visibleUnits.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-muted-foreground">
+        {allUnits.length === 0 ? (
+          <div className="py-8 text-center text-sm text-muted-foreground">
             {hasAllUnitsAccess
-              ? "Belum ada unit kerja aktif. Tambahkan unit melalui menu Units & Groups."
+              ? "Belum ada unit kerja aktif. Tambahkan unit melalui menu Unit & Grup."
               : "Akun kamu belum memiliki unit kerja yang ditetapkan. Hubungi Admin."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-5">Unit</TableHead>
-                  <TableHead>Grup</TableHead>
-                  <TableHead>Level</TableHead>
-                  <TableHead className="w-40">Pengisian</TableHead>
-                  <TableHead className="text-right">Dicek</TableHead>
-                  <TableHead className="text-right">Bobot</TableHead>
-                  <TableHead className="text-right">Skor</TableHead>
-                  <TableHead className="w-24 pr-5 text-right">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+            {allUnits.map((unit) => {
+              const st = scoreStatus(unit.weightedScore, unit.filledKpis > 0);
+              const isSelected = activeGroupTab === String(unit.unitGroupId);
+              return (
+                <button
+                  key={unit.unitId}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setActiveGroupTab(
+                      isSelected ? "all" : String(unit.unitGroupId)
+                    )
+                  }
+                  className={`rounded-[14px] border border-l-4 bg-[var(--pulse-surface-2)] p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${deptLeftBorder(st)} ${
+                    isSelected
+                      ? "border-primary ring-1 ring-primary/30"
+                      : "border-border hover:border-primary/50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="truncate text-[13px] font-bold text-foreground">
+                      {unit.unitName}
+                    </b>
+                    <span className="shrink-0 rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+                      {unit.unitLevel}
+                    </span>
+                  </div>
+                  <div className="my-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+                    {unit.filledKpis > 0
+                      ? `${unit.weightedScore.toFixed(1)}%`
+                      : "-"}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {unit.filledKpis} terukur &middot; {unit.totalKpis} KPI
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Row 5: Unified Tabbed Unit Performance Table */}
+      <section
+        aria-label="Rincian Performa per Unit"
+        className="pulse-card p-5"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="tablist"
+            aria-label="Filter grup unit"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeGroupTab === "all"}
+              onClick={() => setActiveGroupTab("all")}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                activeGroupTab === "all"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-foreground hover:border-primary hover:text-[var(--pulse-red-text)]"
+              }`}
+            >
+              Semua Unit ({summary.totalUnits})
+            </button>
+            {summary.groups.map((group) => {
+              const active = activeGroupTab === String(group.unitGroupId);
+              return (
+                <button
+                  key={group.unitGroupId}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveGroupTab(String(group.unitGroupId))}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground hover:border-primary hover:text-[var(--pulse-red-text)]"
+                  }`}
+                >
+                  {group.name}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <label htmlFor="dashboard-unit-search" className="sr-only">
+              Cari unit kerja
+            </label>
+            <input
+              id="dashboard-unit-search"
+              type="search"
+              value={unitSearch}
+              onChange={(e) => setUnitSearch(e.target.value)}
+              placeholder="Cari unit atau grup..."
+              className="h-9 w-full rounded-[10px] border border-border bg-card pr-3 pl-9 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:shadow-[0_0_0_3px_rgba(228,0,43,0.12)]"
+            />
+          </div>
+        </div>
+
+        {visibleUnits.length === 0 ? (
+          <div className="rounded-[12px] border border-border px-6 py-12 text-center text-sm text-muted-foreground">
+            {unitSearch.trim()
+              ? `Tidak ada unit yang cocok dengan "${unitSearch.trim()}".`
+              : hasAllUnitsAccess
+                ? "Belum ada unit kerja aktif pada grup terpilih."
+                : "Akun kamu belum memiliki unit kerja yang ditetapkan. Hubungi Admin."}
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-[12px] border border-border">
+            <table className="w-full border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-border bg-[var(--pulse-surface-2)] text-left text-[11.5px] font-semibold tracking-[0.5px] text-muted-foreground uppercase">
+                  <th className="px-3.5 py-2.5 whitespace-nowrap">Unit</th>
+                  <th className="px-3.5 py-2.5 whitespace-nowrap">Grup</th>
+                  <th className="px-3.5 py-2.5 whitespace-nowrap">Level</th>
+                  <th className="w-44 px-3.5 py-2.5 whitespace-nowrap">
+                    Pengisian
+                  </th>
+                  <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                    Verifikasi
+                  </th>
+                  <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                    Bobot
+                  </th>
+                  <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                    Skor
+                  </th>
+                  <th className="px-3.5 py-2.5 whitespace-nowrap">Status</th>
+                  <th className="w-16 px-3.5 py-2.5 text-right whitespace-nowrap">
                     <span className="sr-only">Aksi</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
                 {visibleUnits.map((unit) => {
-                  const detailHref = activePeriodId
-                    ? `/kpi/entries?unitId=${unit.unitId}&periodId=${encodeURIComponent(activePeriodId)}`
-                    : `/kpi/entries?unitId=${unit.unitId}`;
+                  const detailHref = data.isMockData
+                    ? "/kpi/entries"
+                    : activePeriodId
+                      ? `/kpi/entries?unitId=${unit.unitId}&periodId=${encodeURIComponent(activePeriodId)}`
+                      : `/kpi/entries?unitId=${unit.unitId}`;
+                  const st = scoreStatus(
+                    unit.weightedScore,
+                    unit.filledKpis > 0
+                  );
+                  const chipMeta =
+                    st === "ok"
+                      ? { label: "Tercapai", cls: "pulse-chip-ok" }
+                      : st === "warn"
+                        ? { label: "Di bawah target", cls: "pulse-chip-warn" }
+                        : st === "bad"
+                          ? { label: "Tidak tercapai", cls: "pulse-chip-bad" }
+                          : { label: "Tanpa data", cls: "pulse-chip-na" };
 
                   return (
-                    <TableRow key={unit.unitId}>
-                      <TableCell className="pl-5">
-                        <div className="font-medium">{unit.unitName}</div>
-                        <div className="font-mono text-xs text-muted-foreground">
+                    <tr
+                      key={unit.unitId}
+                      className="border-b border-border transition-colors last:border-b-0 hover:bg-[var(--pulse-surface-2)]"
+                    >
+                      <td className="px-3.5 py-2.5">
+                        <div className="font-semibold text-foreground">
+                          {unit.unitName}
+                        </div>
+                        <div className="font-mono text-[11.5px] text-muted-foreground">
                           {unit.unitCode}
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-sm">{unit.groupName}</div>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <div className="text-[13px] text-foreground">
+                          {unit.groupName}
+                        </div>
                         {!unit.inTotalScore && (
-                          <div className="text-xs text-muted-foreground">
+                          <div className="text-[11px] text-muted-foreground">
                             Supporting
                           </div>
                         )}
-                      </TableCell>
-                      <TableCell>
-                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <span className="rounded-md border border-border bg-[var(--pulse-surface-2)] px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
                           {unit.unitLevel}
                         </span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <div className="flex justify-between font-mono text-xs tabular-nums">
-                            <span>
-                              {unit.filledKpis}/{unit.totalKpis}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {unit.completionRate}%
-                            </span>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1">
+                            <ProgressBar
+                              value={unit.completionRate}
+                              tone={st === "na" ? "na" : st}
+                            />
                           </div>
-                          <ScoreTrack value={unit.completionRate} />
+                          <span className="w-12 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                            {unit.filledKpis}/{unit.totalKpis}
+                          </span>
                         </div>
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums">
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right font-mono text-xs text-foreground tabular-nums">
                         {unit.checkedKpis}/{unit.totalKpis}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right font-mono text-xs text-muted-foreground tabular-nums">
                         {unit.totalWeight}%
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-semibold tabular-nums">
-                        {unit.weightedScore.toFixed(2)}
-                      </TableCell>
-                      <TableCell className="pr-5 text-right">
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right font-mono font-bold text-foreground tabular-nums">
+                        {unit.filledKpis > 0
+                          ? `${unit.weightedScore.toFixed(2)}%`
+                          : "-"}
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <span className={`pulse-chip ${chipMeta.cls}`}>
+                          {chipMeta.label}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             render={
@@ -476,15 +1146,29 @@ export function DashboardWorkspace({
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </div>
         )}
       </section>
+
+      {/* Slide-over KPI Detail Drawer */}
+      <KpiDetailDrawer
+        item={selectedWatchItem}
+        isMockData={data.isMockData}
+        onClose={() => setSelectedWatchItem(null)}
+      />
+
+      {/* Full-Screen NOC Wallboard Mode */}
+      <WallboardOverlay
+        open={isWallboardOpen}
+        onClose={handleCloseWallboard}
+        data={data}
+      />
     </div>
   );
 }

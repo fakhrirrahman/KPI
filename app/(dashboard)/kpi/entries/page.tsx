@@ -17,7 +17,7 @@ interface KpiEntriesPageProps {
 async function KpiEntriesContent({ searchParams }: KpiEntriesPageProps) {
   const access = await getCurrentUserAccess();
   if (!access) {
-    redirect("/login");
+    redirect("/");
   }
 
   if (!hasPermission(access, PERMISSIONS.KPI_ENTRY_READ)) {

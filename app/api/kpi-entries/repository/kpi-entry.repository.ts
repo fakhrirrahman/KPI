@@ -1,4 +1,5 @@
 import { db } from "@/lib/db/prisma";
+import type { JsonSafeValue } from "@/lib/kpi/scoring";
 
 export const kpiEntryRepository = {
   async findAll(periodId?: number) {
@@ -25,7 +26,9 @@ export const kpiEntryRepository = {
   },
 
   async findDefinitionById(id: number) {
-    return db.orm.public.KpiDefinition.first({ id });
+    return db.orm.public.KpiDefinition.where({ id })
+      .include("scoringScheme", (scheme) => scheme.include("tiers"))
+      .first();
   },
 
   async findPeriodById(id: number) {
@@ -38,6 +41,7 @@ export const kpiEntryRepository = {
     actualValue: string | null;
     score: number;
     weightSnapshot: number;
+    scoringSnapshot?: JsonSafeValue | null;
     achievementStatus: string;
     remark: string | null;
     status: string;
@@ -49,6 +53,7 @@ export const kpiEntryRepository = {
       actualValue: input.actualValue,
       score: input.score,
       weightSnapshot: input.weightSnapshot,
+      scoringSnapshot: input.scoringSnapshot ?? null,
       achievementStatus: input.achievementStatus,
       remark: input.remark,
       status: input.status,
@@ -64,6 +69,7 @@ export const kpiEntryRepository = {
       actualValue?: string | null;
       score?: number;
       weightSnapshot?: number;
+      scoringSnapshot?: JsonSafeValue | null;
       achievementStatus?: string;
       remark?: string | null;
       status?: string;
@@ -78,6 +84,7 @@ export const kpiEntryRepository = {
       actualValue?: string | null;
       score?: number;
       weightSnapshot?: number;
+      scoringSnapshot?: JsonSafeValue | null;
       achievementStatus?: string;
       remark?: string | null;
       status?: string;
@@ -92,6 +99,8 @@ export const kpiEntryRepository = {
     if (input.score !== undefined) data.score = input.score;
     if (input.weightSnapshot !== undefined)
       data.weightSnapshot = input.weightSnapshot;
+    if (input.scoringSnapshot !== undefined)
+      data.scoringSnapshot = input.scoringSnapshot;
     if (input.achievementStatus !== undefined)
       data.achievementStatus = input.achievementStatus;
     if (input.remark !== undefined) data.remark = input.remark;

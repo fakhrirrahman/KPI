@@ -1,27 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 
 interface ApiErrorPayload {
@@ -39,6 +21,7 @@ export function LoginForm({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, setIsPending] = React.useState(false);
+  const [formError, setFormError] = React.useState<string>("");
   const [fieldErrors, setFieldErrors] = React.useState<
     Record<string, string[]>
   >({});
@@ -46,6 +29,7 @@ export function LoginForm({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsPending(true);
+    setFormError("");
     setFieldErrors({});
 
     const formData = new FormData(event.currentTarget);
@@ -69,6 +53,7 @@ export function LoginForm({
         if (!body.ok && body.error?.details) {
           setFieldErrors(body.error.details);
         }
+        setFormError(message);
         toast.add({
           title: "Login gagal",
           description: message,
@@ -79,7 +64,7 @@ export function LoginForm({
 
       toast.add({
         title: "Login berhasil",
-        description: "Selamat datang kembali.",
+        description: "Selamat datang kembali di NSOC PULSE.",
         type: "success",
       });
 
@@ -92,9 +77,11 @@ export function LoginForm({
       router.push(target);
       router.refresh();
     } catch {
+      const message = "Tidak dapat terhubung ke server.";
+      setFormError(message);
       toast.add({
         title: "Terjadi kesalahan jaringan",
-        description: "Tidak dapat terhubung ke server.",
+        description: message,
         type: "error",
       });
     } finally {
@@ -103,96 +90,87 @@ export function LoginForm({
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">Welcome back</CardTitle>
-          <CardDescription>
-            Login with your Apple or Google account
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit}>
-            <FieldGroup>
-              <Field>
-                <Button variant="outline" type="button" disabled={isPending}>
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                    <path
-                      d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
-                      fill="currentColor"
-                    />
-                  </svg>
-                  Login with Apple
-                </Button>
-                <Button variant="outline" type="button" disabled={isPending}>
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                    <path
-                      d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"
-                      fill="currentColor"
-                    />
-                  </svg>
-                  Login with Google
-                </Button>
-              </Field>
-              <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
-                Or continue with
-              </FieldSeparator>
-              <Field data-invalid={Boolean(fieldErrors.email?.length)}>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="superadmin@kpi.local"
-                  autoComplete="email"
-                  disabled={isPending}
-                  required
-                />
-                {fieldErrors.email?.[0] && (
-                  <FieldError>{fieldErrors.email[0]}</FieldError>
-                )}
-              </Field>
-              <Field data-invalid={Boolean(fieldErrors.password?.length)}>
-                <div className="flex items-center">
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
-                  <Link
-                    href="#"
-                    className="ml-auto text-sm underline-offset-4 hover:underline"
-                  >
-                    Forgot your password?
-                  </Link>
-                </div>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  disabled={isPending}
-                  required
-                />
-                {fieldErrors.password?.[0] && (
-                  <FieldError>{fieldErrors.password[0]}</FieldError>
-                )}
-              </Field>
-              <Field>
-                <Button type="submit" disabled={isPending}>
-                  {isPending && <Loader2 className="size-4 animate-spin" />}
-                  {isPending ? "Signing in..." : "Login"}
-                </Button>
-                <FieldDescription className="text-center">
-                  Don&apos;t have an account?{" "}
-                  <Link href="/register">Sign up</Link>
-                </FieldDescription>
-              </Field>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
-      <FieldDescription className="px-6 text-center">
-        By clicking continue, you agree to our{" "}
-        <Link href="#">Terms of Service</Link> and{" "}
-        <Link href="#">Privacy Policy</Link>.
-      </FieldDescription>
+    <div className={cn("w-full", className)} {...props}>
+      <h1 className="m-0 mb-1.5 text-[28px] leading-tight font-bold text-foreground">
+        Selamat datang
+      </h1>
+      <p className="m-0 mb-7 text-sm text-muted-foreground">
+        Masuk ke pusat kendali NSOC PULSE
+      </p>
+
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="mb-4 flex flex-col gap-1.5">
+          <label
+            htmlFor="email"
+            className="text-xs font-semibold text-muted-foreground"
+          >
+            Email
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="email@domain.com"
+            autoComplete="email"
+            disabled={isPending}
+            required
+            aria-invalid={Boolean(fieldErrors.email?.length)}
+            className="h-[46px] w-full rounded-[12px] border border-border bg-card px-3.5 text-sm text-foreground transition-[border-color,box-shadow] outline-none placeholder:text-muted-foreground/70 focus:border-primary focus:shadow-[0_0_0_4px_rgba(228,0,43,0.12)] disabled:opacity-60"
+          />
+          {fieldErrors.email?.[0] && (
+            <p role="alert" className="text-xs text-[var(--pulse-bad-text)]">
+              {fieldErrors.email[0]}
+            </p>
+          )}
+        </div>
+
+        <div className="mb-4 flex flex-col gap-1.5">
+          <label
+            htmlFor="password"
+            className="text-xs font-semibold text-muted-foreground"
+          >
+            Kata sandi
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            placeholder="Masukkan kata sandi"
+            autoComplete="current-password"
+            disabled={isPending}
+            required
+            aria-invalid={Boolean(fieldErrors.password?.length)}
+            className="h-[46px] w-full rounded-[12px] border border-border bg-card px-3.5 text-sm text-foreground transition-[border-color,box-shadow] outline-none placeholder:text-muted-foreground/70 focus:border-primary focus:shadow-[0_0_0_4px_rgba(228,0,43,0.12)] disabled:opacity-60"
+          />
+          {fieldErrors.password?.[0] && (
+            <p role="alert" className="text-xs text-[var(--pulse-bad-text)]">
+              {fieldErrors.password[0]}
+            </p>
+          )}
+        </div>
+
+        <div
+          role={formError ? "alert" : undefined}
+          className="mb-2 min-h-[20px] text-[13px] font-medium text-[var(--pulse-bad-text)]"
+        >
+          {formError}
+        </div>
+
+        <button
+          type="submit"
+          disabled={isPending}
+          className="pulse-btn-primary inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] text-[15px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:translate-y-px disabled:opacity-60"
+        >
+          {isPending && (
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+          )}
+          {isPending ? "Memproses masuk..." : "Masuk ke NSOC PULSE"}
+        </button>
+      </form>
+
+      <p className="mt-7 text-xs leading-relaxed text-muted-foreground">
+        Hanya untuk personel berwenang. Aktivitas dicatat untuk keperluan audit.
+      </p>
     </div>
   );
 }

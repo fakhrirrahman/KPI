@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b85fc9330085379df2e54b25c5f38e222015a4021b492c5a1d3a0a4d7cd18b5d'>;
+  StorageHashBase<'9a4fcd847f9542a5c04e21ad23ae41c5d46a522f60091a88322706e914bc4073'>;
 export type ExecutionHash =
-  ExecutionHashBase<'ea1880896d624f3bfbe667b2d779e380b59f4176c2d9ef7c8a798738ab9e2e36'>;
+  ExecutionHashBase<'8eef7ec85a6071f165706cb153a16c34c0e6e54f05d72b52e1244b6caf221a29'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -334,17 +334,21 @@ export namespace Models {
     id: FieldOutputTypes['public']['KpiDefinition']['id'];
     isActive: FieldOutputTypes['public']['KpiDefinition']['isActive'];
     metric: FieldOutputTypes['public']['KpiDefinition']['metric'];
+    periodMeasurement: FieldOutputTypes['public']['KpiDefinition']['periodMeasurement'];
     scope: FieldOutputTypes['public']['KpiDefinition']['scope'];
     scoringCriteria: FieldOutputTypes['public']['KpiDefinition']['scoringCriteria'];
+    scoringSchemeId: FieldOutputTypes['public']['KpiDefinition']['scoringSchemeId'];
     service: FieldOutputTypes['public']['KpiDefinition']['service'];
     sortOrder: FieldOutputTypes['public']['KpiDefinition']['sortOrder'];
+    sourceData: FieldOutputTypes['public']['KpiDefinition']['sourceData'];
     target: FieldOutputTypes['public']['KpiDefinition']['target'];
     unitId: FieldOutputTypes['public']['KpiDefinition']['unitId'];
     updatedAt: FieldOutputTypes['public']['KpiDefinition']['updatedAt'];
     weight: FieldOutputTypes['public']['KpiDefinition']['weight'];
     entries: public_KpiEntry[];
+    scoringScheme: public_ScoringScheme | null;
     unit: public_Unit;
-    readonly [RelationKeys]?: 'entries' | 'unit';
+    readonly [RelationKeys]?: 'entries' | 'scoringScheme' | 'unit';
   };
   export type public_KpiEntry = {
     achievementStatus: FieldOutputTypes['public']['KpiEntry']['achievementStatus'];
@@ -360,6 +364,7 @@ export namespace Models {
     remark: FieldOutputTypes['public']['KpiEntry']['remark'];
     reviewNote: FieldOutputTypes['public']['KpiEntry']['reviewNote'];
     score: FieldOutputTypes['public']['KpiEntry']['score'];
+    scoringSnapshot: FieldOutputTypes['public']['KpiEntry']['scoringSnapshot'];
     status: FieldOutputTypes['public']['KpiEntry']['status'];
     updatedAt: FieldOutputTypes['public']['KpiEntry']['updatedAt'];
     updatedById: FieldOutputTypes['public']['KpiEntry']['updatedById'];
@@ -415,6 +420,38 @@ export namespace Models {
     permission: public_Permission;
     role: public_Role;
     readonly [RelationKeys]?: 'permission' | 'role';
+  };
+  export type public_ScoringScheme = {
+    code: FieldOutputTypes['public']['ScoringScheme']['code'];
+    createdAt: FieldOutputTypes['public']['ScoringScheme']['createdAt'];
+    description: FieldOutputTypes['public']['ScoringScheme']['description'];
+    direction: FieldOutputTypes['public']['ScoringScheme']['direction'];
+    id: FieldOutputTypes['public']['ScoringScheme']['id'];
+    isActive: FieldOutputTypes['public']['ScoringScheme']['isActive'];
+    name: FieldOutputTypes['public']['ScoringScheme']['name'];
+    sortOrder: FieldOutputTypes['public']['ScoringScheme']['sortOrder'];
+    unitLabel: FieldOutputTypes['public']['ScoringScheme']['unitLabel'];
+    updatedAt: FieldOutputTypes['public']['ScoringScheme']['updatedAt'];
+    valueType: FieldOutputTypes['public']['ScoringScheme']['valueType'];
+    kpiDefinitions: public_KpiDefinition[];
+    tiers: public_ScoringTier[];
+    readonly [RelationKeys]?: 'kpiDefinitions' | 'tiers';
+  };
+  export type public_ScoringTier = {
+    achievementStatus: FieldOutputTypes['public']['ScoringTier']['achievementStatus'];
+    createdAt: FieldOutputTypes['public']['ScoringTier']['createdAt'];
+    id: FieldOutputTypes['public']['ScoringTier']['id'];
+    label: FieldOutputTypes['public']['ScoringTier']['label'];
+    matchText: FieldOutputTypes['public']['ScoringTier']['matchText'];
+    maxValue: FieldOutputTypes['public']['ScoringTier']['maxValue'];
+    minValue: FieldOutputTypes['public']['ScoringTier']['minValue'];
+    operator: FieldOutputTypes['public']['ScoringTier']['operator'];
+    scoreRatio: FieldOutputTypes['public']['ScoringTier']['scoreRatio'];
+    scoringSchemeId: FieldOutputTypes['public']['ScoringTier']['scoringSchemeId'];
+    sortOrder: FieldOutputTypes['public']['ScoringTier']['sortOrder'];
+    updatedAt: FieldOutputTypes['public']['ScoringTier']['updatedAt'];
+    scoringScheme: public_ScoringScheme;
+    readonly [RelationKeys]?: 'scoringScheme';
   };
   export type public_Unit = {
     code: FieldOutputTypes['public']['Unit']['code'];
@@ -489,6 +526,8 @@ export declare const models: {
     Permission: Models.public_Permission;
     Role: Models.public_Role;
     RolePermission: Models.public_RolePermission;
+    ScoringScheme: Models.public_ScoringScheme;
+    ScoringTier: Models.public_ScoringTier;
     Unit: Models.public_Unit;
     UnitGroup: Models.public_UnitGroup;
     User: Models.public_User;
@@ -752,6 +791,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly periodMeasurement: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly scope: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -761,6 +806,12 @@ type ContractBase = Omit<
                 readonly scoringCriteria: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly scoringSchemeId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -778,6 +829,12 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
                   };
+                  readonly many: false;
+                };
+                readonly sourceData: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly target: {
@@ -814,6 +871,12 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['code'] }];
               indexes: readonly [
                 {
+                  readonly name: 'KpiDefinition_scoringSchemeId_idx_f6217380';
+                  readonly prefix: 'KpiDefinition_scoringSchemeId_idx';
+                  readonly columns: readonly ['scoringSchemeId'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'KpiDefinition_unitId_idx_be785412';
                   readonly prefix: 'KpiDefinition_unitId_idx';
                   readonly columns: readonly ['unitId'];
@@ -821,6 +884,18 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'KpiDefinition';
+                    readonly columns: readonly ['scoringSchemeId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ScoringScheme';
+                    readonly columns: readonly ['id'];
+                  };
+                },
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -932,6 +1007,12 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/float8@1', 0>;
                   };
+                  readonly many: false;
+                };
+                readonly scoringSnapshot: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly status: {
@@ -1336,6 +1417,226 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly ScoringScheme: {
+              columns: {
+                readonly code: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly description: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly direction: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'HIGHER_BETTER'>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sortOrder: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly unitLabel: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly valueType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PERCENTAGE'>;
+                  };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['code'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly ScoringTier: {
+              columns: {
+                readonly achievementStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'ACHIEVED'>;
+                  };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly matchText: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly maxValue: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly minValue: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly operator: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'GTE'>;
+                  };
+                  readonly many: false;
+                };
+                readonly scoreRatio: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/float8@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly scoringSchemeId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sortOrder: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'ScoringTier_scoringSchemeId_idx_f6217380';
+                  readonly prefix: 'ScoringTier_scoringSchemeId_idx';
+                  readonly columns: readonly ['scoringSchemeId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ScoringTier';
+                    readonly columns: readonly ['scoringSchemeId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ScoringScheme';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Unit: {
               columns: {
                 readonly code: {
@@ -1709,6 +2010,14 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'RolePermission';
     };
+    readonly ScoringScheme: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ScoringScheme';
+    };
+    readonly ScoringTier: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ScoringTier';
+    };
     readonly Unit: { readonly namespace: 'public' & NamespaceId; readonly model: 'Unit' };
     readonly UnitGroup: { readonly namespace: 'public' & NamespaceId; readonly model: 'UnitGroup' };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
@@ -1879,6 +2188,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly periodMeasurement: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly scope: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1887,6 +2200,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly scoringSchemeId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly service: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1894,6 +2211,10 @@ type ContractBase = Omit<
               readonly sortOrder: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly sourceData: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly target: {
                 readonly nullable: false;
@@ -1928,6 +2249,18 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['kpiDefinitionId'];
                 };
               };
+              readonly scoringScheme: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ScoringScheme';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['scoringSchemeId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly unit: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Unit' };
                 readonly cardinality: 'N:1';
@@ -1948,10 +2281,13 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly isActive: { readonly column: 'isActive' };
                 readonly metric: { readonly column: 'metric' };
+                readonly periodMeasurement: { readonly column: 'periodMeasurement' };
                 readonly scope: { readonly column: 'scope' };
                 readonly scoringCriteria: { readonly column: 'scoringCriteria' };
+                readonly scoringSchemeId: { readonly column: 'scoringSchemeId' };
                 readonly service: { readonly column: 'service' };
                 readonly sortOrder: { readonly column: 'sortOrder' };
+                readonly sourceData: { readonly column: 'sourceData' };
                 readonly target: { readonly column: 'target' };
                 readonly unitId: { readonly column: 'unitId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -2020,6 +2356,10 @@ type ContractBase = Omit<
               readonly score: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly scoringSnapshot: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
               };
               readonly status: {
                 readonly nullable: false;
@@ -2112,6 +2452,7 @@ type ContractBase = Omit<
                 readonly remark: { readonly column: 'remark' };
                 readonly reviewNote: { readonly column: 'reviewNote' };
                 readonly score: { readonly column: 'score' };
+                readonly scoringSnapshot: { readonly column: 'scoringSnapshot' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly updatedById: { readonly column: 'updatedById' };
@@ -2402,6 +2743,195 @@ type ContractBase = Omit<
                 readonly assignedAt: { readonly column: 'assignedAt' };
                 readonly permissionId: { readonly column: 'permissionId' };
                 readonly roleId: { readonly column: 'roleId' };
+              };
+            };
+          };
+          readonly ScoringScheme: {
+            readonly fields: {
+              readonly code: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly description: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly direction: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sortOrder: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly unitLabel: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly valueType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly kpiDefinitions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KpiDefinition';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['scoringSchemeId'];
+                };
+              };
+              readonly tiers: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ScoringTier';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['scoringSchemeId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ScoringScheme';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly code: { readonly column: 'code' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly description: { readonly column: 'description' };
+                readonly direction: { readonly column: 'direction' };
+                readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
+                readonly name: { readonly column: 'name' };
+                readonly sortOrder: { readonly column: 'sortOrder' };
+                readonly unitLabel: { readonly column: 'unitLabel' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly valueType: { readonly column: 'valueType' };
+              };
+            };
+          };
+          readonly ScoringTier: {
+            readonly fields: {
+              readonly achievementStatus: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly matchText: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly maxValue: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly minValue: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly operator: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly scoreRatio: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly scoringSchemeId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly sortOrder: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly scoringScheme: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ScoringScheme';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['scoringSchemeId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ScoringTier';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly achievementStatus: { readonly column: 'achievementStatus' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly label: { readonly column: 'label' };
+                readonly matchText: { readonly column: 'matchText' };
+                readonly maxValue: { readonly column: 'maxValue' };
+                readonly minValue: { readonly column: 'minValue' };
+                readonly operator: { readonly column: 'operator' };
+                readonly scoreRatio: { readonly column: 'scoreRatio' };
+                readonly scoringSchemeId: { readonly column: 'scoringSchemeId' };
+                readonly sortOrder: { readonly column: 'sortOrder' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -2957,6 +3487,64 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'RolePermission';
             readonly field: 'assignedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'ScoringScheme';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'ScoringScheme';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'ScoringTier';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'ScoringTier';
+            readonly field: 'updatedAt';
             readonly namespace: 'public';
           };
         },

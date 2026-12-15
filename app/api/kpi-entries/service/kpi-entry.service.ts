@@ -13,6 +13,7 @@ import {
   type AuditRequestMeta,
 } from "@/lib/audit/logger";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { buildScoringSnapshot } from "@/lib/kpi/scoring";
 
 function assertPeriodOpen(period: { status: string; label: string }) {
   if (period.status !== "OPEN") {
@@ -90,6 +91,22 @@ export const kpiEntryService = {
     requireApiUnitAccess(actor, definition.unitId);
     assertPeriodOpen(period);
 
+    const scoringSnapshot = definition.scoringScheme
+      ? buildScoringSnapshot(
+          {
+            id: definition.scoringScheme.id,
+            code: definition.scoringScheme.code,
+            name: definition.scoringScheme.name,
+            valueType: definition.scoringScheme.valueType,
+            direction: definition.scoringScheme.direction,
+            unitLabel: definition.scoringScheme.unitLabel,
+            tiers: definition.scoringScheme.tiers ?? [],
+          },
+          payload.actualValue,
+          definition.weight
+        )
+      : null;
+
     const existing = await kpiEntryRepository.findByDefinitionAndPeriod(
       payload.kpiDefinitionId,
       payload.periodId
@@ -100,6 +117,7 @@ export const kpiEntryService = {
         actualValue: payload.actualValue ?? null,
         score: payload.score,
         weightSnapshot: definition.weight,
+        scoringSnapshot,
         achievementStatus: payload.achievementStatus,
         remark: payload.remark ?? null,
         status: payload.status,
@@ -149,6 +167,7 @@ export const kpiEntryService = {
       actualValue: payload.actualValue ?? null,
       score: payload.score,
       weightSnapshot: definition.weight,
+      scoringSnapshot,
       achievementStatus: payload.achievementStatus,
       remark: payload.remark ?? null,
       status: payload.status,

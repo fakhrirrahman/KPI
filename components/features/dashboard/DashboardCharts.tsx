@@ -1,19 +1,22 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
-  Bar,
-  BarChart,
+  Area,
   CartesianGrid,
   Cell,
-  LabelList,
+  ComposedChart,
   Line,
-  LineChart,
+  Pie,
+  PieChart,
   XAxis,
   YAxis,
 } from "recharts";
-import type { MonthlyTrendPoint } from "@/app/api/dashboard/service/dashboard.service";
-import type { UnitGroupScoreSummary } from "@/lib/kpi/scoring";
+import type {
+  DashboardStatusMix,
+  MonthlyTrendPoint,
+} from "@/app/api/dashboard/service/dashboard.service";
 import {
   ChartContainer,
   ChartTooltip,
@@ -24,89 +27,205 @@ import {
 interface DashboardChartsProps {
   rangeLabel: string;
   monthlyTrend: MonthlyTrendPoint[];
-  groups: UnitGroupScoreSummary[];
+  statusMix: DashboardStatusMix;
 }
 
 const trendChartConfig = {
   totalScore: {
-    label: "Total Score",
+    label: "NSOC",
     color: "var(--chart-1)",
   },
-  supportingScore: {
-    label: "Supporting",
+  l1Score: {
+    label: "L1",
     color: "var(--chart-2)",
+  },
+  l2Score: {
+    label: "L2",
+    color: "var(--chart-3)",
   },
 } satisfies ChartConfig;
 
-const groupChartConfig = {
-  score: {
-    label: "Skor Grup",
-    color: "var(--chart-1)",
+const statusChartConfig = {
+  achieved: {
+    label: "Tercapai",
+    color: "var(--pulse-ok)",
+  },
+  onProgress: {
+    label: "Di bawah target",
+    color: "var(--pulse-warn)",
+  },
+  notAchieved: {
+    label: "Tidak tercapai",
+    color: "var(--pulse-bad)",
+  },
+  noData: {
+    label: "Tanpa data",
+    color: "var(--pulse-na)",
   },
 } satisfies ChartConfig;
 
 export function DashboardCharts({
   rangeLabel,
   monthlyTrend,
-  groups,
+  statusMix,
 }: DashboardChartsProps) {
   const hasTrendData = monthlyTrend.some((p) => p.filledKpis > 0);
-  const hasGroupData = groups.length > 0;
+  const totalSlots =
+    statusMix.achieved +
+    statusMix.onProgress +
+    statusMix.notAchieved +
+    statusMix.noData;
 
-  const groupBarData = React.useMemo(
-    () =>
-      groups.map((g) => ({
-        name: g.name,
-        score: g.averageScore,
-        inTotalScore: g.inTotalScore,
-        completionRate: g.completionRate,
-      })),
-    [groups]
-  );
+  const pieData = React.useMemo(() => {
+    const raw = [
+      {
+        key: "achieved",
+        name: "Tercapai",
+        value: statusMix.achieved,
+        fill: "var(--pulse-ok)",
+      },
+      {
+        key: "onProgress",
+        name: "Di bawah target",
+        value: statusMix.onProgress,
+        fill: "var(--pulse-warn)",
+      },
+      {
+        key: "notAchieved",
+        name: "Tidak tercapai",
+        value: statusMix.notAchieved,
+        fill: "var(--pulse-bad)",
+      },
+      {
+        key: "noData",
+        name: "Tanpa data",
+        value: statusMix.noData,
+        fill: "var(--pulse-na)",
+      },
+    ];
+    if (totalSlots === 0) {
+      return [
+        {
+          key: "empty",
+          name: "Belum ada KPI",
+          value: 1,
+          fill: "var(--pulse-na)",
+        },
+      ];
+    }
+    return raw.filter((item) => item.value > 0);
+  }, [statusMix, totalSlots]);
+
+  const statusRows = [
+    {
+      key: "achieved",
+      label: "Tercapai",
+      count: statusMix.achieved,
+      chipClass: "pulse-chip-ok",
+    },
+    {
+      key: "onProgress",
+      label: "Di bawah target",
+      count: statusMix.onProgress,
+      chipClass: "pulse-chip-warn",
+    },
+    {
+      key: "notAchieved",
+      label: "Tidak tercapai",
+      count: statusMix.notAchieved,
+      chipClass: "pulse-chip-bad",
+    },
+    {
+      key: "noData",
+      label: "Tanpa data",
+      count: statusMix.noData,
+      chipClass: "pulse-chip-na",
+    },
+  ] as const;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
-      {/* Chart 1: Monthly Trend */}
+    <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-12">
+      {/* Left 8 cols: KPI Index Trend */}
       <section
-        aria-label="Tren Total Score Bulanan"
-        className="flex flex-col justify-between rounded-xl border bg-card p-5 lg:col-span-7"
+        aria-label="Tren Indeks KPI"
+        className="pulse-card flex min-w-0 flex-col p-5 lg:col-span-8"
       >
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div className="mb-3.5 flex flex-wrap items-start justify-between gap-2.5">
           <div>
-            <h2 className="text-sm font-semibold">Tren Total Score Bulanan</h2>
-            <p className="text-xs text-muted-foreground">
-              Pergerakan skor operasional terhadap Supporting ({rangeLabel}).
+            <h2 className="m-0 text-[15px] font-semibold text-foreground">
+              Tren Indeks KPI
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Pencapaian berbobot per level ({rangeLabel})
             </p>
           </div>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3.5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="h-0.5 w-3.5 rounded-full bg-[var(--chart-1)]"
+                className="size-2 rounded-full bg-[var(--chart-1)]"
               />
-              Total Score
+              NSOC
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="h-0.5 w-3.5 border-t-2 border-dashed border-[var(--chart-2)]"
+                className="size-2 rounded-full bg-[var(--chart-2)]"
               />
-              Supporting
+              L1
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full bg-[var(--chart-3)]"
+              />
+              L2
             </span>
           </div>
         </div>
 
         {monthlyTrend.length === 0 ? (
-          <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">
-            Tidak ada periode bulanan pada rentang {rangeLabel}.
+          <div className="flex h-[290px] flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+            <p className="m-0">
+              Belum ada periode bulanan pada rentang {rangeLabel}.
+            </p>
+            <Link
+              href="/periods"
+              className="text-xs font-semibold text-[var(--pulse-red-text)] underline-offset-4 hover:underline"
+            >
+              Kelola periode pelaporan
+            </Link>
           </div>
         ) : (
-          <div className="relative">
-            <ChartContainer config={trendChartConfig} className="h-56 w-full">
-              <LineChart
+          <div className="flex flex-1 flex-col justify-between">
+            <ChartContainer
+              config={trendChartConfig}
+              className="h-[290px] w-full"
+            >
+              <ComposedChart
                 data={monthlyTrend}
-                margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
               >
+                <defs>
+                  <linearGradient
+                    id="pulseNsocArea"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop
+                      offset="5%"
+                      stopColor="var(--chart-1)"
+                      stopOpacity={0.18}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor="var(--chart-1)"
+                      stopOpacity={0.01}
+                    />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid
                   vertical={false}
                   strokeDasharray="3 3"
@@ -117,11 +236,12 @@ export function DashboardCharts({
                   tickLine={false}
                   axisLine={false}
                   tickMargin={8}
-                  className="font-mono text-[11px]"
+                  className="text-[11px]"
                 />
                 <YAxis
                   domain={[0, 100]}
                   ticks={[0, 25, 50, 75, 100]}
+                  tickFormatter={(v) => `${v}%`}
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
@@ -139,107 +259,108 @@ export function DashboardCharts({
                     />
                   }
                 />
-                <Line
+                <Area
                   type="monotone"
                   dataKey="totalScore"
-                  name="Total Score"
+                  name="NSOC"
                   stroke="var(--color-totalScore)"
-                  strokeWidth={2}
-                  dot={{ r: 3, strokeWidth: 1.5 }}
+                  fill="url(#pulseNsocArea)"
+                  strokeWidth={3}
+                  dot={{ r: 3, fill: "var(--color-totalScore)" }}
                   activeDot={{ r: 5 }}
                 />
                 <Line
                   type="monotone"
-                  dataKey="supportingScore"
-                  name="Supporting"
-                  stroke="var(--color-supportingScore)"
+                  dataKey="l1Score"
+                  name="L1"
+                  stroke="var(--color-l1Score)"
                   strokeWidth={2}
-                  strokeDasharray="4 4"
-                  dot={{ r: 2.5, strokeWidth: 1.5 }}
+                  dot={{ r: 2.5 }}
                   activeDot={{ r: 4.5 }}
                 />
-              </LineChart>
+                <Line
+                  type="monotone"
+                  dataKey="l2Score"
+                  name="L2"
+                  stroke="var(--color-l2Score)"
+                  strokeWidth={2}
+                  dot={{ r: 2.5 }}
+                  activeDot={{ r: 4.5 }}
+                />
+              </ComposedChart>
             </ChartContainer>
 
             {!hasTrendData && (
               <p className="mt-2 text-center text-xs text-muted-foreground">
-                Belum ada isian KPI pada rentang {rangeLabel}. Grafik akan
-                terisi otomatis saat Unit mulai menginput realisasi.
+                Belum ada realisasi KPI pada rentang {rangeLabel}. Grafik terisi
+                otomatis setelah Unit mengisi data di menu Input KPI.
               </p>
             )}
           </div>
         )}
       </section>
 
-      {/* Chart 2: Group Score Comparison */}
+      {/* Right 4 cols: KPI Status Mix Donut */}
       <section
-        aria-label="Perbandingan Skor per Grup Unit"
-        className="flex flex-col justify-between rounded-xl border bg-card p-5 lg:col-span-5"
+        aria-label="Komposisi Status KPI"
+        className="pulse-card flex min-w-0 flex-col justify-between p-5 lg:col-span-4"
       >
-        <div className="mb-4">
-          <h2 className="text-sm font-semibold">Perbandingan Skor per Grup</h2>
-          <p className="text-xs text-muted-foreground">
-            Skor rata-rata setiap grup unit ({rangeLabel}).
+        <div className="mb-3.5">
+          <h2 className="m-0 text-[15px] font-semibold text-foreground">
+            Komposisi Status KPI
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {statusMix.measured} KPI terukur
           </p>
         </div>
 
-        {!hasGroupData ? (
-          <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">
-            Belum ada grup unit aktif.
-          </div>
-        ) : (
-          <ChartContainer config={groupChartConfig} className="h-56 w-full">
-            <BarChart
-              data={groupBarData}
-              layout="vertical"
-              margin={{ top: 4, right: 36, left: 4, bottom: 4 }}
-            >
-              <CartesianGrid
-                horizontal={false}
-                strokeDasharray="3 3"
-                className="stroke-border"
-              />
-              <XAxis
-                type="number"
-                domain={[0, 100]}
-                ticks={[0, 50, 100]}
-                tickLine={false}
-                axisLine={false}
-                className="font-mono text-[11px]"
-              />
-              <YAxis
-                type="category"
-                dataKey="name"
-                width={88}
-                tickLine={false}
-                axisLine={false}
-                className="text-xs"
-              />
+        <div className="relative mx-auto flex h-[220px] w-full max-w-[240px] items-center justify-center">
+          <ChartContainer config={statusChartConfig} className="size-full">
+            <PieChart>
               <ChartTooltip
-                cursor={{ fill: "var(--muted)", opacity: 0.35 }}
-                content={<ChartTooltipContent hideLabel />}
+                content={<ChartTooltipContent nameKey="name" hideLabel />}
               />
-              <Bar dataKey="score" radius={[0, 4, 4, 0]} barSize={20}>
-                {groupBarData.map((entry) => (
-                  <Cell
-                    key={entry.name}
-                    fill={
-                      entry.inTotalScore ? "var(--chart-1)" : "var(--chart-3)"
-                    }
-                  />
+              <Pie
+                data={pieData}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                innerRadius="68%"
+                outerRadius="92%"
+                paddingAngle={pieData.length > 1 ? 2 : 0}
+                stroke="none"
+              >
+                {pieData.map((entry) => (
+                  <Cell key={entry.key} fill={entry.fill} />
                 ))}
-                <LabelList
-                  dataKey="score"
-                  position="right"
-                  formatter={(v: unknown) =>
-                    typeof v === "number" ? v.toFixed(1) : String(v ?? "")
-                  }
-                  className="fill-foreground font-mono text-xs"
-                />
-              </Bar>
-            </BarChart>
+              </Pie>
+            </PieChart>
           </ChartContainer>
-        )}
+
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="font-mono text-[22px] leading-tight font-bold text-foreground tabular-nums">
+              {statusMix.achieved}/{statusMix.measured}
+            </span>
+            <span className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+              Tercapai
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {statusRows.map((row) => (
+            <div
+              key={row.key}
+              className="flex items-center justify-between gap-2 text-xs"
+            >
+              <span className={`pulse-chip ${row.chipClass}`}>{row.label}</span>
+              <span className="font-mono font-bold text-foreground tabular-nums">
+                {row.count}
+              </span>
+            </div>
+          ))}
+        </div>
       </section>
     </div>
   );

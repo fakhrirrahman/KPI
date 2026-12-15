@@ -11,7 +11,7 @@ import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 async function RolesContent() {
   const access = await getCurrentUserAccess();
   if (!access) {
-    redirect("/login");
+    redirect("/");
   }
 
   if (!hasPermission(access, PERMISSIONS.ROLES_READ)) {

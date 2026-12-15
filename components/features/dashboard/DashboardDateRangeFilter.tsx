@@ -115,7 +115,7 @@ export function DashboardDateRangeFilter({
             variant="outline"
             disabled={disabled}
             aria-label="Pilih rentang tanggal dashboard"
-            className="h-9 gap-2 px-3 font-normal"
+            className="h-10 gap-2 rounded-[10px] border-border bg-card px-3 font-normal hover:border-primary hover:bg-card hover:text-[var(--pulse-red-text)]"
           />
         }
       >

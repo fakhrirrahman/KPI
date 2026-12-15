@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { MOCK_MASTER_UNITS } from "@/app/api/kpi-definitions/service/kpi-definition.mock";
 import { kpiDefinitionService } from "@/app/api/kpi-definitions/service/kpi-definition.service";
+import { scoringSchemeService } from "@/app/api/scoring-schemes/service/scoring-scheme.service";
 import { unitService } from "@/app/api/units/service/unit.service";
 import { AccessDenied } from "@/components/features/auth/AccessDenied";
 import { KpiMasterWorkspace } from "@/components/features/kpi/KpiMasterWorkspace";
@@ -11,22 +13,27 @@ import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 async function KpiMasterContent() {
   const access = await getCurrentUserAccess();
   if (!access) {
-    redirect("/login");
+    redirect("/");
   }
 
   if (!hasPermission(access, PERMISSIONS.KPI_DEFINITION_READ)) {
     return <AccessDenied permission={PERMISSIONS.KPI_DEFINITION_READ} />;
   }
 
-  const [definitions, units] = await Promise.all([
-    kpiDefinitionService.list(access),
-    unitService.list(access),
+  const [defResult, schemeResult, dbUnits] = await Promise.all([
+    kpiDefinitionService.listWithFallback(access),
+    scoringSchemeService.listWithFallback(),
+    unitService.list(access).catch(() => []),
   ]);
+
+  const resolvedUnits = dbUnits.length > 0 ? dbUnits : MOCK_MASTER_UNITS;
 
   return (
     <KpiMasterWorkspace
-      initialDefinitions={definitions}
-      units={units}
+      initialDefinitions={defResult.items}
+      units={resolvedUnits}
+      scoringSchemes={schemeResult.items}
+      isMockData={defResult.isMockData}
       canManage={hasPermission(access, PERMISSIONS.KPI_DEFINITION_MANAGE)}
     />
   );
@@ -35,8 +42,13 @@ async function KpiMasterContent() {
 function KpiMasterSkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-96 w-full rounded-xl" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Skeleton className="h-24 w-full rounded-[14px]" />
+        <Skeleton className="h-24 w-full rounded-[14px]" />
+        <Skeleton className="h-24 w-full rounded-[14px]" />
+        <Skeleton className="h-24 w-full rounded-[14px]" />
+      </div>
+      <Skeleton className="h-96 w-full rounded-[14px]" />
     </div>
   );
 }

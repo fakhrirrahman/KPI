@@ -8,6 +8,7 @@ import { kpiEntryRoutes } from "@/app/api/kpi-entries/routes/kpi-entry.routes";
 import { periodRoutes } from "@/app/api/periods/routes/period.routes";
 import { permissionRoutes } from "@/app/api/permissions/routes/permission.routes";
 import { roleRoutes } from "@/app/api/roles/routes/role.routes";
+import { scoringSchemeRoutes } from "@/app/api/scoring-schemes/routes/scoring-scheme.routes";
 import { unitGroupRoutes } from "@/app/api/unit-groups/routes/unit-group.routes";
 import { unitRoutes } from "@/app/api/units/routes/unit.routes";
 import { userRoutes } from "@/app/api/users/routes/user.routes";
@@ -26,6 +27,7 @@ export const apiRoutes: ApiRoute[] = [
   ...unitGroupRoutes,
   ...unitRoutes,
   ...periodRoutes,
+  ...scoringSchemeRoutes,
   ...kpiDefinitionRoutes,
   ...kpiEntryRoutes,
   ...dashboardRoutes,

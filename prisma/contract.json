@@ -32,6 +32,14 @@
       "model": "RolePermission",
       "namespace": "public"
     },
+    "ScoringScheme": {
+      "model": "ScoringScheme",
+      "namespace": "public"
+    },
+    "ScoringTier": {
+      "model": "ScoringTier",
+      "namespace": "public"
+    },
     "Unit": {
       "model": "Unit",
       "namespace": "public"
@@ -333,6 +341,13 @@
                   "kind": "scalar"
                 }
               },
+              "periodMeasurement": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "scope": {
                 "nullable": false,
                 "type": {
@@ -347,6 +362,13 @@
                   "kind": "scalar"
                 }
               },
+              "scoringSchemeId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "service": {
                 "nullable": false,
                 "type": {
@@ -358,6 +380,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "sourceData": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -409,6 +438,22 @@
                   "namespace": "public"
                 }
               },
+              "scoringScheme": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "scoringSchemeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "ScoringScheme",
+                  "namespace": "public"
+                }
+              },
               "unit": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -446,17 +491,26 @@
                 "metric": {
                   "column": "metric"
                 },
+                "periodMeasurement": {
+                  "column": "periodMeasurement"
+                },
                 "scope": {
                   "column": "scope"
                 },
                 "scoringCriteria": {
                   "column": "scoringCriteria"
                 },
+                "scoringSchemeId": {
+                  "column": "scoringSchemeId"
+                },
                 "service": {
                   "column": "service"
                 },
                 "sortOrder": {
                   "column": "sortOrder"
+                },
+                "sourceData": {
+                  "column": "sourceData"
                 },
                 "target": {
                   "column": "target"
@@ -571,6 +625,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "scoringSnapshot": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/json@1",
                   "kind": "scalar"
                 }
               },
@@ -728,6 +789,9 @@
                 },
                 "score": {
                   "column": "score"
+                },
+                "scoringSnapshot": {
+                  "column": "scoringSnapshot"
                 },
                 "status": {
                   "column": "status"
@@ -1186,6 +1250,318 @@
               },
               "namespaceId": "public",
               "table": "RolePermission"
+            }
+          },
+          "ScoringScheme": {
+            "fields": {
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "description": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "direction": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "isActive": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sortOrder": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "unitLabel": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "valueType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "kpiDefinitions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "scoringSchemeId"
+                  ]
+                },
+                "to": {
+                  "model": "KpiDefinition",
+                  "namespace": "public"
+                }
+              },
+              "tiers": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "scoringSchemeId"
+                  ]
+                },
+                "to": {
+                  "model": "ScoringTier",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "code": {
+                  "column": "code"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "description": {
+                  "column": "description"
+                },
+                "direction": {
+                  "column": "direction"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "isActive": {
+                  "column": "isActive"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "sortOrder": {
+                  "column": "sortOrder"
+                },
+                "unitLabel": {
+                  "column": "unitLabel"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "valueType": {
+                  "column": "valueType"
+                }
+              },
+              "namespaceId": "public",
+              "table": "ScoringScheme"
+            }
+          },
+          "ScoringTier": {
+            "fields": {
+              "achievementStatus": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "matchText": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "maxValue": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "minValue": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "operator": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "scoreRatio": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "scoringSchemeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "sortOrder": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "scoringScheme": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "scoringSchemeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "ScoringScheme",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "achievementStatus": {
+                  "column": "achievementStatus"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "label": {
+                  "column": "label"
+                },
+                "matchText": {
+                  "column": "matchText"
+                },
+                "maxValue": {
+                  "column": "maxValue"
+                },
+                "minValue": {
+                  "column": "minValue"
+                },
+                "operator": {
+                  "column": "operator"
+                },
+                "scoreRatio": {
+                  "column": "scoreRatio"
+                },
+                "scoringSchemeId": {
+                  "column": "scoringSchemeId"
+                },
+                "sortOrder": {
+                  "column": "sortOrder"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "ScoringTier"
             }
           },
           "Unit": {
@@ -2047,6 +2423,11 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "periodMeasurement": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "scope": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -2055,6 +2436,11 @@
                 "scoringCriteria": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": true
+                },
+                "scoringSchemeId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
                   "nullable": true
                 },
                 "service": {
@@ -2070,6 +2456,11 @@
                     "value": 0
                   },
                   "nullable": false
+                },
+                "sourceData": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "target": {
                   "codecId": "pg/text@1",
@@ -2102,6 +2493,26 @@
               "foreignKeys": [
                 {
                   "index": {
+                    "name": "KpiDefinition_scoringSchemeId_idx_f6217380"
+                  },
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "scoringSchemeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "KpiDefinition"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ScoringScheme"
+                  }
+                },
+                {
+                  "index": {
                     "name": "KpiDefinition_unitId_idx_be785412"
                   },
                   "onDelete": "restrict",
@@ -2122,6 +2533,14 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "scoringSchemeId"
+                  ],
+                  "name": "KpiDefinition_scoringSchemeId_idx_f6217380",
+                  "prefix": "KpiDefinition_scoringSchemeId_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "unitId"
@@ -2236,6 +2655,11 @@
                     "value": 0
                   },
                   "nullable": false
+                },
+                "scoringSnapshot": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "nullable": true
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -2765,6 +3189,241 @@
               },
               "uniques": []
             },
+            "ScoringScheme": {
+              "columns": {
+                "code": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "description": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "direction": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "HIGHER_BETTER"
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "isActive": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "sortOrder": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "unitLabel": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "valueType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PERCENTAGE"
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "code"
+                  ]
+                }
+              ]
+            },
+            "ScoringTier": {
+              "columns": {
+                "achievementStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ACHIEVED"
+                  },
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "label": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "matchText": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "maxValue": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "nullable": true
+                },
+                "minValue": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "nullable": true
+                },
+                "operator": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "GTE"
+                  },
+                  "nullable": false
+                },
+                "scoreRatio": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                },
+                "scoringSchemeId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "sortOrder": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "ScoringTier_scoringSchemeId_idx_f6217380"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "scoringSchemeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ScoringTier"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ScoringScheme"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "scoringSchemeId"
+                  ],
+                  "name": "ScoringTier_scoringSchemeId_idx_f6217380",
+                  "prefix": "ScoringTier_scoringSchemeId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "Unit": {
               "columns": {
                 "code": {
@@ -3197,10 +3856,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b85fc9330085379df2e54b25c5f38e222015a4021b492c5a1d3a0a4d7cd18b5d"
+    "storageHash": "9a4fcd847f9542a5c04e21ad23ae41c5d46a522f60091a88322706e914bc4073"
   },
   "execution": {
-    "executionHash": "ea1880896d624f3bfbe667b2d779e380b59f4176c2d9ef7c8a798738ab9e2e36",
+    "executionHash": "8eef7ec85a6071f165706cb153a16c34c0e6e54f05d72b52e1244b6caf221a29",
     "mutations": {
       "defaults": [
         {
@@ -3382,6 +4041,76 @@
           "ref": {
             "entry": "RolePermission",
             "field": "assignedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "ScoringScheme",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "ScoringScheme",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "ScoringTier",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "ScoringTier",
+            "field": "updatedAt",
             "namespace": "public"
           }
         },

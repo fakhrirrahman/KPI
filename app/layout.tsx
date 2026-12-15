@@ -70,21 +70,22 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "KPI",
-  description: "Full-stack Next.js 16 KPI workspace",
+  title: "NSOC PULSE | KPI & SLA Monitoring",
+  description:
+    "Pusat kendali pemantauan KPI & SLA NSOC Service Delivery secara real-time.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="id"
       suppressHydrationWarning
       className={`${poppins.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="flex min-h-full flex-col">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >

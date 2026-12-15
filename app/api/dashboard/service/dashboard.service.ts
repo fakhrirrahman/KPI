@@ -1,6 +1,7 @@
 import { NotFoundError, BadRequestError } from "@/app/api/_http/errors";
 import { dashboardRepository } from "@/app/api/dashboard/repository/dashboard.repository";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { buildMockDashboardSummary } from "@/app/api/dashboard/service/dashboard.mock";
 import {
   roundScore,
   summarizeDashboardScore,
@@ -33,6 +34,8 @@ export interface MonthlyTrendPoint {
   shortLabel: string;
   label: string;
   totalScore: number;
+  l1Score: number;
+  l2Score: number;
   supportingScore: number;
   filledKpis: number;
 }
@@ -44,16 +47,67 @@ export interface DashboardRangeMeta {
   label: string;
 }
 
+export interface LevelScoreMeta {
+  score: number;
+  prevScore: number | null;
+  filledKpis: number;
+  totalKpis: number;
+  unitCount: number;
+}
+
+export interface DashboardStatusMix {
+  achieved: number;
+  onProgress: number;
+  notAchieved: number;
+  noData: number;
+  measured: number;
+}
+
+export interface DashboardWatchlistItem {
+  entryId: number;
+  kpiDefinitionId: number;
+  code: string;
+  metric: string;
+  description: string | null;
+  scoringCriteria: string | null;
+  service: string;
+  scope: string;
+  target: string;
+  actualValue: string | null;
+  score: number;
+  weight: number;
+  achievementStatus: string;
+  remark: string | null;
+  isChecked: boolean;
+  unitId: number;
+  unitCode: string;
+  unitName: string;
+  unitLevel: string;
+  periodId: number;
+  periodLabel: string;
+}
+
+export interface DashboardPeriodOption {
+  id: number;
+  year: number;
+  month: number;
+  label: string;
+  status: string;
+}
+
 export interface DashboardSummaryResponse {
-  period: {
-    id: number;
-    year: number;
-    month: number;
-    label: string;
-    status: string;
-  } | null;
+  isMockData?: boolean;
+  period: DashboardPeriodOption | null;
+  availablePeriods: DashboardPeriodOption[];
   range: DashboardRangeMeta;
   summary: DashboardScoreSummary;
+  overallPrevScore: number | null;
+  levels: {
+    l1: LevelScoreMeta;
+    l2: LevelScoreMeta;
+  };
+  statusMix: DashboardStatusMix;
+  watchlist: DashboardWatchlistItem[];
   monthlyTrend: MonthlyTrendPoint[];
 }
 
@@ -92,6 +146,29 @@ function formatShortDateId(isoDate: string): string {
   return `${dStr} ${shortMonth} ${yStr}`;
 }
 
+function computeLevelAverage(
+  summary: DashboardScoreSummary,
+  level: "L1" | "L2"
+): { score: number; filledKpis: number; totalKpis: number; unitCount: number } {
+  const matchingUnits = summary.groups.flatMap((g) =>
+    g.units.filter((u) => u.unitLevel.toUpperCase() === level)
+  );
+  const activeUnits = matchingUnits.filter((u) => u.totalKpis > 0);
+  const score =
+    activeUnits.length > 0
+      ? roundScore(
+          activeUnits.reduce((sum, u) => sum + u.weightedScore, 0) /
+            activeUnits.length
+        )
+      : 0;
+  return {
+    score,
+    filledKpis: matchingUnits.reduce((sum, u) => sum + u.filledKpis, 0),
+    totalKpis: matchingUnits.reduce((sum, u) => sum + u.totalKpis, 0),
+    unitCount: matchingUnits.length,
+  };
+}
+
 export const dashboardService = {
   async getSummary(
     actor: UserAccess,
@@ -106,6 +183,11 @@ export const dashboardService = {
       dashboardRepository.findActiveKpiDefinitions(),
       dashboardRepository.findAllEntriesWithDefinition(),
     ]);
+
+    // When no real KPI entries exist yet in PostgreSQL, serve interactive NSOC PULSE mock data
+    if (allEntries.length === 0) {
+      return buildMockDashboardSummary(opts);
+    }
 
     let startDate: string;
     let endDate: string;
@@ -153,7 +235,6 @@ export const dashboardService = {
       endDate = lastDayOfMonth(target.year, target.month);
       matchedPeriods = [target];
     } else if (allPeriods.length > 0) {
-      // Default: 12 periode terakhir hingga periode terbaru
       matchedPeriods = allPeriods.slice(-12);
       const first = matchedPeriods[0]!;
       const last = matchedPeriods[matchedPeriods.length - 1]!;
@@ -206,7 +287,16 @@ export const dashboardService = {
           })
           .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
       }))
-      .filter(({ activeUnits }) => actor.hasAllUnitsAccess || activeUnits.length > 0);
+      .filter(
+        ({ activeUnits }) => actor.hasAllUnitsAccess || activeUnits.length > 0
+      );
+
+    const scopedUnitById = new Map(
+      scopedGroups.flatMap(({ activeUnits }) =>
+        activeUnits.map((u) => [u.id, u] as const)
+      )
+    );
+    const periodById = new Map(allPeriods.map((p) => [p.id, p] as const));
 
     function computeSummaryForPeriod(targetPeriodId: number | null) {
       const unitEntriesMap =
@@ -240,16 +330,21 @@ export const dashboardService = {
       return summarizeDashboardScore(groupSummaries);
     }
 
-    const periodSummaries = matchedPeriods.map((p) => ({
-      period: p,
-      summary: computeSummaryForPeriod(p.id),
-    }));
+    const periodSummaries = matchedPeriods.map((p) => {
+      const pSummary = computeSummaryForPeriod(p.id);
+      return {
+        period: p,
+        summary: pSummary,
+        l1: computeLevelAverage(pSummary, "L1"),
+        l2: computeLevelAverage(pSummary, "L2"),
+      };
+    });
 
     const spansMultipleYears =
       new Set(matchedPeriods.map((p) => p.year)).size > 1;
 
     const monthlyTrend: MonthlyTrendPoint[] = periodSummaries.map(
-      ({ period: p, summary: pSummary }) => {
+      ({ period: p, summary: pSummary, l1, l2 }) => {
         const shortMonth = SHORT_MONTHS_ID[p.month - 1] ?? `B${p.month}`;
         return {
           periodId: p.id,
@@ -260,6 +355,8 @@ export const dashboardService = {
             : shortMonth,
           label: p.label,
           totalScore: pSummary.totalScore,
+          l1Score: l1.score,
+          l2Score: l2.score,
           supportingScore: pSummary.supportingScore,
           filledKpis: pSummary.filledKpis,
         };
@@ -347,6 +444,142 @@ export const dashboardService = {
       summary = summarizeDashboardScore(aggregatedGroups);
     }
 
+    // Previous period comparison (for single period: look up chronologically prior period; for multi-period: second-to-last filled period)
+    let overallPrevScore: number | null = null;
+    let l1PrevScore: number | null = null;
+    let l2PrevScore: number | null = null;
+
+    if (matchedPeriods.length === 1) {
+      const currentPeriod = matchedPeriods[0]!;
+      const idx = allPeriods.findIndex((p) => p.id === currentPeriod.id);
+      if (idx > 0) {
+        const prevPeriod = allPeriods[idx - 1]!;
+        const prevSummary = computeSummaryForPeriod(prevPeriod.id);
+        if (prevSummary.filledKpis > 0) {
+          overallPrevScore = prevSummary.totalScore;
+          const prevL1 = computeLevelAverage(prevSummary, "L1");
+          const prevL2 = computeLevelAverage(prevSummary, "L2");
+          l1PrevScore = prevL1.filledKpis > 0 ? prevL1.score : null;
+          l2PrevScore = prevL2.filledKpis > 0 ? prevL2.score : null;
+        }
+      }
+    } else {
+      const filledTrend = monthlyTrend.filter((pt) => pt.filledKpis > 0);
+      if (filledTrend.length >= 2) {
+        const prevPt = filledTrend[filledTrend.length - 2]!;
+        overallPrevScore = prevPt.totalScore;
+        l1PrevScore = prevPt.l1Score;
+        l2PrevScore = prevPt.l2Score;
+      }
+    }
+
+    const l1Now = computeLevelAverage(summary, "L1");
+    const l2Now = computeLevelAverage(summary, "L2");
+
+    // Status Mix & Watchlist from real scoped KpiEntry records in matched periods
+    const matchedPeriodIds = new Set(matchedPeriods.map((p) => p.id));
+    const scopedMatchedEntries = allEntries.filter((entry) => {
+      if (!matchedPeriodIds.has(entry.periodId)) return false;
+      const unitId = entry.kpiDefinition?.unitId;
+      return unitId !== undefined && scopedUnitById.has(unitId);
+    });
+
+    let achieved = 0;
+    let onProgress = 0;
+    let notAchieved = 0;
+    let naEntries = 0;
+
+    for (const entry of scopedMatchedEntries) {
+      switch (entry.achievementStatus) {
+        case "ACHIEVED":
+          achieved++;
+          break;
+        case "NOT_ACHIEVED":
+          notAchieved++;
+          break;
+        case "NA":
+          naEntries++;
+          break;
+        default:
+          onProgress++;
+          break;
+      }
+    }
+
+    const unfilledSlots = Math.max(0, summary.totalKpis - summary.filledKpis);
+    const statusMix: DashboardStatusMix = {
+      achieved,
+      onProgress,
+      notAchieved,
+      noData: naEntries + unfilledSlots,
+      measured: achieved + onProgress + notAchieved,
+    };
+
+    // Deduplicate by kpiDefinitionId keeping latest period for watchlist
+    const latestEntryByDef = new Map<number, (typeof scopedMatchedEntries)[number]>();
+    for (const entry of scopedMatchedEntries) {
+      const existing = latestEntryByDef.get(entry.kpiDefinitionId);
+      const curPeriod = periodById.get(entry.periodId);
+      const prevPeriod = existing ? periodById.get(existing.periodId) : null;
+      const curKey = curPeriod ? monthKey(curPeriod.year, curPeriod.month) : 0;
+      const prevKey = prevPeriod
+        ? monthKey(prevPeriod.year, prevPeriod.month)
+        : -1;
+      if (!existing || curKey >= prevKey) {
+        latestEntryByDef.set(entry.kpiDefinitionId, entry);
+      }
+    }
+
+    const severityRank = (status: string): number => {
+      if (status === "NOT_ACHIEVED") return 0;
+      if (status === "ON_PROGRESS") return 1;
+      return 2;
+    };
+
+    const watchlist: DashboardWatchlistItem[] = Array.from(
+      latestEntryByDef.values()
+    )
+      .filter(
+        (entry) =>
+          entry.achievementStatus === "NOT_ACHIEVED" ||
+          entry.achievementStatus === "ON_PROGRESS" ||
+          (entry.achievementStatus !== "NA" && entry.score < 95)
+      )
+      .sort(
+        (a, b) =>
+          severityRank(a.achievementStatus) -
+            severityRank(b.achievementStatus) || a.score - b.score
+      )
+      .slice(0, 10)
+      .map((entry) => {
+        const def = entry.kpiDefinition!;
+        const unit = scopedUnitById.get(def.unitId);
+        const periodInfo = periodById.get(entry.periodId);
+        return {
+          entryId: entry.id,
+          kpiDefinitionId: entry.kpiDefinitionId,
+          code: def.code,
+          metric: def.metric,
+          description: def.description,
+          scoringCriteria: def.scoringCriteria,
+          service: def.service,
+          scope: def.scope,
+          target: def.target,
+          actualValue: entry.actualValue,
+          score: entry.score,
+          weight: entry.weightSnapshot || def.weight,
+          achievementStatus: entry.achievementStatus,
+          remark: entry.remark,
+          isChecked: entry.isChecked,
+          unitId: def.unitId,
+          unitCode: unit?.code ?? "-",
+          unitName: unit?.name ?? "-",
+          unitLevel: unit?.level ?? "-",
+          periodId: entry.periodId,
+          periodLabel: periodInfo?.label ?? "-",
+        };
+      });
+
     const latestMatched =
       matchedPeriods.length > 0
         ? matchedPeriods[matchedPeriods.length - 1]!
@@ -356,6 +589,16 @@ export const dashboardService = {
       matchedPeriods.length === 1
         ? matchedPeriods[0]!.label
         : `${formatShortDateId(startDate)} - ${formatShortDateId(endDate)}`;
+
+    const availablePeriods: DashboardPeriodOption[] = [...allPeriods]
+      .reverse()
+      .map((p) => ({
+        id: p.id,
+        year: p.year,
+        month: p.month,
+        label: p.label,
+        status: p.status,
+      }));
 
     return {
       period: latestMatched
@@ -367,6 +610,7 @@ export const dashboardService = {
             status: latestMatched.status,
           }
         : null,
+      availablePeriods,
       range: {
         startDate,
         endDate,
@@ -374,6 +618,13 @@ export const dashboardService = {
         label: rangeLabel,
       },
       summary,
+      overallPrevScore,
+      levels: {
+        l1: { ...l1Now, prevScore: l1PrevScore },
+        l2: { ...l2Now, prevScore: l2PrevScore },
+      },
+      statusMix,
+      watchlist,
       monthlyTrend,
     };
   },

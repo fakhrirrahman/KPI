@@ -111,25 +111,64 @@ model Period {
   @@unique([year, month])
 }
 
+model ScoringScheme {
+  id             Int             @id @default(autoincrement())
+  code           String          @unique
+  name           String
+  description    String?
+  valueType      String          @default("PERCENTAGE")
+  direction      String          @default("HIGHER_BETTER")
+  unitLabel      String?
+  isActive       Boolean         @default(true)
+  sortOrder      Int             @default(0)
+  tiers          ScoringTier[]
+  kpiDefinitions KpiDefinition[]
+  createdAt      DateTime        @default(now()) @onCreate(now())
+  updatedAt      temporal.UpdatedAt
+}
+
+model ScoringTier {
+  id                Int           @id @default(autoincrement())
+  scoringSchemeId   Int
+  label             String
+  operator          String        @default("GTE")
+  minValue          Float?
+  maxValue          Float?
+  matchText         String?
+  scoreRatio        Float         @default(1)
+  achievementStatus String        @default("ACHIEVED")
+  sortOrder         Int           @default(0)
+  scoringScheme     ScoringScheme @relation(fields: [scoringSchemeId], references: [id], onDelete: Cascade)
+  createdAt         DateTime      @default(now()) @onCreate(now())
+  updatedAt         temporal.UpdatedAt
+
+  @@index([scoringSchemeId])
+}
+
 model KpiDefinition {
-  id              Int                @id @default(autoincrement())
-  unitId          Int
-  code            String             @unique
-  service         String
-  scope           String
-  metric          String
-  description     String?
-  target          String
-  weight          Float              @default(0)
-  scoringCriteria String?
-  sortOrder       Int                @default(0)
-  isActive        Boolean            @default(true)
-  unit            Unit               @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  entries         KpiEntry[]
-  createdAt       DateTime           @default(now()) @onCreate(now())
-  updatedAt       temporal.UpdatedAt
+  id                Int            @id @default(autoincrement())
+  unitId            Int
+  scoringSchemeId   Int?
+  code              String         @unique
+  service           String
+  scope             String
+  metric            String
+  description       String?
+  target            String
+  periodMeasurement String?
+  sourceData        String?
+  weight            Float          @default(0)
+  scoringCriteria   String?
+  sortOrder         Int            @default(0)
+  isActive          Boolean        @default(true)
+  unit              Unit           @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  scoringScheme     ScoringScheme? @relation(fields: [scoringSchemeId], references: [id], onDelete: SetNull)
+  entries           KpiEntry[]
+  createdAt         DateTime       @default(now()) @onCreate(now())
+  updatedAt         temporal.UpdatedAt
 
   @@index([unitId])
+  @@index([scoringSchemeId])
 }
 
 model KpiEntry {
@@ -139,6 +178,7 @@ model KpiEntry {
   actualValue       String?
   score             Float              @default(0)
   weightSnapshot    Float              @default(0)
+  scoringSnapshot   Json?
   achievementStatus String             @default("ON_PROGRESS")
   remark            String?
   status            String             @default("DRAFT")

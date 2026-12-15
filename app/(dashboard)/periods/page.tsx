@@ -10,7 +10,7 @@ import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 async function PeriodsContent() {
   const access = await getCurrentUserAccess();
   if (!access) {
-    redirect("/login");
+    redirect("/");
   }
 
   if (!hasPermission(access, PERMISSIONS.PERIODS_READ)) {

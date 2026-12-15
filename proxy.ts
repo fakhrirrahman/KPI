@@ -1,8 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE_NAME } from "@/lib/auth/jwt";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/users", "/roles", "/settings"];
-const AUTH_ROUTES = ["/login", "/register"];
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/kpi",
+  "/units",
+  "/periods",
+  "/audit-logs",
+  "/users",
+  "/roles",
+  "/settings",
+];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -13,16 +21,12 @@ export function proxy(request: NextRequest) {
   );
 
   if (isProtectedRoute && !hasSessionCookie) {
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = new URL("/", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  const isAuthRoute = AUTH_ROUTES.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`)
-  );
-
-  if (isAuthRoute && hasSessionCookie) {
+  if (pathname === "/" && hasSessionCookie) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 

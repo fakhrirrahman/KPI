@@ -22,6 +22,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -573,19 +580,28 @@ export function UnitsWorkspace({
           <form onSubmit={handleSaveUnit} className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="unit-group">Grup Unit</Label>
-              <select
-                id="unit-group"
+              <Select
                 value={unitGroupId}
-                onChange={(e) => setUnitGroupId(e.target.value)}
-                required
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+                onValueChange={(v) => setUnitGroupId(v ?? "")}
               >
-                {groups.map((g) => (
-                  <option key={g.id} value={String(g.id)}>
-                    {g.name} ({g.code})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="unit-group" className="w-full">
+                  <SelectValue>
+                    {(() => {
+                      const g = groups.find(
+                        (item) => String(item.id) === unitGroupId
+                      );
+                      return g ? `${g.name} (${g.code})` : "Pilih grup unit";
+                    })()}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {groups.map((g) => (
+                    <SelectItem key={g.id} value={String(g.id)}>
+                      {g.name} ({g.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="unit-code">Kode Unit</Label>
@@ -610,20 +626,23 @@ export function UnitsWorkspace({
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label htmlFor="unit-level">Level</Label>
-                <select
-                  id="unit-level"
+                <Select
                   value={unitLevel}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     setUnitLevel(
-                      e.target.value as "L1" | "L2" | "SUPPORTING"
+                      (v as "L1" | "L2" | "SUPPORTING") || "L2"
                     )
                   }
-                  className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
                 >
-                  <option value="L1">L1</option>
-                  <option value="L2">L2</option>
-                  <option value="SUPPORTING">SUPPORTING</option>
-                </select>
+                  <SelectTrigger id="unit-level" className="w-full">
+                    <SelectValue>{unitLevel}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="L1">L1</SelectItem>
+                    <SelectItem value="L2">L2</SelectItem>
+                    <SelectItem value="SUPPORTING">SUPPORTING</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="unit-order">Urutan Tampil</Label>
