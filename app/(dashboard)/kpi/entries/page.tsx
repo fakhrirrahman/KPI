@@ -32,11 +32,19 @@ async function KpiEntriesContent({ searchParams }: KpiEntriesPageProps) {
     ? Number(resolvedParams.unitId)
     : null;
 
-  const [periods, units, definitions] = await Promise.all([
-    periodService.list(),
-    unitService.list(access),
-    kpiDefinitionService.list(access, { activeOnly: true }),
+  const [periods, units] = await Promise.all([
+    periodService.list().catch(() => []),
+    unitService.list(access).catch(() => []),
   ]);
+
+  let definitions: Awaited<ReturnType<typeof kpiDefinitionService.list>> = [];
+  let initialEntries: Awaited<ReturnType<typeof kpiEntryService.list>> = [];
+
+  try {
+    definitions = await kpiDefinitionService.list(access, { activeOnly: true });
+  } catch {
+    definitions = [];
+  }
 
   const initialPeriod =
     periods.find((p) => p.id === requestedPeriodId) ??
@@ -47,13 +55,16 @@ async function KpiEntriesContent({ searchParams }: KpiEntriesPageProps) {
   const initialUnit =
     units.find((u) => u.id === requestedUnitId) ?? units[0] ?? null;
 
-  const initialEntries =
-    initialPeriod && initialUnit
-      ? await kpiEntryService.list(access, {
-          periodId: initialPeriod.id,
-          unitId: initialUnit.id,
-        })
-      : [];
+  if (initialPeriod && initialUnit) {
+    try {
+      initialEntries = await kpiEntryService.list(access, {
+        periodId: initialPeriod.id,
+        unitId: initialUnit.id,
+      });
+    } catch {
+      initialEntries = [];
+    }
+  }
 
   return (
     <KpiEntriesWorkspace

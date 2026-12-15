@@ -1,5 +1,5 @@
 import {
-  buildMockPerformanceDataset,
+  buildMockPerformanceDatasetForUnits,
   statusFromAchievement,
 } from "@/app/api/performance/service/performance.mock";
 import type {
@@ -7,10 +7,26 @@ import type {
   MonthlyPeriodItem,
   PerformanceDataset,
   PerformanceKpiRow,
+  PerformanceUnitItem,
 } from "@/app/api/performance/service/performance.types";
 import type { UserAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/prisma";
 import { parseNumericActual, roundScore } from "@/lib/kpi/scoring";
+
+const MONTHS_FULL = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
 
 const MONTHS_SHORT = [
   "Jan",
@@ -26,6 +42,19 @@ const MONTHS_SHORT = [
   "Nov",
   "Des",
 ] as const;
+
+function buildDefaultYearPeriods(year: number): MonthlyPeriodItem[] {
+  return MONTHS_FULL.map((full, idx) => {
+    const month = idx + 1;
+    return {
+      key: `${year}-${String(month).padStart(2, "0")}`,
+      year,
+      month,
+      label: `${full} ${year}`,
+      shortLabel: MONTHS_SHORT[idx]!,
+    };
+  });
+}
 
 function inferUnitType(
   valueType?: string | null,
@@ -57,135 +86,213 @@ function inferDirection(
   return "higher";
 }
 
+interface DbDefinitionRow {
+  id: number;
+  unitId: number;
+  code: string;
+  service: string;
+  scope: string;
+  metric: string;
+  description: string | null;
+  target: string;
+  weight: number;
+  sourceData: string | null;
+  scoringCriteria: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  unit?: { id: number; name: string; level: string } | null;
+  scoringScheme?: {
+    valueType: string;
+    direction: string;
+  } | null;
+}
+
+interface DbEntryRow {
+  kpiDefinitionId: number;
+  periodId: number;
+  actualValue: string | null;
+  score: number;
+  weightSnapshot: number;
+  achievementStatus: string;
+}
+
 export const performanceService = {
   async getMonthlyDataset(actor: UserAccess): Promise<PerformanceDataset> {
+    const rawPeriods = await (async () => {
+      try {
+        return await db.orm.public.Period.all();
+      } catch {
+        return [];
+      }
+    })();
+
+    const rawUnits = await (async () => {
+      try {
+        return await db.orm.public.Unit.include("unitGroup").all();
+      } catch {
+        return [];
+      }
+    })();
+
+    const scopedUnits: PerformanceUnitItem[] = rawUnits
+      .filter((u) => u.isActive)
+      .filter((u) =>
+        actor.hasAllUnitsAccess ? true : actor.allowedUnitIds.includes(u.id)
+      )
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+      .map((u) => ({
+        id: u.id,
+        code: u.code,
+        name: u.name,
+        level: u.level,
+        groupName: u.unitGroup?.name ?? "-",
+      }));
+
+    const sortedPeriods = [...rawPeriods].sort(
+      (a, b) => a.year - b.year || a.month - b.month
+    );
+    const nowYear = new Date().getFullYear();
+    const activeYear =
+      sortedPeriods.length > 0
+        ? sortedPeriods[sortedPeriods.length - 1]!.year
+        : nowYear;
+
+    const yearDbPeriods = sortedPeriods.filter((p) => p.year === activeYear);
+    const periodItems: MonthlyPeriodItem[] =
+      yearDbPeriods.length > 0
+        ? yearDbPeriods.map((p) => ({
+            key: `${p.year}-${String(p.month).padStart(2, "0")}`,
+            year: p.year,
+            month: p.month,
+            label: p.label,
+            shortLabel: MONTHS_SHORT[p.month - 1] ?? `B${p.month}`,
+          }))
+        : buildDefaultYearPeriods(activeYear);
+
+    const periodKeyById = new Map<number, MonthlyPeriodItem>(
+      yearDbPeriods.map((p, idx) => [p.id, periodItems[idx]!])
+    );
+
+    let schemaWarning: string | null = null;
+    let definitions: DbDefinitionRow[] = [];
+    let entries: DbEntryRow[] = [];
+
     try {
-      const [periods, definitions, entries] = await Promise.all([
-        db.orm.public.Period.all(),
+      const [dbDefs, dbEntries] = await Promise.all([
         db.orm.public.KpiDefinition.include("unit")
           .include("scoringScheme")
           .all(),
         db.orm.public.KpiEntry.all(),
       ]);
+      definitions = dbDefs;
+      entries = dbEntries;
+    } catch {
+      schemaWarning =
+        "Tabel atau kolom Master Scoring terbaru belum disinkronkan ke PostgreSQL. Jalankan 'bunx prisma db update' di terminal.";
+    }
 
-      if (entries.length === 0 || definitions.length === 0 || periods.length === 0) {
-        return buildMockPerformanceDataset();
-      }
+    const entryMap = new Map<string, DbEntryRow>();
+    for (const e of entries) {
+      const pItem = periodKeyById.get(e.periodId);
+      if (!pItem) continue;
+      entryMap.set(`${e.kpiDefinitionId}:${pItem.key}`, e);
+    }
 
-      const sortedPeriods = [...periods].sort(
-        (a, b) => a.year - b.year || a.month - b.month
-      );
-      const latestYear = sortedPeriods[sortedPeriods.length - 1]!.year;
-      const yearPeriods = sortedPeriods.filter((p) => p.year === latestYear);
+    const scopedDefs = definitions
+      .filter((d) => d.isActive)
+      .filter((d) =>
+        actor.hasAllUnitsAccess ? true : actor.allowedUnitIds.includes(d.unitId)
+      )
+      .filter((d) => d.unit?.level === "L1" || d.unit?.level === "L2")
+      .sort((a, b) => a.unitId - b.unitId || a.sortOrder - b.sortOrder);
 
-      const periodItems: MonthlyPeriodItem[] = yearPeriods.map((p) => ({
-        key: `${p.year}-${String(p.month).padStart(2, "0")}`,
-        year: p.year,
-        month: p.month,
-        label: p.label,
-        shortLabel: MONTHS_SHORT[p.month - 1] ?? `B${p.month}`,
-      }));
+    if (entries.length === 0 || scopedDefs.length === 0) {
+      return buildMockPerformanceDatasetForUnits(scopedUnits, activeYear);
+    }
 
-      const periodKeyById = new Map<number, MonthlyPeriodItem>(
-        yearPeriods.map((p, idx) => [p.id, periodItems[idx]!])
-      );
+    const kpis: PerformanceKpiRow[] = scopedDefs.map((def) => {
+      const unitType = inferUnitType(def.scoringScheme?.valueType, def.target);
+      const direction = inferDirection(def.scoringScheme?.direction, unitType);
+      const monthly: Record<string, KpiMonthlyPoint> = {};
 
-      const entryMap = new Map<string, (typeof entries)[number]>();
-      for (const e of entries) {
-        const pItem = periodKeyById.get(e.periodId);
-        if (!pItem) continue;
-        entryMap.set(`${e.kpiDefinitionId}:${pItem.key}`, e);
-      }
-
-      const scopedDefs = definitions
-        .filter((d) => d.isActive)
-        .filter((d) =>
-          actor.hasAllUnitsAccess
-            ? true
-            : actor.allowedUnitIds.includes(d.unitId)
-        )
-        .filter((d) => d.unit?.level === "L1" || d.unit?.level === "L2")
-        .sort((a, b) => a.unitId - b.unitId || a.sortOrder - b.sortOrder);
-
-      if (scopedDefs.length === 0) {
-        return buildMockPerformanceDataset();
-      }
-
-      const kpis: PerformanceKpiRow[] = scopedDefs.map((def) => {
-        const unitType = inferUnitType(def.scoringScheme?.valueType, def.target);
-        const direction = inferDirection(
-          def.scoringScheme?.direction,
-          unitType
-        );
-        const monthly: Record<string, KpiMonthlyPoint> = {};
-
-        for (const pItem of periodItems) {
-          const entry = entryMap.get(`${def.id}:${pItem.key}`);
-          if (!entry) {
-            monthly[pItem.key] = {
-              periodKey: pItem.key,
-              shortLabel: pItem.shortLabel,
-              label: pItem.label,
-              actualDisplay: "-",
-              compactDisplay: "·",
-              numericValue: null,
-              achievementPct: null,
-              status: "na",
-            };
-            continue;
-          }
-
-          const maxWeight = entry.weightSnapshot > 0 ? entry.weightSnapshot : def.weight;
-          const achievementPct =
-            maxWeight > 0
-              ? roundScore(Math.min(100, (entry.score / maxWeight) * 100), 1)
-              : roundScore(Math.min(100, entry.score), 1);
-
-          const actualDisplay =
-            entry.actualValue?.trim() || `${achievementPct}%`;
-          const numericValue = parseNumericActual(actualDisplay);
-
+      for (const pItem of periodItems) {
+        const entry = entryMap.get(`${def.id}:${pItem.key}`);
+        if (!entry) {
           monthly[pItem.key] = {
             periodKey: pItem.key,
             shortLabel: pItem.shortLabel,
             label: pItem.label,
-            actualDisplay,
-            compactDisplay: actualDisplay.slice(0, 8),
-            numericValue,
-            achievementPct,
-            status: statusFromAchievement(achievementPct),
+            actualDisplay: "-",
+            compactDisplay: "·",
+            numericValue: null,
+            achievementPct: null,
+            status: "na",
           };
+          continue;
         }
 
-        return {
-          id: def.code,
-          level: def.unit?.level === "L1" ? "L1" : "L2",
-          dept: def.unit?.name ?? `Unit #${def.unitId}`,
-          service: def.service,
-          scope: def.scope,
-          metric: def.metric,
-          description: def.description ?? "",
-          target: def.target,
-          weight: def.weight,
-          unitType,
-          direction,
-          targetNumeric: parseNumericActual(def.target),
-          sourceData: def.sourceData ?? "Ticketing System",
-          criteria: def.scoringCriteria ?? "-",
-          periodMeasurement: "Monthly",
-          monthly,
+        const maxWeight =
+          entry.weightSnapshot > 0 ? entry.weightSnapshot : def.weight;
+        const achievementPct =
+          maxWeight > 0
+            ? roundScore(Math.min(100, (entry.score / maxWeight) * 100), 1)
+            : roundScore(Math.min(100, entry.score), 1);
+
+        const actualDisplay =
+          entry.actualValue?.trim() || `${achievementPct}%`;
+        const numericValue = parseNumericActual(actualDisplay);
+        const targetNum = parseNumericActual(def.target);
+
+        const exceedsOrMeetsTarget =
+          entry.achievementStatus === "ACHIEVED" ||
+          achievementPct >= 99.5 ||
+          (numericValue !== null &&
+            targetNum !== null &&
+            ((direction === "higher" && numericValue >= targetNum) ||
+              (direction === "lower" && numericValue <= targetNum)));
+
+        monthly[pItem.key] = {
+          periodKey: pItem.key,
+          shortLabel: pItem.shortLabel,
+          label: pItem.label,
+          actualDisplay,
+          compactDisplay: actualDisplay.slice(0, 8),
+          numericValue,
+          achievementPct,
+          status: exceedsOrMeetsTarget
+            ? "ok"
+            : statusFromAchievement(achievementPct),
         };
-      });
+      }
 
       return {
-        isMockData: false,
-        year: latestYear,
-        periods: periodItems,
-        latestPeriodKey: periodItems[periodItems.length - 1]!.key,
-        kpis,
+        id: def.code,
+        level: def.unit?.level === "L1" ? "L1" : "L2",
+        dept: def.unit?.name ?? `Unit #${def.unitId}`,
+        service: def.service,
+        scope: def.scope,
+        metric: def.metric,
+        description: def.description ?? "",
+        target: def.target,
+        weight: def.weight,
+        unitType,
+        direction,
+        targetNumeric: parseNumericActual(def.target),
+        sourceData: def.sourceData ?? "-",
+        criteria: def.scoringCriteria ?? "-",
+        periodMeasurement: "Monthly",
+        monthly,
       };
-    } catch {
-      return buildMockPerformanceDataset();
-    }
+    });
+
+    return {
+      isMockData: false,
+      schemaWarning,
+      year: activeYear,
+      periods: periodItems,
+      latestPeriodKey: periodItems[periodItems.length - 1]!.key,
+      units: scopedUnits,
+      kpis,
+    };
   },
 };

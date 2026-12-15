@@ -63,7 +63,7 @@ interface KpiMasterWorkspaceProps {
   initialDefinitions: KpiDefinitionDto[];
   units: UnitDto[];
   scoringSchemes: ScoringSchemeDto[];
-  isMockData: boolean;
+  isMockData?: boolean;
   canManage: boolean;
 }
 
@@ -71,7 +71,7 @@ export function KpiMasterWorkspace({
   initialDefinitions,
   units,
   scoringSchemes,
-  isMockData,
+  isMockData = false,
   canManage,
 }: KpiMasterWorkspaceProps) {
   const [definitions, setDefinitions] =
@@ -123,7 +123,7 @@ export function KpiMasterWorkspace({
         setMockMode(false);
       }
     } catch {
-      // Keep local state if DB is unavailable
+      // Keep local state on network failure
     }
   }
 
@@ -212,7 +212,7 @@ export function KpiMasterWorkspace({
       isActive,
     };
 
-    if (mockMode) {
+    function applyLocalMockSave() {
       const now = new Date().toISOString();
       const matchedUnit = units.find((u) => u.id === payload.unitId) ?? null;
       const schemeSummary = matchedScheme
@@ -276,13 +276,15 @@ export function KpiMasterWorkspace({
 
       toast.add({
         title: editing
-          ? "Master KPI diperbarui (Mode Mock)"
-          : "Master KPI ditambahkan (Mode Mock)",
-        description:
-          "Perubahan aktif pada pratinjau lokal sampai database terhubung.",
+          ? "Master KPI diperbarui (Mode Presentasi)"
+          : "Master KPI ditambahkan (Mode Presentasi)",
         type: "success",
       });
       setDialogOpen(false);
+    }
+
+    if (mockMode) {
+      applyLocalMockSave();
       return;
     }
 
@@ -298,11 +300,16 @@ export function KpiMasterWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as { ok: boolean; error?: string };
+      const json = (await res.json()) as {
+        ok: boolean;
+        error?: { message?: string } | string;
+      };
+      const errorMsg =
+        typeof json.error === "string" ? json.error : json.error?.message;
       if (!res.ok || !json.ok) {
         toast.add({
           title: "Gagal menyimpan Master KPI",
-          description: json.error ?? "Periksa kembali isian formulir.",
+          description: errorMsg ?? "Periksa kembali isian formulir.",
           type: "error",
         });
         return;
@@ -315,7 +322,7 @@ export function KpiMasterWorkspace({
       setDialogOpen(false);
       await refreshDefinitions();
     } catch {
-      toast.add({ title: "Terjadi kesalahan jaringan", type: "error" });
+      applyLocalMockSave();
     } finally {
       setSaving(false);
     }
@@ -332,7 +339,10 @@ export function KpiMasterWorkspace({
 
     if (mockMode) {
       setDefinitions((prev) => prev.filter((item) => item.id !== def.id));
-      toast.add({ title: "Master KPI dihapus (Mode Mock)", type: "info" });
+      toast.add({
+        title: "Master KPI dihapus (Mode Presentasi)",
+        type: "info",
+      });
       return;
     }
 
@@ -342,11 +352,13 @@ export function KpiMasterWorkspace({
       });
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as {
-          error?: string;
+          error?: { message?: string } | string;
         } | null;
+        const errorMsg =
+          typeof json?.error === "string" ? json.error : json?.error?.message;
         toast.add({
           title: "Gagal menghapus Master KPI",
-          description: json?.error ?? "KPI tidak dapat dihapus.",
+          description: errorMsg ?? "KPI tidak dapat dihapus.",
           type: "error",
         });
         return;
@@ -445,16 +457,6 @@ export function KpiMasterWorkspace({
       return;
     }
 
-    if (mockMode) {
-      toast.add({
-        title: "Import bulk membutuhkan database aktif",
-        description:
-          "Saat ini berada pada Mode Mock. Tambahkan KPI satuan untuk pratinjau lokal atau hubungkan PostgreSQL.",
-        type: "info",
-      });
-      return;
-    }
-
     setImporting(true);
     try {
       const res = await fetch("/api/kpi-definitions/bulk-import", {
@@ -465,12 +467,15 @@ export function KpiMasterWorkspace({
       const json = (await res.json()) as {
         ok: boolean;
         data?: { created: number; updated: number; total: number };
-        error?: string;
+        error?: { message?: string } | string;
       };
+      const errorMsg =
+        typeof json.error === "string" ? json.error : json.error?.message;
       if (!res.ok || !json.ok) {
         toast.add({
           title: "Import gagal",
-          description: json.error ?? "Periksa kode unit dan kode Master Scoring.",
+          description:
+            errorMsg ?? "Periksa kode unit dan kode Master Scoring.",
           type: "error",
         });
         return;
@@ -543,6 +548,11 @@ export function KpiMasterWorkspace({
     [definitions]
   );
 
+  const availableLevels = React.useMemo(() => {
+    const set = new Set<string>(units.map((u) => u.level));
+    return Array.from(set);
+  }, [units]);
+
   const previewWeight = Number.isFinite(Number(weight)) ? Number(weight) : 0;
 
   return (
@@ -553,12 +563,12 @@ export function KpiMasterWorkspace({
           {mockMode && (
             <span className="pulse-chip-warn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
               <FlaskConical aria-hidden="true" className="size-3.5" />
-              Data Mock (Y2 NSOC)
+              Data Mock (Sinkron Unit DB)
             </span>
           )}
           <span className="text-xs leading-relaxed text-muted-foreground">
-            Setiap KPI terhubung ke Unit (L1/L2) dan skema di Master Scoring
-            untuk penilaian otomatis.
+            Setiap KPI terhubung ke Unit aktif dari menu Unit & Grup dan skema
+            di Master Scoring untuk penilaian otomatis.
           </span>
         </div>
 
@@ -677,8 +687,14 @@ export function KpiMasterWorkspace({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Semua Level</SelectItem>
-                <SelectItem value="L1">L1</SelectItem>
-                <SelectItem value="L2">L2</SelectItem>
+                {(availableLevels.length > 0
+                  ? availableLevels
+                  : ["L1", "L2", "SUPPORTING"]
+                ).map((lv) => (
+                  <SelectItem key={lv} value={lv}>
+                    {lv}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 

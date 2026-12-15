@@ -3,6 +3,7 @@ import type {
   MonthlyPeriodItem,
   PerformanceDataset,
   PerformanceKpiRow,
+  PerformanceUnitItem,
   ScorecardStatus,
 } from "@/app/api/performance/service/performance.types";
 
@@ -640,6 +641,79 @@ export function buildMockPerformanceDataset(year = 2026): PerformanceDataset {
     year,
     periods,
     latestPeriodKey: periods[periods.length - 1]!.key,
+    units: [],
     kpis,
+  };
+}
+
+function mapDeptToLiveUnit(
+  liveUnits: PerformanceUnitItem[],
+  level: "L1" | "L2",
+  mockDept: string
+): string {
+  const levelUnits = liveUnits.filter((u) => u.level.toUpperCase() === level);
+  if (levelUnits.length === 0) return mockDept;
+
+  const upper = mockDept.toUpperCase();
+  const exact = levelUnits.find(
+    (u) =>
+      u.code.toUpperCase() === upper || u.name.toUpperCase().includes(upper)
+  );
+  if (exact) return exact.name;
+
+  if (level === "L1") {
+    return (
+      levelUnits.find((u) => u.code.toUpperCase().includes("NSOC"))?.name ??
+      levelUnits[0]!.name
+    );
+  }
+
+  if (upper.includes("NIM") || upper.includes("NOIM")) {
+    return (
+      levelUnits.find(
+        (u) =>
+          u.code.toUpperCase().includes("NIM") ||
+          u.name.toUpperCase().includes("NIM")
+      )?.name ?? levelUnits[0]!.name
+    );
+  }
+
+  if (upper.includes("SIM")) {
+    return (
+      levelUnits.find(
+        (u) =>
+          u.code.toUpperCase().includes("SIM") ||
+          u.name.toUpperCase().includes("SIM")
+      )?.name ?? levelUnits[0]!.name
+    );
+  }
+
+  return (
+    levelUnits.find(
+      (u) =>
+        u.code.toUpperCase().includes("MENE") ||
+        u.name.toUpperCase().includes("MENE")
+    )?.name ?? levelUnits[levelUnits.length - 1]!.name
+  );
+}
+
+/**
+ * Membangun dataset Performance Bulanan mock yang dipetakan ke daftar Unit
+ * asli dari PostgreSQL (/units) sehingga tampilan presentasi 100% sinkron.
+ */
+export function buildMockPerformanceDatasetForUnits(
+  liveUnits: PerformanceUnitItem[],
+  year = 2026
+): PerformanceDataset {
+  const base = buildMockPerformanceDataset(year);
+  if (liveUnits.length === 0) return base;
+
+  return {
+    ...base,
+    units: liveUnits,
+    kpis: base.kpis.map((kpi) => ({
+      ...kpi,
+      dept: mapDeptToLiveUnit(liveUnits, kpi.level, kpi.dept),
+    })),
   };
 }

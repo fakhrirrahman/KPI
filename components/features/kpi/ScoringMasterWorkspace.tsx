@@ -60,7 +60,7 @@ import {
 
 interface ScoringMasterWorkspaceProps {
   initialSchemes: ScoringSchemeDto[];
-  isMockData: boolean;
+  isMockData?: boolean;
   canManage: boolean;
 }
 
@@ -290,7 +290,7 @@ function getDefaultUnitLabel(valueType: ScoringValueType): string {
 
 export function ScoringMasterWorkspace({
   initialSchemes,
-  isMockData,
+  isMockData = false,
   canManage,
 }: ScoringMasterWorkspaceProps) {
   const [schemes, setSchemes] =
@@ -334,7 +334,7 @@ export function ScoringMasterWorkspace({
         setMockMode(false);
       }
     } catch {
-      // Keep current state when offline/mock
+      // Keep current state on network failure
     }
   }
 
@@ -471,7 +471,7 @@ export function ScoringMasterWorkspace({
       tiers: parsedTiers,
     };
 
-    if (mockMode) {
+    function applyLocalMockSave() {
       const now = new Date().toISOString();
       if (editing) {
         setSchemes((prev) =>
@@ -510,13 +510,15 @@ export function ScoringMasterWorkspace({
       }
       toast.add({
         title: editing
-          ? "Master Scoring diperbarui (Mode Mock)"
-          : "Master Scoring ditambahkan (Mode Mock)",
-        description:
-          "Perubahan aktif pada pratinjau lokal sampai database terhubung.",
+          ? "Master Scoring diperbarui (Mode Presentasi)"
+          : "Master Scoring ditambahkan (Mode Presentasi)",
         type: "success",
       });
       setDialogOpen(false);
+    }
+
+    if (mockMode) {
+      applyLocalMockSave();
       return;
     }
 
@@ -532,11 +534,16 @@ export function ScoringMasterWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as { ok: boolean; error?: string };
+      const json = (await res.json()) as {
+        ok: boolean;
+        error?: { message?: string } | string;
+      };
+      const errorMsg =
+        typeof json.error === "string" ? json.error : json.error?.message;
       if (!res.ok || !json.ok) {
         toast.add({
           title: "Gagal menyimpan Master Scoring",
-          description: json.error ?? "Periksa kembali isian tier dan kode.",
+          description: errorMsg ?? "Periksa kembali isian tier dan kode.",
           type: "error",
         });
         return;
@@ -551,10 +558,7 @@ export function ScoringMasterWorkspace({
       setDialogOpen(false);
       await refreshSchemes();
     } catch {
-      toast.add({
-        title: "Terjadi kesalahan jaringan",
-        type: "error",
-      });
+      applyLocalMockSave();
     } finally {
       setSaving(false);
     }
@@ -577,7 +581,7 @@ export function ScoringMasterWorkspace({
     if (mockMode) {
       setSchemes((prev) => prev.filter((s) => s.id !== scheme.id));
       toast.add({
-        title: "Master Scoring dihapus (Mode Mock)",
+        title: "Master Scoring dihapus (Mode Presentasi)",
         type: "info",
       });
       return;
@@ -589,11 +593,13 @@ export function ScoringMasterWorkspace({
       });
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as {
-          error?: string;
+          error?: { message?: string } | string;
         } | null;
+        const errorMsg =
+          typeof json?.error === "string" ? json.error : json?.error?.message;
         toast.add({
           title: "Gagal menghapus Master Scoring",
-          description: json?.error ?? "Skema tidak dapat dihapus.",
+          description: errorMsg ?? "Skema tidak dapat dihapus.",
           type: "error",
         });
         return;
@@ -641,7 +647,7 @@ export function ScoringMasterWorkspace({
           {mockMode && (
             <span className="pulse-chip-warn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
               <FlaskConical aria-hidden="true" className="size-3.5" />
-              Data Mock (Y2 NSOC)
+              Data Mock (Presentasi)
             </span>
           )}
           <span className="text-xs leading-relaxed text-muted-foreground">

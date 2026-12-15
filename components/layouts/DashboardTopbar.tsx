@@ -11,6 +11,18 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Ringkasan Eksekutif",
     subtitle: "Kinerja NSOC Service Delivery secara sekilas",
   },
+  "/performance/l1": {
+    title: "KPI Scorecard L1",
+    subtitle: "Operasi Level-1: surveillance, event management, dan komplain bulanan",
+  },
+  "/performance/l2": {
+    title: "KPI Scorecard L2",
+    subtitle: "Operasi Level-2: incident, problem, analytics, dan pelaporan bulanan",
+  },
+  "/performance/trends": {
+    title: "Trend & Heatmap",
+    subtitle: "Tren kinerja departemen dan matriks pencapaian KPI bulanan",
+  },
   "/kpi/entries": {
     title: "Input KPI",
     subtitle: "Pengisian realisasi aktual, skor, dan verifikasi bulanan",

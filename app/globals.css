@@ -91,7 +91,10 @@
     0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.06);
   --pulse-ok: #12a150;
   --pulse-ok-text: #0b7a3b;
-  --pulse-ok-bg: rgba(18, 161, 80, 0.12);
+  --pulse-ok-bg: rgba(18, 161, 80, 0.14);
+  --pulse-good: var(--pulse-ok);
+  --pulse-good-text: var(--pulse-ok-text);
+  --pulse-good-bg: var(--pulse-ok-bg);
   --pulse-warn: #f5a400;
   --pulse-warn-text: #9a5b00;
   --pulse-warn-bg: rgba(245, 164, 0, 0.15);
@@ -148,7 +151,10 @@
     0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
   --pulse-ok: #2bd47d;
   --pulse-ok-text: #3ce08c;
-  --pulse-ok-bg: rgba(43, 212, 125, 0.14);
+  --pulse-ok-bg: rgba(43, 212, 125, 0.16);
+  --pulse-good: var(--pulse-ok);
+  --pulse-good-text: var(--pulse-ok-text);
+  --pulse-good-bg: var(--pulse-ok-bg);
   --pulse-warn: #ffb72b;
   --pulse-warn-text: #ffc247;
   --pulse-warn-bg: rgba(255, 183, 43, 0.14);
@@ -266,7 +272,8 @@
   flex: none;
 }
 
-.pulse-chip-ok {
+.pulse-chip-ok,
+.pulse-chip-good {
   color: var(--pulse-ok-text);
   background: var(--pulse-ok-bg);
 }
@@ -281,7 +288,8 @@
   background: var(--pulse-bad-bg);
 }
 
-.pulse-chip-na {
+.pulse-chip-na,
+.pulse-chip-neutral {
   color: var(--pulse-na-text);
   background: var(--pulse-na-bg);
 }

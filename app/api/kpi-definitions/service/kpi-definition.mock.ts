@@ -454,3 +454,90 @@ export const MOCK_KPI_DEFINITIONS: KpiDefinitionDto[] = [
     sortOrder: 17,
   }),
 ];
+
+function matchRealUnit(
+  realUnits: UnitDto[],
+  mockUnitCode: string,
+  mockLevel: string
+): UnitDto {
+  const upper = mockUnitCode.toUpperCase();
+  const byExact = realUnits.find((u) => u.code.toUpperCase() === upper);
+  if (byExact) return byExact;
+
+  const byHint = (keyword: string, lvl?: string) =>
+    realUnits.find(
+      (u) =>
+        (!lvl || u.level.toUpperCase() === lvl) &&
+        (u.code.toUpperCase().includes(keyword) ||
+          u.name.toUpperCase().includes(keyword))
+    );
+
+  if (mockLevel === "L1") {
+    return (
+      byHint("NSOC", "L1") ??
+      realUnits.find((u) => u.level.toUpperCase() === "L1") ??
+      realUnits[0]!
+    );
+  }
+
+  if (upper.includes("NIM") || upper.includes("NOIM")) {
+    return (
+      byHint("NIM", "L2") ??
+      realUnits.find((u) => u.level.toUpperCase() === "L2") ??
+      realUnits[0]!
+    );
+  }
+
+  if (upper.includes("SIM")) {
+    return (
+      byHint("SIM", "L2") ??
+      realUnits.find((u) => u.level.toUpperCase() === "L2") ??
+      realUnits[0]!
+    );
+  }
+
+  if (upper.includes("IREG") || upper.includes("RANOP") || upper.includes("FBB")) {
+    return (
+      byHint("MENE", "L2") ??
+      realUnits.find((u) => u.level.toUpperCase() === "L2") ??
+      realUnits[0]!
+    );
+  }
+
+  return (
+    realUnits.find((u) => u.level.toUpperCase() === "SUPPORTING") ??
+    realUnits.find((u) => u.level.toUpperCase() === mockLevel) ??
+    realUnits[0]!
+  );
+}
+
+/**
+ * Memetakan data mock Master KPI ke daftar Unit asli dari menu /units
+ * (mis. L1 NSOC, L2 NIM, L2 SIM, L2 MENE, Supporting) agar konsisten saat presentasi.
+ */
+export function buildMockKpiDefinitionsForUnits(
+  realUnits: UnitDto[]
+): KpiDefinitionDto[] {
+  if (realUnits.length === 0) {
+    return MOCK_KPI_DEFINITIONS;
+  }
+
+  return MOCK_KPI_DEFINITIONS.map((item) => {
+    const targetUnit = matchRealUnit(
+      realUnits,
+      item.unit?.code ?? "",
+      item.unit?.level ?? "L2"
+    );
+    return {
+      ...item,
+      unitId: targetUnit.id,
+      unit: {
+        id: targetUnit.id,
+        code: targetUnit.code,
+        name: targetUnit.name,
+        level: targetUnit.level,
+        unitGroupId: targetUnit.unitGroupId,
+      },
+    };
+  });
+}

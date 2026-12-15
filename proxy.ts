@@ -3,6 +3,7 @@ import { AUTH_COOKIE_NAME } from "@/lib/auth/jwt";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
+  "/performance",
   "/kpi",
   "/units",
   "/periods",

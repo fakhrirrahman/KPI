@@ -8,6 +8,14 @@ export interface MonthlyPeriodItem {
   shortLabel: string; // e.g. "Jan"
 }
 
+export interface PerformanceUnitItem {
+  id: number;
+  code: string;
+  name: string;
+  level: string;
+  groupName: string;
+}
+
 export interface KpiMonthlyPoint {
   periodKey: string;
   shortLabel: string;
@@ -40,8 +48,10 @@ export interface PerformanceKpiRow {
 
 export interface PerformanceDataset {
   isMockData: boolean;
+  schemaWarning?: string | null;
   year: number;
   periods: MonthlyPeriodItem[];
   latestPeriodKey: string;
+  units: PerformanceUnitItem[];
   kpis: PerformanceKpiRow[];
 }

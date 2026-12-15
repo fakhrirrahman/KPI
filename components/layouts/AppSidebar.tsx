@@ -10,6 +10,8 @@ import {
   History,
   Home,
   Layers,
+  Layers2,
+  LayoutGrid,
   LogOut,
   Monitor,
   Settings,
@@ -67,7 +69,30 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "Kinerja",
+    label: "Performance",
+    items: [
+      {
+        title: "KPI Scorecard L1",
+        href: "/performance/l1",
+        icon: Layers,
+        permission: PERMISSIONS.REPORTS_READ,
+      },
+      {
+        title: "KPI Scorecard L2",
+        href: "/performance/l2",
+        icon: Layers2,
+        permission: PERMISSIONS.REPORTS_READ,
+      },
+      {
+        title: "Trend & Heatmap",
+        href: "/performance/trends",
+        icon: LayoutGrid,
+        permission: PERMISSIONS.REPORTS_READ,
+      },
+    ],
+  },
+  {
+    label: "Input & Master KPI",
     items: [
       {
         title: "Input KPI",

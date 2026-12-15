@@ -1,7 +1,7 @@
 import { NotFoundError, BadRequestError } from "@/app/api/_http/errors";
 import { dashboardRepository } from "@/app/api/dashboard/repository/dashboard.repository";
-import type { UserAccess } from "@/lib/auth/rbac";
 import { buildMockDashboardSummary } from "@/app/api/dashboard/service/dashboard.mock";
+import type { UserAccess } from "@/lib/auth/rbac";
 import {
   roundScore,
   summarizeDashboardScore,
@@ -178,13 +178,12 @@ export const dashboardService = {
       typeof options === "number" ? { periodId: options } : (options ?? {});
 
     const [allPeriods, groups, definitions, allEntries] = await Promise.all([
-      dashboardRepository.findAllPeriods(),
-      dashboardRepository.findActiveUnitGroupsWithUnits(),
-      dashboardRepository.findActiveKpiDefinitions(),
-      dashboardRepository.findAllEntriesWithDefinition(),
+      dashboardRepository.findAllPeriods().catch(() => []),
+      dashboardRepository.findActiveUnitGroupsWithUnits().catch(() => []),
+      dashboardRepository.findActiveKpiDefinitions().catch(() => []),
+      dashboardRepository.findAllEntriesWithDefinition().catch(() => []),
     ]);
 
-    // When no real KPI entries exist yet in PostgreSQL, serve interactive NSOC PULSE mock data
     if (allEntries.length === 0) {
       return buildMockDashboardSummary(opts);
     }

@@ -6,6 +6,8 @@ import contractJson from "@/prisma/contract.json" with { type: "json" };
 
 export const contract = contractFromJson<Contract>(contractJson);
 
+const currentContractHash = `${contractJson.storage.storageHash}:${contractJson.execution.executionHash}`;
+
 function createDbClient() {
   const { DATABASE_URL } = getServerEnv();
 
@@ -19,10 +21,15 @@ type DbClient = ReturnType<typeof createDbClient>;
 
 const globalForPrisma = globalThis as unknown as {
   db: DbClient | undefined;
+  dbContractHash: string | undefined;
 };
 
-export const db = globalForPrisma.db ?? createDbClient();
+const shouldRecreate =
+  !globalForPrisma.db || globalForPrisma.dbContractHash !== currentContractHash;
+
+export const db = shouldRecreate ? createDbClient() : globalForPrisma.db!;
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.db = db;
+  globalForPrisma.dbContractHash = currentContractHash;
 }
