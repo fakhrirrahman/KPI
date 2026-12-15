@@ -330,7 +330,10 @@ export function PerformanceKpiDrawer({
                         borderColor: "var(--border)",
                         borderRadius: "10px",
                         fontSize: "12px",
+                        color: "var(--popover-foreground)",
                       }}
+                      itemStyle={{ color: "var(--popover-foreground)" }}
+                      labelStyle={{ color: "var(--popover-foreground)" }}
                     />
                     {kpi.targetNumeric !== null && (
                       <ReferenceLine
@@ -379,7 +382,10 @@ export function PerformanceKpiDrawer({
                         borderColor: "var(--border)",
                         borderRadius: "10px",
                         fontSize: "12px",
+                        color: "var(--popover-foreground)",
                       }}
+                      itemStyle={{ color: "var(--popover-foreground)" }}
+                      labelStyle={{ color: "var(--popover-foreground)" }}
                     />
                     <Bar
                       dataKey="achievementPct"
