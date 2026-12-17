@@ -73,7 +73,11 @@ function resolveMeta(pathname: string): { title: string; subtitle: string } {
   };
 }
 
-export function DashboardTopbar() {
+export function DashboardTopbar({
+  canOpenWallboard = false,
+}: {
+  canOpenWallboard?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { toggleSidebar, open, openMobile, isMobile } = useSidebar();
@@ -118,14 +122,16 @@ export function DashboardTopbar() {
 
       <div className="flex items-center gap-2">
         <ModeToggle />
-        <button
-          type="button"
-          onClick={handleOpenWallboard}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-border bg-card px-3.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:border-primary hover:text-[var(--pulse-red-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:px-4"
-        >
-          <Monitor aria-hidden="true" className="size-[18px]" />
-          <span className="hidden sm:inline">Wallboard</span>
-        </button>
+        {canOpenWallboard && (
+          <button
+            type="button"
+            onClick={handleOpenWallboard}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-border bg-card px-3.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:border-primary hover:text-[var(--pulse-red-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:px-4"
+          >
+            <Monitor aria-hidden="true" className="size-[18px]" />
+            <span className="hidden sm:inline">Wallboard</span>
+          </button>
+        )}
       </div>
     </header>
   );

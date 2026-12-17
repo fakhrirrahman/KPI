@@ -64,6 +64,7 @@ const navGroups: NavGroup[] = [
         title: "Wallboard",
         href: "/dashboard?wallboard=1",
         icon: Monitor,
+        permission: PERMISSIONS.REPORTS_READ,
         action: "wallboard",
       },
     ],

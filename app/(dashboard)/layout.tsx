@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layouts/AppSidebar";
 import { DashboardTopbar } from "@/components/layouts/DashboardTopbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { getCurrentUserAccess } from "@/lib/auth/rbac";
+import { PERMISSIONS } from "@/lib/auth/permissions";
+import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 
 async function AuthenticatedShell({
   children,
@@ -37,7 +38,9 @@ async function AuthenticatedShell({
         userRoleLabel={roleLabels}
       />
       <SidebarInset className="min-w-0 bg-background">
-        <DashboardTopbar />
+        <DashboardTopbar
+          canOpenWallboard={hasPermission(access, PERMISSIONS.REPORTS_READ)}
+        />
         <main className="flex flex-1 flex-col gap-5 px-4 pt-5 pb-12 sm:px-7 sm:pt-6">
           {children}
         </main>

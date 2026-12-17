@@ -1,4 +1,4 @@
-import { requireApiPermission } from "@/app/api/_http/auth";
+import { requireApiAnyPermission } from "@/app/api/_http/auth";
 import { BadRequestError } from "@/app/api/_http/errors";
 import { ok, parsePositiveIntParam } from "@/app/api/_http/response";
 import type { ApiContext } from "@/app/api/_http/router";
@@ -30,7 +30,10 @@ function parseIsoDateParam(value: string, name: string): string {
 
 export const dashboardController = {
   async summary({ request, searchParams }: ApiContext) {
-    const actor = await requireApiPermission(request, PERMISSIONS.REPORTS_READ);
+    const actor = await requireApiAnyPermission(request, [
+      PERMISSIONS.REPORTS_READ,
+      PERMISSIONS.KPI_ENTRY_READ,
+    ]);
     const periodIdParam = searchParams.get("periodId");
     const startDateParam = searchParams.get("startDate");
     const endDateParam = searchParams.get("endDate");

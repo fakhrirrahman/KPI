@@ -80,6 +80,7 @@ const WallboardOverlay = dynamic(
 interface DashboardWorkspaceProps {
   initialData: DashboardSummaryResponse;
   hasAllUnitsAccess: boolean;
+  canOpenWallboard?: boolean;
 }
 
 function maturityLabel(score: number): string {
@@ -176,6 +177,7 @@ function ProgressBar({
 export function DashboardWorkspace({
   initialData,
   hasAllUnitsAccess,
+  canOpenWallboard = false,
 }: DashboardWorkspaceProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -199,14 +201,16 @@ export function DashboardWorkspace({
     React.useState<DashboardWatchlistItem | null>(null);
   const [wallboardOpen, setWallboardOpen] = React.useState(false);
   const isWallboardOpen =
-    wallboardOpen || searchParams.get("wallboard") === "1";
+    canOpenWallboard &&
+    (wallboardOpen || searchParams.get("wallboard") === "1");
 
   React.useEffect(() => {
+    if (!canOpenWallboard) return;
     const onOpenWallboard = () => setWallboardOpen(true);
     window.addEventListener("pulse:open-wallboard", onOpenWallboard);
     return () =>
       window.removeEventListener("pulse:open-wallboard", onOpenWallboard);
-  }, []);
+  }, [canOpenWallboard]);
 
   function handleCloseWallboard() {
     setWallboardOpen(false);

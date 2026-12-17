@@ -274,17 +274,12 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
     code: DEFAULT_ROLE_CODES.UNIT,
     name: "Unit",
     description:
-      "Melihat dan menginput realisasi KPI bulanan sesuai unit kerja yang dipegang",
+      "Melihat dashboard unit sendiri dan menginput realisasi KPI bulanan sesuai unit kerja yang dipegang",
     isSystem: true,
     permissions: [
-      PERMISSIONS.UNITS_READ,
-      PERMISSIONS.PERIODS_READ,
-      PERMISSIONS.KPI_DEFINITION_READ,
       PERMISSIONS.KPI_ENTRY_READ,
       PERMISSIONS.KPI_ENTRY_CREATE,
       PERMISSIONS.KPI_ENTRY_UPDATE,
-      PERMISSIONS.REPORTS_READ,
-      PERMISSIONS.SETTINGS_READ,
     ],
   },
 ];

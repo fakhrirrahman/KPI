@@ -219,15 +219,32 @@ async function seedRoles(
 
     roleIdByCode.set(def.code, roleId);
 
-    for (const permCode of def.permissions) {
-      const permissionId = permissionIdByCode.get(permCode);
-      if (!permissionId || existingPermIds.has(permissionId)) continue;
+    const desiredPermIds = new Set(
+      def.permissions
+        .map((permCode) => permissionIdByCode.get(permCode))
+        .filter((id): id is number => id !== undefined)
+    );
 
+    // Tambah permission yang belum ada
+    for (const permissionId of desiredPermIds) {
+      if (existingPermIds.has(permissionId)) continue;
       await db.orm.public.RolePermission.create({
         roleId,
         permissionId,
       });
       existingPermIds.add(permissionId);
+    }
+
+    // Hapus permission lama yang sudah dicabut dari role sistem default
+    if (existing && def.isSystem) {
+      for (const rp of existing.permissions) {
+        if (!desiredPermIds.has(rp.permissionId)) {
+          await db.orm.public.RolePermission.where({
+            roleId,
+            permissionId: rp.permissionId,
+          }).delete();
+        }
+      }
     }
   }
 

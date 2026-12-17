@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { dashboardService } from "@/app/api/dashboard/service/dashboard.service";
 import { DashboardWorkspace } from "@/components/features/dashboard/DashboardWorkspace";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUserAccess } from "@/lib/auth/rbac";
+import { PERMISSIONS } from "@/lib/auth/permissions";
+import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 
 async function DashboardContent() {
   const access = await getCurrentUserAccess();
@@ -17,6 +18,7 @@ async function DashboardContent() {
     <DashboardWorkspace
       initialData={initialData}
       hasAllUnitsAccess={access.hasAllUnitsAccess}
+      canOpenWallboard={hasPermission(access, PERMISSIONS.REPORTS_READ)}
     />
   );
 }
