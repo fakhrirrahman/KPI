@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Eye, History, MoreHorizontal, RefreshCw } from "lucide-react";
+import type { PaginationMeta } from "@/app/api/_http/pagination";
 import type { AuditLogDto } from "@/app/api/audit-logs/payload/audit-log.payload";
 import type { PeriodDto } from "@/app/api/periods/payload/period.payload";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +17,6 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import {
@@ -41,10 +41,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 
 interface AuditLogsWorkspaceProps {
   initialLogs: AuditLogDto[];
+  initialPagination: PaginationMeta;
   periods: PeriodDto[];
 }
 
@@ -60,9 +62,12 @@ function actionVariant(
 
 export function AuditLogsWorkspace({
   initialLogs,
+  initialPagination,
   periods,
 }: AuditLogsWorkspaceProps) {
   const [logs, setLogs] = React.useState<AuditLogDto[]>(initialLogs);
+  const [pagination, setPagination] =
+    React.useState<PaginationMeta>(initialPagination);
   const [periodId, setPeriodId] = React.useState("");
   const [entityType, setEntityType] = React.useState("");
   const [action, setAction] = React.useState("");
@@ -73,27 +78,32 @@ export function AuditLogsWorkspace({
     periodId: string;
     entityType: string;
     action: string;
+    page: number;
+    pageSize: number;
   }) {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
+      qs.set("page", String(next.page));
+      qs.set("pageSize", String(next.pageSize));
       if (next.periodId) qs.set("periodId", next.periodId);
       if (next.entityType) qs.set("entityType", next.entityType);
       if (next.action) qs.set("action", next.action);
 
-      const url = qs.toString()
-        ? `/api/audit-logs?${qs.toString()}`
-        : "/api/audit-logs";
-      const res = await fetch(url);
+      const res = await fetch(`/api/audit-logs?${qs.toString()}`);
       const json = (await res.json()) as {
         ok: boolean;
         data?: AuditLogDto[];
+        meta?: { pagination?: PaginationMeta };
         error?: { message?: string };
       };
       if (!res.ok || !json.ok || !json.data) {
         throw new Error(json.error?.message || "Gagal memuat audit log.");
       }
       setLogs(json.data);
+      if (json.meta?.pagination) {
+        setPagination(json.meta.pagination);
+      }
     } catch (error) {
       toast.add({
         title: "Gagal memuat audit log",
@@ -110,11 +120,20 @@ export function AuditLogsWorkspace({
     periodId: string;
     entityType: string;
     action: string;
+    page: number;
+    pageSize: number;
   }>) {
+    const isFilterChange =
+      patch.periodId !== undefined ||
+      patch.entityType !== undefined ||
+      patch.action !== undefined ||
+      patch.pageSize !== undefined;
     const next = {
       periodId: patch.periodId ?? periodId,
       entityType: patch.entityType ?? entityType,
       action: patch.action ?? action,
+      page: patch.page ?? (isFilterChange ? 1 : pagination.page),
+      pageSize: patch.pageSize ?? pagination.pageSize,
     };
     setPeriodId(next.periodId);
     setEntityType(next.entityType);
@@ -136,7 +155,15 @@ export function AuditLogsWorkspace({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => void loadLogs({ periodId, entityType, action })}
+          onClick={() =>
+            void loadLogs({
+              periodId,
+              entityType,
+              action,
+              page: pagination.page,
+              pageSize: pagination.pageSize,
+            })
+          }
           disabled={loading}
         >
           <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
@@ -144,27 +171,30 @@ export function AuditLogsWorkspace({
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <History className="size-4" />
-              Riwayat Aktivitas ({logs.length})
+      <Card className="pulse-card overflow-hidden border-border py-0">
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:px-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1">
+            <CardTitle className="flex items-center gap-2 text-base font-bold">
+              <History aria-hidden="true" className="size-4" />
+              Riwayat Aktivitas ({pagination.total})
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="mt-1 text-xs">
               Klik tombol detail untuk melihat perbandingan nilai sebelum dan
               sesudah perubahan.
             </CardDescription>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
             <Select
               value={periodId || "all"}
               onValueChange={(v) =>
                 applyFilter({ periodId: !v || v === "all" ? "" : v })
               }
             >
-              <SelectTrigger className="w-40">
+              <SelectTrigger
+                aria-label="Filter periode audit"
+                className="h-10 w-44 rounded-[10px]"
+              >
                 <SelectValue>
                   {periodId
                     ? (periods.find((p) => String(p.id) === periodId)?.label ??
@@ -188,13 +218,17 @@ export function AuditLogsWorkspace({
                 applyFilter({ entityType: !v || v === "all" ? "" : v })
               }
             >
-              <SelectTrigger className="w-36">
+              <SelectTrigger
+                aria-label="Filter entitas audit"
+                className="h-10 w-44 rounded-[10px]"
+              >
                 <SelectValue>{entityType || "Semua Entitas"}</SelectValue>
               </SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="all">Semua Entitas</SelectItem>
                 <SelectItem value="KpiEntry">KpiEntry</SelectItem>
                 <SelectItem value="KpiDefinition">KpiDefinition</SelectItem>
+                <SelectItem value="ScoringScheme">ScoringScheme</SelectItem>
                 <SelectItem value="Period">Period</SelectItem>
                 <SelectItem value="Unit">Unit</SelectItem>
                 <SelectItem value="UnitGroup">UnitGroup</SelectItem>
@@ -207,7 +241,10 @@ export function AuditLogsWorkspace({
                 applyFilter({ action: !v || v === "all" ? "" : v })
               }
             >
-              <SelectTrigger className="w-36">
+              <SelectTrigger
+                aria-label="Filter aksi audit"
+                className="h-10 w-36 rounded-[10px]"
+              >
                 <SelectValue>{action || "Semua Aksi"}</SelectValue>
               </SelectTrigger>
               <SelectContent align="end">
@@ -223,20 +260,34 @@ export function AuditLogsWorkspace({
               </SelectContent>
             </Select>
           </div>
-        </CardHeader>
+        </div>
 
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Waktu</TableHead>
-                  <TableHead>Aktor</TableHead>
-                  <TableHead>Aksi</TableHead>
-                  <TableHead>Entitas</TableHead>
-                  <TableHead>Field Berubah</TableHead>
-                  <TableHead>Alasan</TableHead>
-                  <TableHead className="w-20 text-right">Detail</TableHead>
+                <TableRow className="bg-muted/30 hover:bg-muted/30">
+                  <TableHead className="px-4 py-3.5 pl-5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Waktu
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Aktor
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Aksi
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Entitas
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Field Berubah
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Alasan
+                  </TableHead>
+                  <TableHead className="w-20 px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Detail
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -252,10 +303,10 @@ export function AuditLogsWorkspace({
                 ) : (
                   logs.map((log) => (
                     <TableRow key={log.id}>
-                      <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+                      <TableCell className="px-4 py-3.5 pl-5 font-mono text-xs whitespace-nowrap text-muted-foreground">
                         {new Date(log.occurredAt).toLocaleString("id-ID")}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-4 py-3.5">
                         <div className="text-sm font-medium">
                           {log.actorName}
                         </div>
@@ -263,7 +314,7 @@ export function AuditLogsWorkspace({
                           {log.actorRole}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-4 py-3.5">
                         <Badge
                           variant={actionVariant(log.action)}
                           className="font-mono text-xs"
@@ -271,18 +322,18 @@ export function AuditLogsWorkspace({
                           {log.action}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="px-4 py-3.5 font-mono text-xs">
                         {log.entityType}#{log.entityId}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground">
+                      <TableCell className="max-w-xs truncate px-4 py-3.5 font-mono text-xs text-muted-foreground">
                         {Array.isArray(log.changedFields)
                           ? log.changedFields.join(", ")
                           : "-"}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate text-xs">
+                      <TableCell className="max-w-xs truncate px-4 py-3.5 text-xs">
                         {log.reason ?? "-"}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="px-4 py-3.5 pr-5 text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             render={
@@ -314,6 +365,16 @@ export function AuditLogsWorkspace({
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            loading={loading}
+            itemLabel="aktivitas"
+            onPageChange={(nextPage) => applyFilter({ page: nextPage })}
+            onPageSizeChange={(nextSize) => applyFilter({ pageSize: nextSize })}
+          />
         </CardContent>
       </Card>
 

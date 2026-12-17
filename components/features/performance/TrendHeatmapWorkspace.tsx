@@ -36,6 +36,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
+import { usePagination } from "@/hooks/use-pagination";
 
 interface TrendHeatmapWorkspaceProps {
   dataset: PerformanceDataset;
@@ -154,6 +156,8 @@ export function TrendHeatmapWorkspace({
       );
     });
   }, [levelKpis, search]);
+
+  const heatmapPagination = usePagination(filteredHeatmapKpis, 10);
 
   const cutoffLabel =
     dataset.periods.find((p) => p.key === cutoffPeriodKey)?.label ??
@@ -315,7 +319,14 @@ export function TrendHeatmapWorkspace({
                     borderColor: "var(--border)",
                     borderRadius: "10px",
                     fontSize: "12px",
+                    color: "var(--popover-foreground)",
                   }}
+                  labelStyle={{
+                    color: "var(--popover-foreground)",
+                    fontWeight: 600,
+                    marginBottom: "4px",
+                  }}
+                  itemStyle={{ fontSize: "12px" }}
                 />
                 <Legend
                   wrapperStyle={{ fontSize: "11.5px", paddingTop: "8px" }}
@@ -416,7 +427,7 @@ export function TrendHeatmapWorkspace({
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredHeatmapKpis.map((kpi) => (
+                heatmapPagination.items.map((kpi) => (
                   <TableRow
                     key={kpi.id}
                     onClick={() => setActiveKpi(kpi)}
@@ -464,6 +475,17 @@ export function TrendHeatmapWorkspace({
             </TableBody>
           </Table>
         </div>
+        {filteredHeatmapKpis.length > 0 && (
+          <TablePagination
+            page={heatmapPagination.page}
+            pageSize={heatmapPagination.pageSize}
+            total={heatmapPagination.total}
+            totalPages={heatmapPagination.totalPages}
+            itemLabel="KPI"
+            onPageChange={heatmapPagination.setPage}
+            onPageSizeChange={heatmapPagination.setPageSize}
+          />
+        )}
       </div>
 
       <PerformanceKpiDrawer

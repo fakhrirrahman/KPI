@@ -1,8 +1,13 @@
 import { requireApiPermission } from "@/app/api/_http/auth";
 import {
+  paginateItems,
+  parsePaginationParams,
+} from "@/app/api/_http/pagination";
+import {
   created,
   noContent,
   ok,
+  okPaginated,
   parseJsonBody,
   parsePositiveIntParam,
 } from "@/app/api/_http/response";
@@ -22,9 +27,11 @@ export const unitController = {
     const unitGroupId = unitGroupIdParam
       ? parsePositiveIntParam(unitGroupIdParam, "unitGroupId")
       : undefined;
+    const paginationParams = parsePaginationParams(searchParams, 10, 100);
 
     const units = await unitService.list(actor, { unitGroupId });
-    return ok(units);
+    const { items, pagination } = paginateItems(units, paginationParams);
+    return okPaginated(items, pagination);
   },
 
   async getById({ request, params }: ApiContext) {

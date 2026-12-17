@@ -41,7 +41,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { usePagination } from "@/hooks/use-pagination";
 import {
   DIRECTION_LABELS,
   OPERATOR_LABELS,
@@ -631,6 +633,7 @@ export function ScoringMasterWorkspace({
   const activeCount = schemes.filter((s) => s.isActive).length;
   const totalLinkedKpi = schemes.reduce((acc, s) => acc + s.kpiCount, 0);
   const totalTiers = schemes.reduce((acc, s) => acc + s.tiers.length, 0);
+  const schemePagination = usePagination(filteredSchemes, 6);
 
   const simResult = React.useMemo(() => {
     if (!simScheme) return null;
@@ -793,8 +796,9 @@ export function ScoringMasterWorkspace({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {filteredSchemes.map((scheme) => {
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {schemePagination.items.map((scheme) => {
             const typeLabel =
               VALUE_TYPE_LABELS[scheme.valueType as ScoringValueType] ??
               scheme.valueType;
@@ -949,6 +953,19 @@ export function ScoringMasterWorkspace({
               </div>
             );
           })}
+          </div>
+          <div className="pulse-card overflow-hidden">
+            <TablePagination
+              page={schemePagination.page}
+              pageSize={schemePagination.pageSize}
+              total={schemePagination.total}
+              totalPages={schemePagination.totalPages}
+              pageSizeOptions={[6, 10, 20]}
+              itemLabel="skema"
+              onPageChange={schemePagination.setPage}
+              onPageSizeChange={schemePagination.setPageSize}
+            />
+          </div>
         </div>
       )}
 

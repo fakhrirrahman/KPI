@@ -1,7 +1,12 @@
 import { requireApiPermission } from "@/app/api/_http/auth";
 import {
+  paginateItems,
+  parsePaginationParams,
+} from "@/app/api/_http/pagination";
+import {
   created,
   ok,
+  okPaginated,
   parseJsonBody,
   parsePositiveIntParam,
 } from "@/app/api/_http/response";
@@ -21,9 +26,11 @@ export const periodController = {
     const year = yearParam
       ? parsePositiveIntParam(yearParam, "year")
       : undefined;
+    const paginationParams = parsePaginationParams(searchParams, 10, 100);
 
     const periods = await periodService.list(year);
-    return ok(periods);
+    const { items, pagination } = paginateItems(periods, paginationParams);
+    return okPaginated(items, pagination);
   },
 
   async getById({ request, params }: ApiContext) {

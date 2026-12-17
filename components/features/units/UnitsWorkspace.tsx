@@ -38,7 +38,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { usePagination } from "@/hooks/use-pagination";
 
 interface UnitsWorkspaceProps {
   initialGroups: UnitGroupDto[];
@@ -255,6 +257,8 @@ export function UnitsWorkspace({
       ? units
       : units.filter((u) => String(u.unitGroupId) === selectedGroupId);
 
+  const unitPagination = usePagination(visibleUnits, 10);
+
   return (
     <div className="flex flex-col gap-6">
       {/* Header */}
@@ -428,7 +432,7 @@ export function UnitsWorkspace({
                     </TableCell>
                   </TableRow>
                 ) : (
-                  visibleUnits.map((unit) => (
+                  unitPagination.items.map((unit) => (
                     <TableRow key={unit.id}>
                       <TableCell className="pl-5 font-mono text-xs text-muted-foreground tabular-nums">
                         {unit.sortOrder}
@@ -492,6 +496,17 @@ export function UnitsWorkspace({
               </TableBody>
             </Table>
           </div>
+          {visibleUnits.length > 0 && (
+            <TablePagination
+              page={unitPagination.page}
+              pageSize={unitPagination.pageSize}
+              total={unitPagination.total}
+              totalPages={unitPagination.totalPages}
+              itemLabel="unit"
+              onPageChange={unitPagination.setPage}
+              onPageSizeChange={unitPagination.setPageSize}
+            />
+          )}
         </section>
       </div>
 

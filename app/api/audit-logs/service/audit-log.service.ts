@@ -44,7 +44,11 @@ export const auditLogService = {
       })
       .sort((a, b) => b.id - a.id);
 
-    const limit = Math.min(Math.max(filters.limit ?? 100, 1), 500);
-    return filtered.slice(0, limit).map(toAuditLogDto);
+    if (filters.limit !== undefined) {
+      const limit = Math.min(Math.max(filters.limit, 1), 500);
+      return filtered.slice(0, limit).map(toAuditLogDto);
+    }
+
+    return filtered.map(toAuditLogDto);
   },
 };

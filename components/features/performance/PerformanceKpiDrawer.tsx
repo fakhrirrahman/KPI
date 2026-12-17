@@ -377,6 +377,7 @@ export function PerformanceKpiDrawer({
                       tickLine={false}
                     />
                     <Tooltip
+                      cursor={{ fill: "var(--muted)", opacity: 0.35 }}
                       contentStyle={{
                         backgroundColor: "var(--popover)",
                         borderColor: "var(--border)",
@@ -385,11 +386,15 @@ export function PerformanceKpiDrawer({
                         color: "var(--popover-foreground)",
                       }}
                       itemStyle={{ color: "var(--popover-foreground)" }}
-                      labelStyle={{ color: "var(--popover-foreground)" }}
+                      labelStyle={{
+                        color: "var(--popover-foreground)",
+                        fontWeight: 600,
+                      }}
                     />
                     <Bar
                       dataKey="achievementPct"
                       name="Pencapaian (%)"
+                      fill="#12A150"
                       radius={[5, 5, 0, 0]}
                     >
                       {series.map((entry) => (

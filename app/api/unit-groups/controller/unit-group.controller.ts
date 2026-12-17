@@ -1,8 +1,13 @@
 import { requireApiPermission } from "@/app/api/_http/auth";
 import {
+  paginateItems,
+  parsePaginationParams,
+} from "@/app/api/_http/pagination";
+import {
   created,
   noContent,
   ok,
+  okPaginated,
   parseJsonBody,
   parsePositiveIntParam,
 } from "@/app/api/_http/response";
@@ -16,10 +21,12 @@ import { extractAuditRequestMeta } from "@/lib/audit/logger";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 
 export const unitGroupController = {
-  async list({ request }: ApiContext) {
+  async list({ request, searchParams }: ApiContext) {
     await requireApiPermission(request, PERMISSIONS.UNITS_READ);
+    const paginationParams = parsePaginationParams(searchParams, 10, 100);
     const groups = await unitGroupService.list();
-    return ok(groups);
+    const { items, pagination } = paginateItems(groups, paginationParams);
+    return okPaginated(items, pagination);
   },
 
   async getById({ request, params }: ApiContext) {

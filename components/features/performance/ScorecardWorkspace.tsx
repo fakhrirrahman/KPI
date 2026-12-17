@@ -37,7 +37,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { usePagination } from "@/hooks/use-pagination";
 
 interface ScorecardWorkspaceProps {
   level: "L1" | "L2";
@@ -309,12 +311,14 @@ export function ScorecardWorkspace({
       });
   }, [levelKpis, selectedPeriodKey, periodKeys, deptFilter, statusFilter, search]);
 
+  const rowPagination = usePagination(filteredRows, 10);
+
   const groupedRows = React.useMemo(() => {
     const map = new Map<
       string,
       { dept: string; service: string; items: typeof filteredRows }
     >();
-    for (const row of filteredRows) {
+    for (const row of rowPagination.items) {
       const key = `${row.kpi.dept}|${row.kpi.service}`;
       const existing = map.get(key);
       if (existing) {
@@ -328,7 +332,7 @@ export function ScorecardWorkspace({
       }
     }
     return Array.from(map.values());
-  }, [filteredRows]);
+  }, [rowPagination.items]);
 
   const selectedPeriodLabel = React.useMemo(() => {
     if (selectedPeriodKey === "YTD") return `YTD ${dataset.year}`;
@@ -790,6 +794,17 @@ export function ScorecardWorkspace({
             </TableBody>
           </Table>
         </div>
+        {filteredRows.length > 0 && (
+          <TablePagination
+            page={rowPagination.page}
+            pageSize={rowPagination.pageSize}
+            total={rowPagination.total}
+            totalPages={rowPagination.totalPages}
+            itemLabel="KPI"
+            onPageChange={rowPagination.setPage}
+            onPageSizeChange={rowPagination.setPageSize}
+          />
+        )}
       </div>
 
       <PerformanceKpiDrawer

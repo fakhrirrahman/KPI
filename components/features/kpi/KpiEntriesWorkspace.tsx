@@ -54,7 +54,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { usePagination } from "@/hooks/use-pagination";
 import {
   evaluateScoring,
   formatTierCondition,
@@ -174,6 +176,8 @@ export function KpiEntriesWorkspace({
       ),
     [definitions, selectedUnitId]
   );
+
+  const defPagination = usePagination(unitDefinitions, 10);
 
   function handleActualValueChange(nextVal: string) {
     setActualValue(nextVal);
@@ -429,7 +433,7 @@ export function KpiEntriesWorkspace({
                     </TableCell>
                   </TableRow>
                 ) : (
-                  unitDefinitions.map((def) => {
+                  defPagination.items.map((def) => {
                     const entry = entryByDefId.get(def.id);
                     return (
                       <TableRow key={def.id}>
@@ -536,6 +540,17 @@ export function KpiEntriesWorkspace({
               </TableBody>
             </Table>
           </div>
+          {unitDefinitions.length > 0 && (
+            <TablePagination
+              page={defPagination.page}
+              pageSize={defPagination.pageSize}
+              total={defPagination.total}
+              totalPages={defPagination.totalPages}
+              itemLabel="KPI"
+              onPageChange={defPagination.setPage}
+              onPageSizeChange={defPagination.setPageSize}
+            />
+          )}
         </CardContent>
       </Card>
 

@@ -41,7 +41,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { usePagination } from "@/hooks/use-pagination";
 
 interface DashboardWorkspaceProps {
   initialData: DashboardSummaryResponse;
@@ -289,6 +291,8 @@ export function DashboardWorkspace({
       );
     });
   }, [allUnits, activeGroupTab, unitSearch]);
+
+  const unitTablePagination = usePagination(visibleUnits, 10);
 
   // Real executive highlights derived strictly from live DB metrics
   const measuredUnits = allUnits
@@ -1045,7 +1049,7 @@ export function DashboardWorkspace({
                 </tr>
               </thead>
               <tbody>
-                {visibleUnits.map((unit) => {
+                {unitTablePagination.items.map((unit) => {
                   const detailHref = data.isMockData
                     ? "/kpi/entries"
                     : activePeriodId
@@ -1152,6 +1156,15 @@ export function DashboardWorkspace({
                 })}
               </tbody>
             </table>
+            <TablePagination
+              page={unitTablePagination.page}
+              pageSize={unitTablePagination.pageSize}
+              total={unitTablePagination.total}
+              totalPages={unitTablePagination.totalPages}
+              itemLabel="unit"
+              onPageChange={unitTablePagination.setPage}
+              onPageSizeChange={unitTablePagination.setPageSize}
+            />
           </div>
         )}
       </section>

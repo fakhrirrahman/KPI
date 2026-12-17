@@ -1,5 +1,9 @@
 import { requireApiPermission } from "@/app/api/_http/auth";
-import { ok, parsePositiveIntParam } from "@/app/api/_http/response";
+import {
+  paginateItems,
+  parsePaginationParams,
+} from "@/app/api/_http/pagination";
+import { okPaginated, parsePositiveIntParam } from "@/app/api/_http/response";
 import type { ApiContext } from "@/app/api/_http/router";
 import { auditLogService } from "@/app/api/audit-logs/service/audit-log.service";
 import { PERMISSIONS } from "@/lib/auth/permissions";
@@ -12,6 +16,7 @@ export const auditLogController = {
     const unitIdParam = searchParams.get("unitId");
     const userIdParam = searchParams.get("userId");
     const limitParam = searchParams.get("limit");
+    const paginationParams = parsePaginationParams(searchParams, 10, 100);
 
     const logs = await auditLogService.list({
       periodId: periodIdParam
@@ -25,11 +30,13 @@ export const auditLogController = {
         : undefined,
       entityType: searchParams.get("entityType") ?? undefined,
       action: searchParams.get("action") ?? undefined,
-      limit: limitParam
-        ? parsePositiveIntParam(limitParam, "limit")
-        : undefined,
+      limit:
+        !paginationParams.isPaginated && limitParam
+          ? parsePositiveIntParam(limitParam, "limit")
+          : undefined,
     });
 
-    return ok(logs);
+    const { items, pagination } = paginateItems(logs, paginationParams);
+    return okPaginated(items, pagination);
   },
 };

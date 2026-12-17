@@ -1,8 +1,13 @@
 import { requireApiPermission } from "@/app/api/_http/auth";
 import {
+  paginateItems,
+  parsePaginationParams,
+} from "@/app/api/_http/pagination";
+import {
   created,
   noContent,
   ok,
+  okPaginated,
   parseJsonBody,
   parsePositiveIntParam,
 } from "@/app/api/_http/response";
@@ -16,10 +21,12 @@ import { roleService } from "@/app/api/roles/service/role.service";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 
 export const roleController = {
-  async list({ request }: ApiContext) {
+  async list({ request, searchParams }: ApiContext) {
     await requireApiPermission(request, PERMISSIONS.ROLES_READ);
+    const paginationParams = parsePaginationParams(searchParams, 10, 100);
     const roles = await roleService.list();
-    return ok(roles);
+    const { items, pagination } = paginateItems(roles, paginationParams);
+    return okPaginated(items, pagination);
   },
 
   async getById({ request, params }: ApiContext) {

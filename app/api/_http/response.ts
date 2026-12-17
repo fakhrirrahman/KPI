@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { BadRequestError } from "@/app/api/_http/errors";
+import type { PaginationMeta } from "@/app/api/_http/pagination";
 
 export function ok<T>(data: T, message?: string, status = 200) {
   return NextResponse.json(
@@ -8,6 +9,25 @@ export function ok<T>(data: T, message?: string, status = 200) {
       ok: true,
       ...(message ? { message } : {}),
       data,
+    },
+    { status }
+  );
+}
+
+export function okPaginated<T>(
+  data: T[],
+  pagination: PaginationMeta,
+  message?: string,
+  status = 200
+) {
+  return NextResponse.json(
+    {
+      ok: true,
+      ...(message ? { message } : {}),
+      data,
+      meta: {
+        pagination,
+      },
     },
     { status }
   );

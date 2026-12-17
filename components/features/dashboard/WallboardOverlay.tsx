@@ -516,6 +516,8 @@ export function WallboardOverlay({
                       borderRadius: "10px",
                       color: "#ECEEF5",
                     }}
+                    labelStyle={{ color: "#ECEEF5", fontWeight: 600 }}
+                    itemStyle={{ color: "#ECEEF5" }}
                   />
                   <Area
                     type="monotone"

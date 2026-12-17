@@ -13,6 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
+import { usePagination } from "@/hooks/use-pagination";
 import { PERMISSIONS, SUPERADMIN_ROLE_CODE } from "@/lib/auth/permissions";
 import type { RoleDto, UserDto } from "@/types";
 
@@ -45,6 +47,8 @@ export function UsersTable({
   onEdit,
   onDelete,
 }: UsersTableProps) {
+  const userPagination = usePagination(users, 10);
+
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
       {/* Compact Filter Toolbar */}
@@ -104,7 +108,7 @@ export function UsersTable({
               </TableCell>
             </TableRow>
           ) : (
-            users.map((user) => {
+            userPagination.items.map((user) => {
               const isSelf = user.id === currentUserId;
               const targetIsSuperadmin = user.roles.some(
                 (r) => r.code === SUPERADMIN_ROLE_CODE
@@ -218,6 +222,17 @@ export function UsersTable({
           )}
         </TableBody>
       </Table>
+      {users.length > 0 && (
+        <TablePagination
+          page={userPagination.page}
+          pageSize={userPagination.pageSize}
+          total={userPagination.total}
+          totalPages={userPagination.totalPages}
+          itemLabel="pengguna"
+          onPageChange={userPagination.setPage}
+          onPageSizeChange={userPagination.setPageSize}
+        />
+      )}
     </div>
   );
 }

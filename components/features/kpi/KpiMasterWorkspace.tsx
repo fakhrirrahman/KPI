@@ -51,7 +51,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { usePagination } from "@/hooks/use-pagination";
 import {
   PERIOD_MEASUREMENTS,
   formatTierCondition,
@@ -553,6 +555,8 @@ export function KpiMasterWorkspace({
     return Array.from(set);
   }, [units]);
 
+  const kpiPagination = usePagination(filteredDefinitions, 10);
+
   const previewWeight = Number.isFinite(Number(weight)) ? Number(weight) : 0;
 
   return (
@@ -799,7 +803,7 @@ export function KpiMasterWorkspace({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredDefinitions.map((def) => (
+                {kpiPagination.items.map((def) => (
                   <TableRow key={def.id}>
                     <TableCell className="px-4 py-4 pl-5 align-top whitespace-nowrap">
                       <div className="flex flex-col gap-1.5">
@@ -929,6 +933,17 @@ export function KpiMasterWorkspace({
               </TableBody>
             </Table>
           </div>
+        )}
+        {filteredDefinitions.length > 0 && (
+          <TablePagination
+            page={kpiPagination.page}
+            pageSize={kpiPagination.pageSize}
+            total={kpiPagination.total}
+            totalPages={kpiPagination.totalPages}
+            itemLabel="KPI"
+            onPageChange={kpiPagination.setPage}
+            onPageSizeChange={kpiPagination.setPageSize}
+          />
         )}
       </div>
 

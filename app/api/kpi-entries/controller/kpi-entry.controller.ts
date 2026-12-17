@@ -1,8 +1,13 @@
 import { requireApiPermission } from "@/app/api/_http/auth";
 import {
+  paginateItems,
+  parsePaginationParams,
+} from "@/app/api/_http/pagination";
+import {
   created,
   noContent,
   ok,
+  okPaginated,
   parseJsonBody,
   parsePositiveIntParam,
 } from "@/app/api/_http/response";
@@ -32,9 +37,11 @@ export const kpiEntryController = {
     const unitId = unitIdParam
       ? parsePositiveIntParam(unitIdParam, "unitId")
       : undefined;
+    const paginationParams = parsePaginationParams(searchParams, 10, 100);
 
     const entries = await kpiEntryService.list(actor, { periodId, unitId });
-    return ok(entries);
+    const { items, pagination } = paginateItems(entries, paginationParams);
+    return okPaginated(items, pagination);
   },
 
   async getById({ request, params }: ApiContext) {
