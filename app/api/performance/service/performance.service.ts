@@ -6,6 +6,7 @@ import type {
   PerformanceUnitItem,
   ScorecardStatus,
 } from "@/app/api/performance/service/performance.types";
+import { DEFAULT_ROLE_CODES } from "@/lib/auth/permissions";
 import type { UserAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/prisma";
 import {
@@ -142,10 +143,14 @@ export const performanceService = {
       }),
     ]);
 
+    const canViewAllUnits =
+      actor.hasAllUnitsAccess ||
+      actor.roleCodes.includes(DEFAULT_ROLE_CODES.SUPERVISOR);
+
     const scopedUnits: PerformanceUnitItem[] = rawUnits
       .filter((u) => u.isActive)
       .filter((u) =>
-        actor.hasAllUnitsAccess ? true : actor.allowedUnitIds.includes(u.id)
+        canViewAllUnits ? true : actor.allowedUnitIds.includes(u.id)
       )
       .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
       .map((u) => ({
@@ -210,9 +215,14 @@ export const performanceService = {
     const scopedDefs = definitions
       .filter((d) => d.isActive)
       .filter((d) =>
-        actor.hasAllUnitsAccess ? true : actor.allowedUnitIds.includes(d.unitId)
+        canViewAllUnits ? true : actor.allowedUnitIds.includes(d.unitId)
       )
-      .filter((d) => d.unit?.level === "L1" || d.unit?.level === "L2")
+      .filter(
+        (d) =>
+          d.unit?.level === "L1" ||
+          d.unit?.level === "L2" ||
+          d.unit?.level === "SUPPORTING"
+      )
       .sort((a, b) => a.unitId - b.unitId || a.sortOrder - b.sortOrder);
 
     const kpis: PerformanceKpiRow[] = scopedDefs.map((def) => {
@@ -280,7 +290,12 @@ export const performanceService = {
 
       return {
         id: def.code,
-        level: def.unit?.level === "L1" ? "L1" : "L2",
+        level:
+          def.unit?.level === "L1"
+            ? "L1"
+            : def.unit?.level === "SUPPORTING"
+              ? "SUPPORTING"
+              : "L2",
         dept: def.unit?.name ?? `Unit #${def.unitId}`,
         service: def.service,
         scope: def.scope,
@@ -307,6 +322,7 @@ export const performanceService = {
       year: activeYear,
       availableYears:
         availableYears.length > 0 ? availableYears : [activeYear],
+      canViewAllUnits,
       periods: periodItems,
       latestPeriodKey: periodItems[periodItems.length - 1]!.key,
       units: scopedUnits,

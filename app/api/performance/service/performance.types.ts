@@ -29,7 +29,7 @@ export interface KpiMonthlyPoint {
 
 export interface PerformanceKpiRow {
   id: string;
-  level: "L1" | "L2";
+  level: "L1" | "L2" | "SUPPORTING";
   dept: string;
   service: string;
   scope: string;
@@ -50,6 +50,7 @@ export interface PerformanceDataset {
   schemaWarning?: string | null;
   year: number;
   availableYears: number[];
+  canViewAllUnits: boolean;
   periods: MonthlyPeriodItem[];
   latestPeriodKey: string;
   units: PerformanceUnitItem[];

@@ -414,10 +414,15 @@ export function PersonnelFormDialog({
                 variant="outline"
                 onClick={() => onOpenChange(false)}
                 disabled={saving || deleting}
+                className="h-10 rounded-[10px] px-4"
               >
                 Batal
               </Button>
-              <Button type="submit" disabled={saving || deleting}>
+              <Button
+                type="submit"
+                disabled={saving || deleting}
+                className="pulse-btn-primary h-10 rounded-[10px] border-0 px-4"
+              >
                 {saving && (
                   <Loader2 aria-hidden="true" className="size-4 animate-spin" />
                 )}

@@ -796,11 +796,16 @@ export function CoachingCaseDialog({
                 variant="outline"
                 onClick={() => onOpenChange(false)}
                 disabled={submitting}
+                className="h-10 rounded-[10px] px-4"
               >
                 Tutup
               </Button>
               {mode !== "view" && (
-                <Button type="submit" disabled={submitting}>
+                <Button
+                  type="submit"
+                  disabled={submitting}
+                  className="pulse-btn-primary h-10 rounded-[10px] border-0 px-4"
+                >
                   {submitting ? (
                     <Loader2 aria-hidden="true" className="size-4 animate-spin" />
                   ) : mode === "approve" ? (

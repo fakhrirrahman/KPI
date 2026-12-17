@@ -85,9 +85,9 @@ export function TrendHeatmapWorkspace({
   const router = useRouter();
   const pathname = usePathname();
 
-  const [levelFilter, setLevelFilter] = React.useState<"ALL" | "L1" | "L2">(
-    "ALL"
-  );
+  const [levelFilter, setLevelFilter] = React.useState<
+    "ALL" | "L1" | "L2" | "SUPPORTING"
+  >("ALL");
   const [cutoffPeriodKey, setCutoffPeriodKey] = React.useState<string>(
     dataset.latestPeriodKey
   );
@@ -171,6 +171,18 @@ export function TrendHeatmapWorkspace({
 
   const heatmapPagination = usePagination(filteredHeatmapKpis, 10);
 
+  const presentLevels = React.useMemo(() => {
+    const order: Array<"L1" | "L2" | "SUPPORTING"> = ["L1", "L2", "SUPPORTING"];
+    const found = new Set(dataset.kpis.map((k) => k.level));
+    return order.filter((lv) => found.has(lv));
+  }, [dataset.kpis]);
+
+  const scopeLabel = dataset.canViewAllUnits
+    ? `Semua Unit (${dataset.units.length})`
+    : dataset.units.length > 0
+      ? dataset.units.map((u) => u.name).join(", ")
+      : "Unit Saya";
+
   const cutoffLabel =
     dataset.periods.find((p) => p.key === cutoffPeriodKey)?.label ??
     cutoffPeriodKey;
@@ -193,6 +205,10 @@ export function TrendHeatmapWorkspace({
               className="size-3.5 text-[var(--pulse-red-text)]"
             />
             Rentang Bulanan: {visiblePeriods[0]?.shortLabel} - {cutoffLabel}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+            Cakupan:{" "}
+            <strong className="text-foreground">{scopeLabel}</strong>
           </span>
         </div>
 
@@ -222,29 +238,35 @@ export function TrendHeatmapWorkspace({
             </Select>
           )}
 
-          <div
-            role="group"
-            aria-label="Filter level"
-            className="inline-flex h-10 items-center rounded-[10px] border border-border bg-card p-1"
-          >
-            {(["ALL", "L1", "L2"] as const).map((lv) => {
-              const active = levelFilter === lv;
-              return (
-                <button
-                  key={lv}
-                  type="button"
-                  onClick={() => setLevelFilter(lv)}
-                  className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors ${
-                    active
-                      ? "bg-[var(--pulse-red)] text-white"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {lv === "ALL" ? "Semua" : lv}
-                </button>
-              );
-            })}
-          </div>
+          {presentLevels.length > 1 && (
+            <div
+              role="group"
+              aria-label="Filter level"
+              className="inline-flex h-10 items-center rounded-[10px] border border-border bg-card p-1"
+            >
+              {(["ALL", ...presentLevels] as const).map((lv) => {
+                const active = levelFilter === lv;
+                return (
+                  <button
+                    key={lv}
+                    type="button"
+                    onClick={() => setLevelFilter(lv)}
+                    className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                      active
+                        ? "bg-[var(--pulse-red)] text-white"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {lv === "ALL"
+                      ? "Semua"
+                      : lv === "SUPPORTING"
+                        ? "Supporting"
+                        : lv}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <Select
             value={cutoffPeriodKey}

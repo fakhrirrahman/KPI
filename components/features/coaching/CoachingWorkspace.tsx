@@ -10,6 +10,7 @@ import {
   FileCheck2,
   Filter,
   HeartHandshake,
+  MoreHorizontal,
   Pencil,
   Plus,
   Search,
@@ -29,6 +30,12 @@ import {
 } from "@/components/features/coaching/CoachingCaseDialog";
 import { PersonnelFormDialog } from "@/components/features/coaching/PersonnelFormDialog";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -64,7 +71,7 @@ const CoachingCharts = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-[280px] w-full rounded-xl" />,
+    loading: () => <Skeleton className="h-[280px] w-full rounded-[12px]" />,
   }
 );
 
@@ -177,7 +184,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       { key: "dash", label: "Dashboard SDM", roles: ["admin", "supervisor", "tl"] },
       {
         key: "ext",
-        label: "Temuan Eksternal (NC)",
+        label: "Temuan Eksternal",
         roles: ["admin", "supervisor", "tl", "qc"],
         badge: data.canCreateCoaching && nTl > 0 ? nTl : undefined,
       },
@@ -215,7 +222,6 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
   const [activeTab, setActiveTab] = React.useState<CoachingTabKey>(() => {
     if (initialData.actorRole === "personel") return "mine";
     if (initialData.actorRole === "qc") return "ext";
-    // Buka Data Anggota dulu jika anggota belum diinput agar bisa langsung tambah anggota
     return initialData.personnel.length === 0 ? "people" : "dash";
   });
 
@@ -246,6 +252,89 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
     }
     return m;
   }, [data.leaders]);
+
+  // Filtered personnel
+  const filteredPersonnel = React.useMemo(() => {
+    const q = peopleSearch.trim().toLowerCase();
+    return data.personnel.filter((p) => {
+      if (peopleUnitFilter !== "all" && String(p.unitId) !== peopleUnitFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        p.nik.toLowerCase().includes(q) ||
+        p.name.toLowerCase().includes(q) ||
+        (p.position ?? "").toLowerCase().includes(q) ||
+        (p.unit?.name ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [data.personnel, peopleSearch, peopleUnitFilter]);
+
+  const peoplePagination = usePagination(filteredPersonnel, 10);
+
+  // Filtered history
+  const filteredHistory = React.useMemo(() => {
+    const q = histSearch.trim().toLowerCase();
+    return data.cases.filter((c) => {
+      if (histType !== "all" && c.type !== histType) return false;
+      if (histStatus !== "all" && c.status !== histStatus) return false;
+      if (!q) return true;
+      return (
+        c.code.toLowerCase().includes(q) ||
+        c.personnel.nik.toLowerCase().includes(q) ||
+        c.personnel.name.toLowerCase().includes(q) ||
+        c.errorCodeLabel.toLowerCase().includes(q) ||
+        (c.kpi?.code ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [data.cases, histSearch, histType, histStatus]);
+
+  const histPagination = usePagination(filteredHistory, 10);
+
+  const ncCases = React.useMemo(
+    () => data.cases.filter((c) => c.caseKind === "NC"),
+    [data.cases]
+  );
+
+  const approvalCases = React.useMemo(
+    () => data.cases.filter((c) => c.status === "WAIT_APPROVAL"),
+    [data.cases]
+  );
+
+  const myCases = React.useMemo(
+    () =>
+      data.cases.filter(
+        (c) =>
+          data.actorNik &&
+          c.personnel.nik === data.actorNik &&
+          c.status !== "WAIT_TL" &&
+          c.status !== "WAIT_APPROVAL"
+      ),
+    [data.cases, data.actorNik]
+  );
+
+  const peopleWithActiveSanctions = React.useMemo(
+    () =>
+      data.personnel
+        .filter((p) => p.activeSanctions.length > 0)
+        .sort((a, b) => b.activeSanctions.length - a.activeSanctions.length)
+        .slice(0, 8),
+    [data.personnel]
+  );
+
+  const totalActiveSanctions =
+    data.stats.activeCoaching +
+    data.stats.activeKonseling +
+    data.stats.activeBatl +
+    data.stats.activeSp;
+  const totalPendingWorkflow =
+    data.stats.waitTl + data.stats.waitApproval + data.stats.waitCommitment;
+
+  const needsNikWarning =
+    !data.actorNik &&
+    (data.actorRole === "personel" ||
+      (["tl", "supervisor"].includes(data.actorRole) &&
+        data.units.length === 0));
 
   async function refreshWorkspace() {
     const res = await fetch("/api/coaching/workspace", { cache: "no-store" });
@@ -408,44 +497,6 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
     }
   }
 
-  // Filtered personnel
-  const filteredPersonnel = React.useMemo(() => {
-    const q = peopleSearch.trim().toLowerCase();
-    return data.personnel.filter((p) => {
-      if (peopleUnitFilter !== "all" && String(p.unitId) !== peopleUnitFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        p.nik.toLowerCase().includes(q) ||
-        p.name.toLowerCase().includes(q) ||
-        (p.position ?? "").toLowerCase().includes(q) ||
-        (p.unit?.name ?? "").toLowerCase().includes(q)
-      );
-    });
-  }, [data.personnel, peopleSearch, peopleUnitFilter]);
-
-  const peoplePagination = usePagination(filteredPersonnel, 10);
-
-  // Filtered history
-  const filteredHistory = React.useMemo(() => {
-    const q = histSearch.trim().toLowerCase();
-    return data.cases.filter((c) => {
-      if (histType !== "all" && c.type !== histType) return false;
-      if (histStatus !== "all" && c.status !== histStatus) return false;
-      if (!q) return true;
-      return (
-        c.code.toLowerCase().includes(q) ||
-        c.personnel.nik.toLowerCase().includes(q) ||
-        c.personnel.name.toLowerCase().includes(q) ||
-        c.errorCodeLabel.toLowerCase().includes(q) ||
-        (c.kpi?.code ?? "").toLowerCase().includes(q)
-      );
-    });
-  }, [data.cases, histSearch, histType, histStatus]);
-
-  const histPagination = usePagination(filteredHistory, 10);
-
   function handleExportHistoryCsv() {
     const header = [
       "Kode",
@@ -499,96 +550,146 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
     URL.revokeObjectURL(url);
   }
 
-  const ncCases = React.useMemo(
-    () => data.cases.filter((c) => c.caseKind === "NC"),
-    [data.cases]
-  );
-
-  const approvalCases = React.useMemo(
-    () => data.cases.filter((c) => c.status === "WAIT_APPROVAL"),
-    [data.cases]
-  );
-
-  const myCases = React.useMemo(
-    () =>
-      data.cases.filter(
-        (c) =>
-          data.actorNik &&
-          c.personnel.nik === data.actorNik &&
-          c.status !== "WAIT_TL" &&
-          c.status !== "WAIT_APPROVAL"
-      ),
-    [data.cases, data.actorNik]
-  );
-
-  const peopleWithActiveSanctions = React.useMemo(
-    () =>
-      data.personnel
-        .filter((p) => p.activeSanctions.length > 0)
-        .sort((a, b) => b.activeSanctions.length - a.activeSanctions.length)
-        .slice(0, 8),
-    [data.personnel]
-  );
-
-  const needsNikWarning =
-    !data.actorNik &&
-    (data.actorRole === "personel" ||
-      (["tl", "supervisor"].includes(data.actorRole) &&
-        data.units.length === 0));
-
   return (
     <div className="flex flex-col gap-5">
-      {/* Scope Info Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 text-foreground">
+      {/* Header strip matching Master KPI & Input KPI */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-[10px] border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground">
             <Users
               aria-hidden="true"
               className="size-3.5 text-[var(--pulse-red-text)]"
             />
-            <strong>Peran SDM:</strong> {coachingRoleLabel(data.actorRole)}
+            {coachingRoleLabel(data.actorRole)}
           </span>
-          <span>
-            <strong>Cakupan:</strong> {coachingScopeDescription(data.actorRole)}
-          </span>
-          <span>
-            <strong>Anggota Tercatat:</strong>{" "}
-            <span className="font-mono font-semibold text-foreground">
-              {data.personnel.length}
-            </span>
+          <span className="text-xs leading-relaxed text-muted-foreground">
+            {coachingScopeDescription(data.actorRole)}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           {data.canManagePersonnel && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setEditingPerson(null);
-                setPersonDialogOpen(true);
-              }}
-            >
-              <UserPlus aria-hidden="true" className="size-3.5" />
-              Tambah Anggota
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleDownloadPersonnelTemplate}
+                className="h-10 rounded-[10px] px-3.5 whitespace-nowrap"
+              >
+                <Download aria-hidden="true" className="size-4" />
+                <span>Template CSV</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={importingCsv}
+                onClick={() => fileInputRef.current?.click()}
+                className="h-10 rounded-[10px] px-3.5 whitespace-nowrap"
+              >
+                <Upload aria-hidden="true" className="size-4" />
+                <span>{importingCsv ? "Mengimpor..." : "Import CSV"}</span>
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={handleImportPersonnelFile}
+              />
+              <Button
+                type="button"
+                variant={activeTab === "people" ? "default" : "outline"}
+                onClick={() => {
+                  setEditingPerson(null);
+                  setPersonDialogOpen(true);
+                }}
+                className={
+                  activeTab === "people"
+                    ? "pulse-btn-primary h-10 rounded-[10px] border-0 px-4 whitespace-nowrap"
+                    : "h-10 rounded-[10px] px-3.5 whitespace-nowrap"
+                }
+              >
+                <UserPlus aria-hidden="true" className="size-4" />
+                <span>Tambah Anggota</span>
+              </Button>
+            </>
           )}
           {data.canCreateCoaching && (
             <Button
               type="button"
-              size="sm"
+              variant={activeTab === "people" ? "outline" : "default"}
               onClick={() => openCaseModal({ mode: "create" })}
+              className={
+                activeTab === "people"
+                  ? "h-10 rounded-[10px] px-3.5 whitespace-nowrap"
+                  : "pulse-btn-primary h-10 rounded-[10px] border-0 px-4 whitespace-nowrap"
+              }
             >
-              <Plus aria-hidden="true" className="size-3.5" />
-              Buat Pembinaan
+              <Plus aria-hidden="true" className="size-4" />
+              <span>Buat Pembinaan</span>
             </Button>
           )}
         </div>
       </div>
 
+      {/* 4 Summary Tiles matching Master KPI & Input KPI */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="pulse-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">
+            Total Anggota
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {data.personnel.length}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Personel dalam cakupan unit aktif
+          </p>
+        </div>
+
+        <div className="pulse-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">
+            Sanksi Aktif
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {totalActiveSanctions}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Coaching {data.stats.activeCoaching} · Konseling{" "}
+            {data.stats.activeKonseling} · BATL/SP{" "}
+            {data.stats.activeBatl + data.stats.activeSp}
+          </p>
+        </div>
+
+        <div className="pulse-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">
+            Menunggu Tindak Lanjut
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {totalPendingWorkflow}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            TL {data.stats.waitTl} · Approval {data.stats.waitApproval} ·
+            Komitmen {data.stats.waitCommitment}
+          </p>
+        </div>
+
+        <div className="pulse-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">
+            Pembinaan Selesai
+          </p>
+          <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {data.stats.closedTotal}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {data.stats.effectivenessPct !== null
+              ? `Efektivitas KPI membaik ${data.stats.effectivenessPct}%`
+              : "Tercatat dengan komitmen perbaikan"}
+          </p>
+        </div>
+      </div>
+
       {needsNikWarning && (
-        <div className="pulse-chip-warn flex items-start gap-2.5 rounded-xl border border-amber-500/30 px-4 py-3 text-xs font-medium">
+        <div className="pulse-chip-warn flex items-start gap-2.5 rounded-[12px] border border-amber-500/30 px-4 py-3 text-xs font-medium">
           <AlertTriangle
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0"
@@ -601,157 +702,110 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
         </div>
       )}
 
-      {/* Pill Tabs Navigation */}
-      <div
-        role="tablist"
-        aria-label="Navigasi Pembinaan SDM"
-        className="flex flex-wrap items-center gap-2"
-      >
-        {availableTabs.map((tab) => {
-          const active = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:border-primary hover:text-[var(--pulse-red-text)]"
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.badge !== undefined && tab.badge > 0 && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-[var(--pulse-red)] text-white"
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      {/* Segmented Tabs Navigation matching NSOC PULSE */}
+      <div className="overflow-x-auto pb-0.5">
+        <div
+          role="tablist"
+          aria-label="Navigasi Pembinaan SDM"
+          className="inline-flex min-w-max items-center gap-1 rounded-[10px] border border-border bg-card p-1"
+        >
+          {availableTabs.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.key)}
+                className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  active
+                    ? "bg-[var(--pulse-red)] text-white"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-[var(--pulse-red)] text-white"
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* ================= TAB: DATA ANGGOTA / PERSONEL ================= */}
       {activeTab === "people" && (
         <section className="pulse-card overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-[15px] font-semibold text-foreground">
-                Data Anggota / Personel NSOC
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Input anggota secara manual atau import massal CSV agar siap
-                ditautkan ke pembinaan SDM.
-              </p>
+          <div className="flex flex-col gap-3 border-b border-border p-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative min-w-0 flex-1 lg:max-w-xs">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                value={peopleSearch}
+                onChange={(e) => setPeopleSearch(e.target.value)}
+                placeholder="Cari NIK, nama, jabatan..."
+                aria-label="Cari data anggota"
+                className="h-10 rounded-[10px] pl-9 text-sm"
+              />
             </div>
 
-            {data.canManagePersonnel && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setEditingPerson(null);
-                    setPersonDialogOpen(true);
-                  }}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {data.units.length > 1 && (
+                <Select
+                  value={peopleUnitFilter}
+                  onValueChange={(v) => setPeopleUnitFilter(v ?? "all")}
                 >
-                  <UserPlus aria-hidden="true" className="size-4" />
-                  Tambah Anggota
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={importingCsv}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload aria-hidden="true" className="size-4" />
-                  {importingCsv ? "Mengimpor..." : "Import CSV"}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleDownloadPersonnelTemplate}
-                >
-                  <Download aria-hidden="true" className="size-4" />
-                  Template CSV
-                </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={handleImportPersonnelFile}
-                />
-              </div>
-            )}
-          </div>
+                  <SelectTrigger
+                    aria-label="Filter unit kerja"
+                    className="h-10 w-52 rounded-[10px]"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                      <Filter
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                      />
+                      <SelectValue>
+                        {peopleUnitFilter === "all"
+                          ? "Semua Unit"
+                          : data.units.find(
+                              (u) => String(u.id) === peopleUnitFilter
+                            )?.name ?? "Semua Unit"}
+                      </SelectValue>
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    <SelectItem value="all">Semua Unit</SelectItem>
+                    {data.units.map((u) => (
+                      <SelectItem key={u.id} value={String(u.id)}>
+                        {u.name} ({u.level})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
-          {/* Search + Unit Filter Toolbar */}
-          <div className="flex flex-col gap-2 border-b border-border bg-muted/15 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-xs text-muted-foreground">
-              Menampilkan{" "}
-              <strong className="font-mono text-foreground">
-                {filteredPersonnel.length}
-              </strong>{" "}
-              dari{" "}
-              <strong className="font-mono text-foreground">
-                {data.personnel.length}
-              </strong>{" "}
-              anggota
-            </span>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative w-full sm:w-64">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  value={peopleSearch}
-                  onChange={(e) => setPeopleSearch(e.target.value)}
-                  placeholder="Cari NIK, nama, jabatan..."
-                  className="h-9 pl-9 text-xs"
-                />
-              </div>
-
-              <Select
-                value={peopleUnitFilter}
-                onValueChange={(v) => setPeopleUnitFilter(v ?? "all")}
-              >
-                <SelectTrigger className="h-9 w-full text-xs sm:w-52">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                    <Filter
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-muted-foreground"
-                    />
-                    <SelectValue>
-                      {peopleUnitFilter === "all"
-                        ? "Semua Unit"
-                        : data.units.find(
-                            (u) => String(u.id) === peopleUnitFilter
-                          )?.name ?? "Semua Unit"}
-                    </SelectValue>
-                  </span>
-                </SelectTrigger>
-                <SelectContent align="end">
-                  <SelectItem value="all">Semua Unit</SelectItem>
-                  {data.units.map((u) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.name} ({u.level})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <span className="text-xs text-muted-foreground">
+                Menampilkan{" "}
+                <strong className="font-mono text-foreground">
+                  {filteredPersonnel.length}
+                </strong>{" "}
+                dari{" "}
+                <strong className="font-mono text-foreground">
+                  {data.personnel.length}
+                </strong>{" "}
+                anggota
+              </span>
             </div>
           </div>
 
@@ -768,34 +822,10 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                 </p>
                 <p className="max-w-md text-xs text-muted-foreground">
                   {data.personnel.length === 0
-                    ? "Silakan klik 'Tambah Anggota' untuk menginput personel satu per satu, atau unduh 'Template CSV' lalu klik 'Import CSV' untuk memasukkan daftar anggota sekaligus."
+                    ? "Klik tombol Tambah Anggota di atas untuk memasukkan personel satu per satu, atau gunakan Template CSV dan Import CSV untuk input banyak anggota sekaligus."
                     : "Coba ubah kata kunci pencarian atau filter unit."}
                 </p>
               </div>
-              {data.canManagePersonnel && data.personnel.length === 0 && (
-                <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setEditingPerson(null);
-                      setPersonDialogOpen(true);
-                    }}
-                  >
-                    <UserPlus aria-hidden="true" className="size-4" />
-                    Tambah Anggota Pertama
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleDownloadPersonnelTemplate}
-                  >
-                    <Download aria-hidden="true" className="size-4" />
-                    Download Template CSV
-                  </Button>
-                </div>
-              )}
             </div>
           ) : (
             <>
@@ -824,7 +854,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                       <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Terakhir Pembinaan
                       </TableHead>
-                      <TableHead className="px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      <TableHead className="w-16 px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Aksi
                       </TableHead>
                     </TableRow>
@@ -878,7 +908,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                               {person.activeSanctions.join(", ")}
                             </span>
                           ) : (
-                            <span className="text-xs text-muted-foreground">
+                            <span className="pulse-chip-good inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
                               Bersih
                             </span>
                           )}
@@ -887,38 +917,50 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                           {formatDateId(person.lastCoachingDate)}
                         </TableCell>
                         <TableCell className="px-4 py-3.5 pr-5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            {data.canCreateCoaching &&
-                              person.isActive &&
-                              person.nik !== data.actorNik && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
                                 <Button
-                                  type="button"
-                                  size="xs"
-                                  onClick={() =>
-                                    openCaseModal({
-                                      mode: "create",
-                                      presetPersonnelId: person.id,
-                                    })
-                                  }
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Aksi anggota ${person.name}`}
+                                />
+                              }
+                            >
+                              <MoreHorizontal
+                                aria-hidden="true"
+                                className="size-4"
+                              />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              {data.canCreateCoaching &&
+                                person.isActive &&
+                                person.nik !== data.actorNik && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      openCaseModal({
+                                        mode: "create",
+                                        presetPersonnelId: person.id,
+                                      })
+                                    }
+                                  >
+                                    <Plus aria-hidden="true" />
+                                    Buat Pembinaan
+                                  </DropdownMenuItem>
+                                )}
+                              {data.canManagePersonnel && (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setEditingPerson(person);
+                                    setPersonDialogOpen(true);
+                                  }}
                                 >
-                                  Pembinaan
-                                </Button>
+                                  <Pencil aria-hidden="true" />
+                                  Edit Anggota
+                                </DropdownMenuItem>
                               )}
-                            {data.canManagePersonnel && (
-                              <Button
-                                type="button"
-                                size="xs"
-                                variant="outline"
-                                onClick={() => {
-                                  setEditingPerson(person);
-                                  setPersonDialogOpen(true);
-                                }}
-                              >
-                                <Pencil aria-hidden="true" className="size-3" />
-                                Edit
-                              </Button>
-                            )}
-                          </div>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -942,90 +984,52 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       {/* ================= TAB: DASHBOARD SDM ================= */}
       {activeTab === "dash" && (
         <div className="flex flex-col gap-5">
-          {/* Row 1: Active sanctions by type */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              {
-                label: "Coaching / CFS",
-                val: data.stats.activeCoaching,
-                sub: "sanksi aktif",
-              },
-              {
-                label: "Konseling",
-                val: data.stats.activeKonseling,
-                sub: "sanksi aktif",
-              },
-              { label: "BATL", val: data.stats.activeBatl, sub: "sanksi aktif" },
-              {
-                label: "SP1 - SP3",
-                val: data.stats.activeSp,
-                sub: "sanksi aktif",
-              },
-            ].map((tile) => (
-              <div key={tile.label} className="pulse-card p-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                    {tile.label}
-                  </p>
-                  <Users
-                    aria-hidden="true"
-                    className="size-4 text-[var(--pulse-red-text)]"
-                  />
-                </div>
-                <p className="mt-2 font-mono text-3xl font-bold text-foreground tabular-nums">
-                  {tile.val}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">{tile.sub}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Row 2: Workflow & Effectiveness KPIs */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="pulse-card p-5">
+          {/* Workflow & Effectiveness KPIs */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="pulse-card p-4">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  Temuan Eksternal
+                <p className="text-xs font-medium text-muted-foreground">
+                  Temuan Eksternal (NC)
                 </p>
                 <AlertTriangle
                   aria-hidden="true"
                   className="size-4 text-amber-500"
                 />
               </div>
-              <p className="mt-2 font-mono text-3xl font-bold text-foreground tabular-nums">
+              <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
                 {data.stats.waitTl}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Menunggu validasi TL
+                Menunggu validasi Team Leader
               </p>
             </div>
 
-            <div className="pulse-card p-5">
+            <div className="pulse-card p-4">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  On Progress
+                <p className="text-xs font-medium text-muted-foreground">
+                  Menunggu Komitmen
                 </p>
                 <ClipboardList
                   aria-hidden="true"
                   className="size-4 text-destructive"
                 />
               </div>
-              <p className="mt-2 font-mono text-3xl font-bold text-foreground tabular-nums">
+              <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
                 {data.stats.waitCommitment}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Menunggu komitmen · Persetujuan: {data.stats.waitApproval}
+                Menunggu persetujuan: {data.stats.waitApproval}
               </p>
             </div>
 
-            <div className="pulse-card p-5">
+            <div className="pulse-card p-4">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <p className="text-xs font-medium text-muted-foreground">
                   Cakupan Gap KPI
                 </p>
                 <Target aria-hidden="true" className="size-4 text-primary" />
               </div>
-              <p className="mt-2 font-mono text-3xl font-bold text-foreground tabular-nums">
+              <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
                 {data.stats.coveragePct !== null
                   ? `${data.stats.coveragePct}%`
                   : "-"}
@@ -1036,9 +1040,9 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
               </p>
             </div>
 
-            <div className="pulse-card p-5">
+            <div className="pulse-card p-4">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <p className="text-xs font-medium text-muted-foreground">
                   Efektivitas Pembinaan
                 </p>
                 <TrendingUp
@@ -1046,7 +1050,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                   className="size-4 text-emerald-500"
                 />
               </div>
-              <p className="mt-2 font-mono text-3xl font-bold text-foreground tabular-nums">
+              <p className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
                 {data.stats.effectivenessPct !== null
                   ? `${data.stats.effectivenessPct}%`
                   : "-"}
@@ -1057,10 +1061,10 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
             </div>
           </div>
 
-          {/* Row 3: KPI <-> People Linkage & Active Sanctions */}
+          {/* KPI <-> People Linkage & Active Sanctions */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <div className="pulse-card overflow-hidden lg:col-span-7">
-              <div className="border-b border-border p-5">
+              <div className="border-b border-border p-4 sm:px-5">
                 <h3 className="text-[15px] font-semibold text-foreground">
                   Keterkaitan KPI &amp; Pembinaan SDM
                 </h3>
@@ -1085,7 +1089,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableHead className="px-4 py-3 text-xs font-semibold uppercase">
+                        <TableHead className="px-4 py-3 pl-5 text-xs font-semibold uppercase">
                           KPI
                         </TableHead>
                         <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase">
@@ -1094,7 +1098,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                         <TableHead className="px-4 py-3 text-xs font-semibold uppercase">
                           Pembinaan
                         </TableHead>
-                        <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase">
+                        <TableHead className="px-4 py-3 pr-5 text-right text-xs font-semibold uppercase">
                           Aksi
                         </TableHead>
                       </TableRow>
@@ -1102,7 +1106,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                     <TableBody>
                       {data.kpiGaps.map((gap) => (
                         <TableRow key={`${gap.kpiDefinitionId}-${gap.periodId}`}>
-                          <TableCell className="px-4 py-3 whitespace-normal">
+                          <TableCell className="px-4 py-3 pl-5 whitespace-normal">
                             <p className="text-xs font-semibold text-foreground">
                               {gap.metric}
                             </p>
@@ -1125,12 +1129,13 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                               </span>
                             )}
                           </TableCell>
-                          <TableCell className="px-4 py-3 text-right whitespace-nowrap">
+                          <TableCell className="px-4 py-3 pr-5 text-right whitespace-nowrap">
                             {data.canCreateCoaching && (
                               <Button
                                 type="button"
-                                size="xs"
+                                size="sm"
                                 variant="outline"
+                                className="h-8 rounded-[8px] px-2.5 text-xs"
                                 onClick={() =>
                                   openCaseModal({
                                     mode: "create",
@@ -1139,7 +1144,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                                   })
                                 }
                               >
-                                <Plus aria-hidden="true" className="size-3" />
+                                <Plus aria-hidden="true" className="size-3.5" />
                                 Pembinaan
                               </Button>
                             )}
@@ -1193,8 +1198,9 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                       {data.canCreateCoaching && (
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="outline"
+                          className="h-8 rounded-[8px] px-2.5 text-xs"
                           onClick={() =>
                             openCaseModal({
                               mode: "create",
@@ -1212,7 +1218,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
             </div>
           </div>
 
-          {/* Row 4: Monthly Trend Chart */}
+          {/* Monthly Trend Chart */}
           <div className="pulse-card p-5">
             <div className="mb-4">
               <h3 className="text-[15px] font-semibold text-foreground">
@@ -1230,7 +1236,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       {/* ================= TAB: TEMUAN EKSTERNAL (NC) ================= */}
       {activeTab === "ext" && (
         <section className="pulse-card overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div>
               <h2 className="text-[15px] font-semibold text-foreground">
                 Pembinaan Eksternal (Temuan NC)
@@ -1243,11 +1249,11 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
             {data.canCreateNc && (
               <Button
                 type="button"
-                size="sm"
                 onClick={() => openCaseModal({ mode: "nc" })}
+                className="pulse-btn-primary h-10 rounded-[10px] border-0 px-4 whitespace-nowrap"
               >
                 <Plus aria-hidden="true" className="size-4" />
-                Input Temuan (NC)
+                <span>Input Temuan (NC)</span>
               </Button>
             )}
           </div>
@@ -1326,21 +1332,23 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                           {c.status === "WAIT_TL" && data.canCreateCoaching ? (
                             <Button
                               type="button"
-                              size="xs"
+                              size="sm"
                               onClick={() =>
                                 openCaseModal({
                                   mode: "validate",
                                   existingCase: c,
                                 })
                               }
+                              className="pulse-btn-primary h-8 rounded-[8px] border-0 px-3 text-xs"
                             >
                               Validasi TL
                             </Button>
                           ) : (
                             <Button
                               type="button"
-                              size="xs"
+                              size="sm"
                               variant="outline"
+                              className="h-8 rounded-[8px] px-3 text-xs"
                               onClick={() =>
                                 openCaseModal({ mode: "view", existingCase: c })
                               }
@@ -1362,7 +1370,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       {/* ================= TAB: PERSETUJUAN ================= */}
       {activeTab === "appr" && (
         <section className="pulse-card overflow-hidden">
-          <div className="border-b border-border p-5">
+          <div className="border-b border-border p-4 sm:px-5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Antrean Persetujuan Pembinaan
             </h2>
@@ -1441,8 +1449,13 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                         <TableCell className="px-4 py-3.5 pr-5 text-right">
                           <Button
                             type="button"
-                            size="xs"
+                            size="sm"
                             variant={canApproveRow ? "default" : "outline"}
+                            className={
+                              canApproveRow
+                                ? "pulse-btn-primary h-8 rounded-[8px] border-0 px-3 text-xs"
+                                : "h-8 rounded-[8px] px-3 text-xs"
+                            }
                             onClick={() =>
                               openCaseModal({
                                 mode: canApproveRow ? "approve" : "view",
@@ -1466,29 +1479,8 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       {/* ================= TAB: HISTORY PEMBINAAN ================= */}
       {activeTab === "hist" && (
         <section className="pulse-card overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-[15px] font-semibold text-foreground">
-                History Pembinaan SDM
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Total {filteredHistory.length} kasus pembinaan sesuai filter.
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleExportHistoryCsv}
-              disabled={filteredHistory.length === 0}
-            >
-              <Download aria-hidden="true" className="size-4" />
-              Export CSV
-            </Button>
-          </div>
-
-          <div className="flex flex-col gap-2 border-b border-border bg-muted/15 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end">
-            <div className="relative w-full sm:w-64">
+          <div className="flex flex-col gap-3 border-b border-border p-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative min-w-0 flex-1 lg:max-w-xs">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -1497,53 +1489,67 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                 value={histSearch}
                 onChange={(e) => setHistSearch(e.target.value)}
                 placeholder="Cari kode, NIK, nama, KPI..."
-                className="h-9 pl-9 text-xs"
+                aria-label="Cari history pembinaan"
+                className="h-10 rounded-[10px] pl-9 text-sm"
               />
             </div>
 
-            <Select
-              value={histType}
-              onValueChange={(v) => setHistType(v ?? "all")}
-            >
-              <SelectTrigger className="h-9 w-full text-xs sm:w-44">
-                <SelectValue>
-                  {histType === "all" ? "Semua Jenis" : histType}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="all">Semua Jenis</SelectItem>
-                {COACHING_TYPES.map((t) => (
-                  <SelectItem key={t.key} value={t.key}>
-                    {t.key}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Select
+                value={histType}
+                onValueChange={(v) => setHistType(v ?? "all")}
+              >
+                <SelectTrigger className="h-10 w-40 rounded-[10px]">
+                  <SelectValue>
+                    {histType === "all" ? "Semua Jenis" : histType}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">Semua Jenis</SelectItem>
+                  {COACHING_TYPES.map((t) => (
+                    <SelectItem key={t.key} value={t.key}>
+                      {t.key}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <Select
-              value={histStatus}
-              onValueChange={(v) => setHistStatus(v ?? "all")}
-            >
-              <SelectTrigger className="h-9 w-full text-xs sm:w-48">
-                <SelectValue>
-                  {histStatus === "all"
-                    ? "Semua Status"
-                    : statusChip(histStatus).label}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="all">Semua Status</SelectItem>
-                <SelectItem value="WAIT_TL">Waiting TL</SelectItem>
-                <SelectItem value="WAIT_APPROVAL">
-                  Menunggu Persetujuan
-                </SelectItem>
-                <SelectItem value="WAIT_COMMITMENT">
-                  Menunggu Komitmen
-                </SelectItem>
-                <SelectItem value="CLOSED">Selesai</SelectItem>
-                <SelectItem value="RECON">Recon</SelectItem>
-              </SelectContent>
-            </Select>
+              <Select
+                value={histStatus}
+                onValueChange={(v) => setHistStatus(v ?? "all")}
+              >
+                <SelectTrigger className="h-10 w-48 rounded-[10px]">
+                  <SelectValue>
+                    {histStatus === "all"
+                      ? "Semua Status"
+                      : statusChip(histStatus).label}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">Semua Status</SelectItem>
+                  <SelectItem value="WAIT_TL">Waiting TL</SelectItem>
+                  <SelectItem value="WAIT_APPROVAL">
+                    Menunggu Persetujuan
+                  </SelectItem>
+                  <SelectItem value="WAIT_COMMITMENT">
+                    Menunggu Komitmen
+                  </SelectItem>
+                  <SelectItem value="CLOSED">Selesai</SelectItem>
+                  <SelectItem value="RECON">Recon</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleExportHistoryCsv}
+                disabled={filteredHistory.length === 0}
+                className="h-10 rounded-[10px] px-3.5 whitespace-nowrap"
+              >
+                <Download aria-hidden="true" className="size-4" />
+                <span>Export CSV</span>
+              </Button>
+            </div>
           </div>
 
           {filteredHistory.length === 0 ? (
@@ -1637,7 +1643,8 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                             {canFillCommit ? (
                               <Button
                                 type="button"
-                                size="xs"
+                                size="sm"
+                                className="pulse-btn-primary h-8 rounded-[8px] border-0 px-3 text-xs"
                                 onClick={() =>
                                   openCaseModal({
                                     mode: "commit",
@@ -1650,8 +1657,9 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                             ) : (
                               <Button
                                 type="button"
-                                size="xs"
+                                size="sm"
                                 variant="outline"
+                                className="h-8 rounded-[8px] px-3 text-xs"
                                 onClick={() =>
                                   openCaseModal({
                                     mode: "view",
@@ -1699,37 +1707,39 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
 
             return (
               <>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                   <div className="pulse-hero rounded-[14px] p-5 text-white">
                     <p className="text-xs font-semibold text-white/85 uppercase">
                       Status Sanksi Aktif
                     </p>
                     <p className="mt-2 font-mono text-lg font-bold">
                       {activeMine.length > 0
-                        ? activeMine.map((c) => c.sanctionLabel || c.type).join(", ")
+                        ? activeMine
+                            .map((c) => c.sanctionLabel || c.type)
+                            .join(", ")
                         : "Bersih"}
                     </p>
                   </div>
                   <div className="pulse-card p-5">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase">
+                    <p className="text-xs font-medium text-muted-foreground">
                       Tanggal Pemutihan
                     </p>
-                    <p className="mt-2 font-mono text-xl font-bold text-foreground">
+                    <p className="mt-1.5 font-mono text-2xl font-bold text-foreground">
                       {formatDateId(latestExpiry)}
                     </p>
                   </div>
                   <div className="pulse-card p-5">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase">
+                    <p className="text-xs font-medium text-muted-foreground">
                       Menunggu Komitmen Saya
                     </p>
-                    <p className="mt-2 font-mono text-3xl font-bold text-foreground">
+                    <p className="mt-1.5 font-mono text-2xl font-bold text-foreground">
                       {waitingCommit.length}
                     </p>
                   </div>
                 </div>
 
                 <section className="pulse-card overflow-hidden">
-                  <div className="border-b border-border p-5">
+                  <div className="border-b border-border p-4 sm:px-5">
                     <h3 className="text-[15px] font-semibold text-foreground">
                       Riwayat Pembinaan Saya
                     </h3>
@@ -1790,11 +1800,16 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                                 <TableCell className="px-4 py-3.5 pr-5 text-right">
                                   <Button
                                     type="button"
-                                    size="xs"
+                                    size="sm"
                                     variant={
                                       c.status === "WAIT_COMMITMENT"
                                         ? "default"
                                         : "outline"
+                                    }
+                                    className={
+                                      c.status === "WAIT_COMMITMENT"
+                                        ? "pulse-btn-primary h-8 rounded-[8px] border-0 px-3 text-xs"
+                                        : "h-8 rounded-[8px] px-3 text-xs"
                                     }
                                     onClick={() =>
                                       openCaseModal({
@@ -1828,7 +1843,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       {/* ================= TAB: KODE KATEGORI ================= */}
       {activeTab === "code" && (
         <section className="pulse-card overflow-hidden">
-          <div className="border-b border-border p-5">
+          <div className="border-b border-border p-4 sm:px-5">
             <h2 className="text-[15px] font-semibold text-foreground">
               Referensi Kode Kategori &amp; Masa Berlaku Sanksi
             </h2>
@@ -1873,7 +1888,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
             {COACHING_TYPES.map((t) => (
               <div
                 key={t.key}
-                className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs"
+                className="rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-xs"
               >
                 <p className="font-semibold text-foreground">{t.label}</p>
                 <p className="mt-0.5 text-muted-foreground">
@@ -1888,7 +1903,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       {/* ================= TAB: MATRIKS HAK AKSES ================= */}
       {activeTab === "rules" && (
         <section className="pulse-card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:px-5">
             <div>
               <h2 className="text-[15px] font-semibold text-foreground">
                 Matriks Hak Akses Pembinaan SDM
@@ -1898,7 +1913,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                 Admin / HR.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-semibold text-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-[10px] border border-border bg-muted/40 px-3 py-1 text-xs font-semibold text-foreground">
               <ShieldCheck aria-hidden="true" className="size-3.5 text-primary" />
               Peran kamu: {coachingRoleLabel(data.actorRole)}
             </span>

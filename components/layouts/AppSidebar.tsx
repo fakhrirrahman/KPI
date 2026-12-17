@@ -44,6 +44,7 @@ interface NavItem {
   href: string;
   icon: LucideIcon;
   permission?: PermissionCode;
+  anyPermissions?: readonly PermissionCode[];
   action?: "wallboard";
 }
 
@@ -89,7 +90,7 @@ const navGroups: NavGroup[] = [
         title: "Trend & Heatmap",
         href: "/performance/trends",
         icon: LayoutGrid,
-        permission: PERMISSIONS.REPORTS_READ,
+        anyPermissions: [PERMISSIONS.REPORTS_READ, PERMISSIONS.KPI_ENTRY_READ],
       },
     ],
   },
@@ -208,7 +209,11 @@ export function AppSidebar({
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => {
-        if (!item.permission || isSuperadmin) return true;
+        if (isSuperadmin) return true;
+        if (item.anyPermissions && item.anyPermissions.length > 0) {
+          return item.anyPermissions.some((code) => permissions.includes(code));
+        }
+        if (!item.permission) return true;
         return permissions.includes(item.permission);
       }),
     }))

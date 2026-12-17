@@ -5,7 +5,7 @@ import { AccessDenied } from "@/components/features/auth/AccessDenied";
 import { TrendHeatmapWorkspace } from "@/components/features/performance/TrendHeatmapWorkspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
+import { getCurrentUserAccess, hasAnyPermission } from "@/lib/auth/rbac";
 
 interface TrendHeatmapPageProps {
   searchParams: Promise<{ year?: string }>;
@@ -20,7 +20,12 @@ async function TrendHeatmapContent({ searchParams }: TrendHeatmapPageProps) {
     redirect("/");
   }
 
-  if (!hasPermission(access, PERMISSIONS.REPORTS_READ)) {
+  if (
+    !hasAnyPermission(access, [
+      PERMISSIONS.REPORTS_READ,
+      PERMISSIONS.KPI_ENTRY_READ,
+    ])
+  ) {
     return <AccessDenied permission={PERMISSIONS.REPORTS_READ} />;
   }
 
