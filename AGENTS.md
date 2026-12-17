@@ -128,3 +128,8 @@ Follow these rules strictly on every task so architecture, styling, database acc
   1. `bun run lint`
   2. `bunx tsc --noEmit`
   3. `bun run build` (and `bun run contract:emit` if `prisma/contract.prisma` changed)
+
+## 7. Living Product Specification (`PRD.md`)
+
+- Read [PRD.md](./PRD.md) at the start of feature or architecture tasks to get the full product spec (17 units, 28 scoring schemes, 120 KPIs, exact Excel Y2 formulas, 7 RBAC roles, People Coaching BOLEN workflow, multi-year periods 2025–2028, and UI conventions) without re-scanning the entire codebase.
+- Whenever product requirements, roles, formulas, or major modules change, keep `PRD.md` updated alongside the code.

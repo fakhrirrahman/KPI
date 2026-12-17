@@ -1,0 +1,142 @@
+# PRD — NSOC PULSE (KPI, SLA & People Coaching Control Center)
+
+> **Dokumen Sumber Kebenaran Produk (Single Source of Truth)**  
+> Versi: `2.0` · Terakhir diperbarui: `2026-12-17`  
+> Target: Referensi permanen untuk tim produk, developer, dan AI coding agent agar tidak perlu memindai ulang seluruh codebase pada setiap sesi.
+
+---
+
+## 1. Ringkasan Produk
+
+**NSOC PULSE** adalah aplikasi web internal untuk pemantauan kinerja **KPI & SLA NSOC Service Delivery** (L1, L2, dan Supporting) sekaligus modul **Pembinaan SDM (People Coaching)** berformat BOLEN yang terhubung langsung ke pencapaian KPI.
+
+- **Root Route (`/`)**: Halaman Login (bukan landing page publik). Setelah login, pengguna diarahkan ke `/dashboard`.
+- **Sumber Data**: 100% live **PostgreSQL** via **Prisma ORM 8** (zero mock data).
+- **Periode Pelaporan**: **Bulanan saja (Monthly-only)** — tanpa mode Weekly.
+- **Template Multi-Tahun**: Master KPI, Master Scoring, dan Unit bersifat permanen dan otomatis terpakai untuk semua periode (`Agustus 2025` s/d `Desember 2028` dan tahun-tahun berikutnya).
+
+---
+
+## 2. Arsitektur & Stack Teknis
+
+- **Runtime & Package Manager**: **Bun** (`bun run`, `bunx --bun`, `bun add`).
+- **Framework**: Next.js `16.5.x` (App Router, Turbopack, `cacheComponents: true`, `partialPrefetching: true`), React `19.x`, TypeScript `5.x` (`strict: true`).
+- **Styling & UI**: Tailwind CSS v4 (`app/globals.css`), shadcn/ui (`base-nova` / `@base-ui/react` dengan prop `render`, **tanpa** `asChild`), `lucide-react`, Recharts (lazy-loaded via `next/dynamic`), `next-themes` (dark/light mode).
+- **Typography & Brand**: Self-hosted `Poppins` (`--font-sans`) + `Geist Mono` (`--font-mono`) di `public/fonts/`; logo resmi NSOC di `public/images/nsoc.png` & `public/images/nsoc-light.png`.
+- **Database & Migration**: PostgreSQL + Prisma ORM 8 (`@prisma/orm-postgres`).
+  - SOP perubahan skema: Edit `prisma/contract.prisma` -> `bun run contract:emit` -> `bun run db:migrate:plan -- --name <nama>` -> `bun run db:migrate`.
+- **Caching**: Next.js 16 `"use cache"` + `cacheLife("minutes")` + `cacheTag(...)` di `lib/cache/tags.ts`, `lib/db/queries/master-cache.ts`, dan `lib/auth/rbac.ts`, dengan invalidasi `revalidateTag(tag, { expire: 0 })` di setiap mutation service.
+- **REST API Pattern**: Single catch-all `app/api/[[...route]]/route.ts` -> `app/api/routes.ts` -> `app/api/<feature>/{routes,controller,service,repository,payload}/`.
+
+---
+
+## 3. Struktur Organisasi & Master Data Resmi (Sheet Excel Y2)
+
+Seluruh master data di-seed secara idempoten melalui `prisma/seed.ts` & `prisma/seed-y2-data.ts` (mengacu 100% pada sheet `Y2 (Agustus 2025 - July 2026)`). Tabel `KpiEntry`, `Personnel`, dan `CoachingCase` sengaja dibiarkan kosong saat seed agar diisi data riil.
+
+### 3.1 Grup Unit (5 Grup)
+| Kode | Nama | Masuk Total Skor NSOC (`inTotalScore`) |
+|---|---|---|
+| `NSIM` | NSIM | Ya (`true`) |
+| `MENE` | MENE | Ya (`true`) |
+| `FBB` | FBB | Ya (`true`) |
+| `SERVICE_SUPPORT` | Service Support & General | Tidak (`false`) |
+| `AUTOMATION` | Automation | Tidak (`false`) |
+
+### 3.2 Unit Operasional (17 Unit · 120 Master KPI · Total Bobot 186)
+- **Level L1 (4 Unit)**:
+  - `L1_NIM` (NSIM, 6 KPI, bobot 17)
+  - `L1_SIM` (NSIM, 6 KPI, bobot 21)
+  - `L1_NCM_SPM` (NSIM, 8 KPI, bobot 25)
+  - `L1_FBB` (FBB, 11 KPI, bobot 29)
+- **Level L2 (8 Unit)**:
+  - `L2_NIM` (NSIM, 14 KPI, bobot 14)
+  - `L2_NPM` (NSIM, 2 KPI, bobot 2)
+  - `L2_SIM` (NSIM, 16 KPI, bobot 16)
+  - `L2_NCM_SPM` (NSIM, 5 KPI, bobot 5)
+  - `L2_NOIM` (NSIM, 9 KPI, bobot 9)
+  - `L2_IREG` (MENE, 8 KPI, bobot 5.5)
+  - `L2_RANOP` (MENE, 5 KPI, bobot 2.5)
+  - `L2_FBB` (FBB, 15 KPI, bobot 22)
+- **Supporting (5 Unit)**:
+  - `L1_SERVICE_SUPPORT` (5 KPI, bobot 5), `L1_GENERAL` (1 KPI, bobot 3), `L2_GENERAL` (1 KPI, bobot 1)
+  - `L1_AUTOMATION` (4 KPI, bobot 5), `L2_AUTOMATION` (4 KPI, bobot 4)
+
+### 3.3 Periode Bulanan
+- Seeded otomatis: **41 periode** (`Agustus – Desember 2025` + penuh 12 bulan **2026**, **2027**, **2028**), semua berstatus `OPEN`.
+- Status periode: `OPEN` (bisa diisi/edit), `LOCKED` (terkunci untuk verifikasi), `CLOSED` (arsip final).
+- Histori bulan lama dilindungi lewat snapshot (`weightSnapshot`, `scoringSnapshot`) di `KpiEntry`.
+
+---
+
+## 4. Rumus Penilaian & Agregasi (`lib/kpi/scoring.ts`)
+
+1. **Skor Per KPI**:
+   - `earnedScore = round(weight * scoreRatio, 2)` berdasarkan **28 Skema Master Scoring** (batas numerik tanpa celah / gap-free).
+   - **Parser Aktual Cerdas (`parseNumericActual`)**: mendukung format `H:MM:SS` & `MM:SS` (`0:08:55`, `08:53 Minutes`, `14:26 hour`), durasi majemuk (`3 Hour 12 min 41 Sec`, `35 Minutes` otomatis dikonversi ke jam pada KPI `DURATION_HR`), koma desimal Indonesia (`9,74`, `96,30%`), typo titik ganda (`6..06`), pertidaksamaan (`<2 hari`), rasio desimal Excel (`0.97` -> `97%`), dan variasi teks compliance (`On Time Deliver`, `Deliver Tgl 8`, `Late >2`, `Belum ada dashboard`, `24x7`).
+2. **Pencapaian Unit (Bulanan)**:
+   - `weightedScore = min(100, (SUM(earnedScore) / SUM(weightSnapshot)) * 100)`
+3. **Rata-Rata Grup (`NSIM`, `MENE`, `FBB`) & Level (`L1`, `L2`)**:
+   - Hanya merata-ratakan unit yang memiliki isian (`filledKpis > 0`) — sama dengan `AVERAGE` Excel agar unit kosong tidak menarik skor turun ke 0%.
+4. **Indeks Total NSOC**:
+   - Rata-rata `averageScore` dari grup dengan `inTotalScore = true` dan `filledKpis > 0`.
+   - Grup `inTotalScore = false` (`SERVICE_SUPPORT`, `AUTOMATION`) dihitung terpisah sebagai `supportingScore`.
+
+---
+
+## 5. Role, Hak Akses (RBAC) & Menu Sidebar
+
+Terdapat **37 permissions** dan **7 system roles** (`lib/auth/permissions.ts`):
+
+| Role (`code`) | Cakupan Data | Menu Sidebar yang Tampil |
+|---|---|---|
+| **Super Admin** (`superadmin`) | Semua unit & seluruh sistem | Semua menu |
+| **Admin / HR** (`admin`) | Semua unit, verifikasi KPI, master data, approve SP2/SP3 | Semua menu sesuai izin (kecuali hapus/ubah Super Admin) |
+| **Supervisor / Koordinator** (`supervisor`) | **Trend & Heatmap: Semua Unit**; Input KPI: unit ditetapkan; Pembinaan SDM: area supervisi (`supervisorNik = NIK` atau unitnya), approve BATL/SP1, usulkan SP2/SP3 | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
+| **Unit / Leader Unit** (`unit`) | Hanya unit yang ditetapkan (`allowedUnitIds`): Dashboard, Trend & Heatmap, Input KPI, kelola data anggota & pembinaan unitnya | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
+| **Team Leader** (`tl`) | Hanya unit/timnya (`teamLeaderNik = NIK` atau `allowedUnitIds`): Dashboard, Trend & Heatmap, Input KPI, kelola anggota, Coaching/CFS/Konseling, usulkan BATL/SP1, validasi NC | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
+| **QC / Eksternal** (`qc`) | Input & pantau temuan eksternal (NC) | Ringkasan Eksekutif, Pembinaan SDM (tab Temuan Eksternal) |
+| **Agent / Personel** (`personel`) | Data pembinaan pribadi (`nik = user.nik`) & isi komitmen | Ringkasan Eksekutif, Pembinaan SDM (tab Pembinaan Saya) |
+
+- **Kredensial Seed Default**: `superadmin`, `admin`, serta 17 akun `unit.<kode_unit_kecil>` (`unit.l1_nim` s/d `unit.l2_automation`) dengan password dari `SEED_SUPERADMIN_PASSWORD` di `.env` (fallback `ChangeMe123!`).
+
+---
+
+## 6. Modul Fitur & Route Aplikasi (18 Route)
+
+1. **`/`** — Login (Email/Username + Password, JWT HS256 cookie `httpOnly`).
+2. **`/dashboard`** — Ringkasan Eksekutif (4 Hero/Summary cards, Tren Indeks KPI, Komposisi Status KPI, Watchlist + KPI Detail Drawer, Kinerja Departemen & Unit, Tabel Rincian Unit dengan Search + Dropdown Filter Grup, pemilih **Tahun -> Bulan/Setahun** + Date Range Picker, dan **Wallboard Mode** khusus pemilik izin `reports:read`).
+3. **`/performance/l1` & `/performance/l2`** — KPI Scorecard Bulanan L1/L2 (multi-tahun via `?year=YYYY`, sparkline tren, export CSV, cetak, KPI drawer).
+4. **`/performance/trends`** — Trend & Heatmap Bulanan (multi-tahun, grafik tren per departemen, heatmap 12 bulan, badge cakupan *Semua Unit* untuk HR/Supervisor atau *Unit Saya* untuk Unit Leader/TL).
+5. **`/kpi/entries`** — Input & Verifikasi KPI Bulanan (pemilih **Tahun -> Bulan -> Unit**, 4 kartu ringkasan, auto-hitung skor dari Master Scoring saat mengetik/memilih aktual, submit & verifikasi/revisi oleh Admin).
+6. **`/kpi/master`** — Master KPI (CRUD 120+ KPI, tautan ke Master Scoring, import CSV/Excel, pagination).
+7. **`/kpi/scoring`** — Master Scoring (CRUD 28+ skema & tier, simulator perhitungan live).
+8. **`/coaching`** — **Pembinaan SDM (format BOLEN)**:
+   - **Data Anggota**: CRUD anggota (`NIK`, Nama, Jabatan, Unit, NIK TL, NIK Supervisor), Download Template CSV & Import CSV massal, pagination.
+   - **Dashboard SDM**: 4 kartu ringkasan + metrik workflow, tabel **Keterkaitan KPI ↔ SDM**, daftar sanksi aktif, grafik **Tren Pembinaan vs Indeks KPI**.
+   - **Temuan Eksternal (NC)**: input temuan `NCxxxx`, validasi TL atau kembalikan (*Recon*).
+   - **Persetujuan**: antrean approval `BATL/SP1` (Supervisor) & `SP2/SP3` (Admin/HR).
+   - **History Pembinaan**: filter Jenis/Status, indikator **Efektivitas** (*KPI Membaik* / *Belum Membaik* / *Menunggu Periode Berikut*), Export CSV.
+   - **Pembinaan Saya**: status sanksi aktif, tanggal pemutihan, form isi komitmen.
+   - **Kode Kategori (`401`–`411` + masa pemutihan 3/6 bulan)** & **Matriks Hak Akses**.
+9. **`/units`**, **`/periods`**, **`/audit-logs`** (server-side PostgreSQL pagination & filter Tahun -> Bulan), **`/users`** (termasuk field `NIK`), **`/roles`**, **`/settings`**.
+
+---
+
+## 7. Skema Database Inti (`prisma/contract.prisma`)
+
+- **Auth & RBAC**: `User` (termasuk `nik`), `Role`, `Permission`, `UserRole`, `RolePermission`.
+- **Organisasi & Periode**: `UnitGroup`, `Unit`, `Period`.
+- **KPI & Scoring**: `ScoringScheme`, `ScoringTier`, `KpiDefinition`, `KpiEntry`.
+- **Pembinaan SDM**: `Personnel`, `CoachingCase`.
+- **Audit**: `AuditLog` (append-only dengan composite index untuk pagination cepat).
+
+---
+
+## 8. Standar UX & Desain NSOC PULSE
+
+- **Pemilih Periode**: Selalu pecah menjadi **Pilih Tahun -> Pilih Bulan** (maks. 12 item per tahun) — jangan pernah membuat dropdown datar lintas tahun.
+- **Filter Tabel**: Search input sejajar dengan Dropdown Filter (`<Select>` dengan ikon `Filter`) — hindari bar pill panjang untuk daftar kategori banyak.
+- **Ukuran Kontrol & Tombol**: Tinggi konsisten `h-10 rounded-[10px]`, tombol utama memakai `pulse-btn-primary`, tombol sekunder `variant="outline"`, aksi baris tabel memakai dropdown `MoreHorizontal` atau tombol kompak `h-8 rounded-[8px]`.
+- **Pagination**: Semua tabel utama menggunakan `usePagination` + `TablePagination` (default 10 baris/halaman).
+- **Verifikasi Wajib**: Setiap perubahan kode harus lulus `bun run lint`, `bunx tsc --noEmit`, dan `bun run build` dengan 0 error.
