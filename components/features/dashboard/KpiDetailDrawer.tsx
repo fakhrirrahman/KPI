@@ -7,7 +7,6 @@ import type { DashboardWatchlistItem } from "@/app/api/dashboard/service/dashboa
 
 interface KpiDetailDrawerProps {
   item: DashboardWatchlistItem | null;
-  isMockData?: boolean;
   onClose: () => void;
 }
 
@@ -26,7 +25,6 @@ function statusChipInfo(status: string): { label: string; cls: string } {
 
 export function KpiDetailDrawer({
   item,
-  isMockData = false,
   onClose,
 }: KpiDetailDrawerProps) {
   const closeBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -47,9 +45,7 @@ export function KpiDetailDrawer({
   if (!item) return null;
 
   const chip = statusChipInfo(item.achievementStatus);
-  const editHref = isMockData
-    ? "/kpi/entries"
-    : `/kpi/entries?unitId=${item.unitId}&periodId=${item.periodId}`;
+  const editHref = `/kpi/entries?unitId=${item.unitId}&periodId=${item.periodId}`;
 
   return (
     <div

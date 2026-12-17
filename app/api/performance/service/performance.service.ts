@@ -1,17 +1,21 @@
-import {
-  buildMockPerformanceDatasetForUnits,
-  statusFromAchievement,
-} from "@/app/api/performance/service/performance.mock";
 import type {
   KpiMonthlyPoint,
   MonthlyPeriodItem,
   PerformanceDataset,
   PerformanceKpiRow,
   PerformanceUnitItem,
+  ScorecardStatus,
 } from "@/app/api/performance/service/performance.types";
 import type { UserAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/prisma";
 import { parseNumericActual, roundScore } from "@/lib/kpi/scoring";
+
+function statusFromAchievement(pct: number | null): ScorecardStatus {
+  if (pct === null) return "na";
+  if (pct >= 99.5) return "ok";
+  if (pct >= 50) return "warn";
+  return "bad";
+}
 
 const MONTHS_FULL = [
   "Januari",
@@ -206,10 +210,6 @@ export const performanceService = {
       .filter((d) => d.unit?.level === "L1" || d.unit?.level === "L2")
       .sort((a, b) => a.unitId - b.unitId || a.sortOrder - b.sortOrder);
 
-    if (entries.length === 0 || scopedDefs.length === 0) {
-      return buildMockPerformanceDatasetForUnits(scopedUnits, activeYear);
-    }
-
     const kpis: PerformanceKpiRow[] = scopedDefs.map((def) => {
       const unitType = inferUnitType(def.scoringScheme?.valueType, def.target);
       const direction = inferDirection(def.scoringScheme?.direction, unitType);
@@ -286,7 +286,6 @@ export const performanceService = {
     });
 
     return {
-      isMockData: false,
       schemaWarning,
       year: activeYear,
       periods: periodItems,

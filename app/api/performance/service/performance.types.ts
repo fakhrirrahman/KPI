@@ -47,7 +47,6 @@ export interface PerformanceKpiRow {
 }
 
 export interface PerformanceDataset {
-  isMockData: boolean;
   schemaWarning?: string | null;
   year: number;
   periods: MonthlyPeriodItem[];

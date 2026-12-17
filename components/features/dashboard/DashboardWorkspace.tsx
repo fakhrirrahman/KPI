@@ -254,7 +254,7 @@ export function DashboardWorkspace({
     monthlyTrend,
   } = data;
 
-  const activePeriodId = !data.isMockData && period ? String(period.id) : "";
+  const activePeriodId = period ? String(period.id) : "";
   const hasOverallData = summary.filledKpis > 0;
   const onTargetPct =
     statusMix.measured > 0
@@ -462,14 +462,6 @@ export function DashboardWorkspace({
           ) : (
             <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
               {range.periodCount} periode
-            </span>
-          )}
-          {data.isMockData && (
-            <span
-              title="Menampilkan data mock ilustrasi karena belum ada entri KPI aktual di database"
-              className="pulse-chip pulse-chip-wc"
-            >
-              Data Mock
             </span>
           )}
         </div>
@@ -711,9 +703,7 @@ export function DashboardWorkspace({
               Narasi Eksekutif
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {data.isMockData
-                ? "Sorotan utama berdasarkan data mock ilustrasi"
-                : "Sorotan utama berdasarkan data aktual database"}
+              Sorotan utama berdasarkan data aktual database
             </p>
           </div>
 
@@ -1050,11 +1040,9 @@ export function DashboardWorkspace({
               </thead>
               <tbody>
                 {unitTablePagination.items.map((unit) => {
-                  const detailHref = data.isMockData
-                    ? "/kpi/entries"
-                    : activePeriodId
-                      ? `/kpi/entries?unitId=${unit.unitId}&periodId=${encodeURIComponent(activePeriodId)}`
-                      : `/kpi/entries?unitId=${unit.unitId}`;
+                  const detailHref = activePeriodId
+                    ? `/kpi/entries?unitId=${unit.unitId}&periodId=${encodeURIComponent(activePeriodId)}`
+                    : `/kpi/entries?unitId=${unit.unitId}`;
                   const st = scoreStatus(
                     unit.weightedScore,
                     unit.filledKpis > 0
@@ -1172,7 +1160,6 @@ export function DashboardWorkspace({
       {/* Slide-over KPI Detail Drawer */}
       <KpiDetailDrawer
         item={selectedWatchItem}
-        isMockData={data.isMockData}
         onClose={() => setSelectedWatchItem(null)}
       />
 

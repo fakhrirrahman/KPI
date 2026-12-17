@@ -17,13 +17,11 @@ async function ScoringMasterContent() {
     return <AccessDenied permission={PERMISSIONS.KPI_DEFINITION_READ} />;
   }
 
-  const { items: schemes, isMockData } =
-    await scoringSchemeService.listWithFallback();
+  const schemes = await scoringSchemeService.list().catch(() => []);
 
   return (
     <ScoringMasterWorkspace
       initialSchemes={schemes}
-      isMockData={isMockData}
       canManage={hasPermission(access, PERMISSIONS.KPI_DEFINITION_MANAGE)}
     />
   );

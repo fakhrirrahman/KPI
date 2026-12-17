@@ -72,14 +72,15 @@ export function roundScore(value: number, decimals = 2): number {
 }
 
 /**
- * Menghitung kontribusi skor terbobot satu KPI.
- * Bobot disimpan dalam persentase (misal 12.5 berarti 12.5%).
+ * Menghitung pencapaian persentase unit dari total skor diperoleh dibagi total bobot.
+ * Setiap KPI menghasilkan `score = weight * scoreRatio` (rentang 0..weight).
  */
 export function computeWeightedContribution(
   score: number,
-  weightPercent: number
+  weight: number
 ): number {
-  return (score * weightPercent) / 100;
+  if (weight <= 0) return 0;
+  return (score / weight) * 100;
 }
 
 export function summarizeUnitScore(input: UnitScoreInput): UnitScoreSummary {
@@ -87,12 +88,17 @@ export function summarizeUnitScore(input: UnitScoreInput): UnitScoreSummary {
   const checkedKpis = input.entries.filter((e) => e.isChecked).length;
 
   let totalWeight = 0;
-  let weightedSum = 0;
+  let totalEarnedScore = 0;
 
   for (const entry of input.entries) {
     totalWeight += entry.weightSnapshot;
-    weightedSum += computeWeightedContribution(entry.score, entry.weightSnapshot);
+    totalEarnedScore += entry.score;
   }
+
+  const weightedScore =
+    totalWeight > 0
+      ? roundScore(Math.min(100, (totalEarnedScore / totalWeight) * 100))
+      : 0;
 
   const completionRate =
     input.totalKpis > 0 ? roundScore((filledKpis / input.totalKpis) * 100) : 0;
@@ -111,7 +117,7 @@ export function summarizeUnitScore(input: UnitScoreInput): UnitScoreSummary {
     completionRate,
     checkedRate,
     totalWeight: roundScore(totalWeight),
-    weightedScore: roundScore(weightedSum),
+    weightedScore,
   };
 }
 

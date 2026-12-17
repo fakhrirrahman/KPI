@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  FlaskConical,
   ListChecks,
   MoreHorizontal,
   Pencil,
@@ -65,7 +64,6 @@ interface KpiMasterWorkspaceProps {
   initialDefinitions: KpiDefinitionDto[];
   units: UnitDto[];
   scoringSchemes: ScoringSchemeDto[];
-  isMockData?: boolean;
   canManage: boolean;
 }
 
@@ -73,12 +71,10 @@ export function KpiMasterWorkspace({
   initialDefinitions,
   units,
   scoringSchemes,
-  isMockData = false,
   canManage,
 }: KpiMasterWorkspaceProps) {
   const [definitions, setDefinitions] =
     React.useState<KpiDefinitionDto[]>(initialDefinitions);
-  const [mockMode, setMockMode] = React.useState(isMockData);
   const [filterUnitId, setFilterUnitId] = React.useState<string>("all");
   const [filterLevel, setFilterLevel] = React.useState<string>("all");
   const [filterSchemeId, setFilterSchemeId] = React.useState<string>("all");
@@ -115,14 +111,13 @@ export function KpiMasterWorkspace({
 
   async function refreshDefinitions() {
     try {
-      const res = await fetch("/api/kpi-definitions");
+      const res = await fetch("/api/kpi-definitions?limit=100");
       const json = (await res.json()) as {
         ok: boolean;
         data?: KpiDefinitionDto[];
       };
-      if (json.ok && json.data && json.data.length > 0) {
+      if (json.ok && json.data) {
         setDefinitions(json.data);
-        setMockMode(false);
       }
     } catch {
       // Keep local state on network failure
@@ -214,82 +209,6 @@ export function KpiMasterWorkspace({
       isActive,
     };
 
-    function applyLocalMockSave() {
-      const now = new Date().toISOString();
-      const matchedUnit = units.find((u) => u.id === payload.unitId) ?? null;
-      const schemeSummary = matchedScheme
-        ? {
-            id: matchedScheme.id,
-            code: matchedScheme.code,
-            name: matchedScheme.name,
-            description: matchedScheme.description,
-            valueType: matchedScheme.valueType,
-            direction: matchedScheme.direction,
-            unitLabel: matchedScheme.unitLabel,
-            isActive: matchedScheme.isActive,
-            tiers: matchedScheme.tiers,
-          }
-        : null;
-
-      if (editing) {
-        setDefinitions((prev) =>
-          prev.map((item) =>
-            item.id === editing.id
-              ? {
-                  ...item,
-                  ...payload,
-                  unit: matchedUnit
-                    ? {
-                        id: matchedUnit.id,
-                        code: matchedUnit.code,
-                        name: matchedUnit.name,
-                        level: matchedUnit.level,
-                        unitGroupId: matchedUnit.unitGroupId,
-                      }
-                    : null,
-                  scoringScheme: schemeSummary,
-                  updatedAt: now,
-                }
-              : item
-          )
-        );
-      } else {
-        const nextId = Math.max(0, ...definitions.map((d) => d.id)) + 1;
-        setDefinitions((prev) => [
-          ...prev,
-          {
-            id: nextId,
-            ...payload,
-            unit: matchedUnit
-              ? {
-                  id: matchedUnit.id,
-                  code: matchedUnit.code,
-                  name: matchedUnit.name,
-                  level: matchedUnit.level,
-                  unitGroupId: matchedUnit.unitGroupId,
-                }
-              : null,
-            scoringScheme: schemeSummary,
-            createdAt: now,
-            updatedAt: now,
-          },
-        ]);
-      }
-
-      toast.add({
-        title: editing
-          ? "Master KPI diperbarui (Mode Presentasi)"
-          : "Master KPI ditambahkan (Mode Presentasi)",
-        type: "success",
-      });
-      setDialogOpen(false);
-    }
-
-    if (mockMode) {
-      applyLocalMockSave();
-      return;
-    }
-
     setSaving(true);
     try {
       const url = editing
@@ -324,7 +243,7 @@ export function KpiMasterWorkspace({
       setDialogOpen(false);
       await refreshDefinitions();
     } catch {
-      applyLocalMockSave();
+      toast.add({ title: "Terjadi kesalahan jaringan", type: "error" });
     } finally {
       setSaving(false);
     }
@@ -336,15 +255,6 @@ export function KpiMasterWorkspace({
         `Hapus Master KPI '${def.code}' (${def.metric})? Isian bulanan terkait juga akan terhapus.`
       )
     ) {
-      return;
-    }
-
-    if (mockMode) {
-      setDefinitions((prev) => prev.filter((item) => item.id !== def.id));
-      toast.add({
-        title: "Master KPI dihapus (Mode Presentasi)",
-        type: "info",
-      });
       return;
     }
 
@@ -564,12 +474,6 @@ export function KpiMasterWorkspace({
       {/* Header strip */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          {mockMode && (
-            <span className="pulse-chip-warn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
-              <FlaskConical aria-hidden="true" className="size-3.5" />
-              Data Mock (Sinkron Unit DB)
-            </span>
-          )}
           <span className="text-xs leading-relaxed text-muted-foreground">
             Setiap KPI terhubung ke Unit aktif dari menu Unit & Grup dan skema
             di Master Scoring untuk penilaian otomatis.

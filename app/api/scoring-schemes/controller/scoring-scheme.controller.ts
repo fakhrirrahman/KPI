@@ -26,17 +26,12 @@ export const scoringSchemeController = {
 
     const activeOnly = searchParams.get("activeOnly") === "true";
     const valueType = searchParams.get("valueType") || undefined;
-    const withFallback = searchParams.get("fallback") === "true";
     const paginationParams = parsePaginationParams(searchParams, 10, 100);
 
-    const allItems = withFallback
-      ? (
-          await scoringSchemeService.listWithFallback({
-            activeOnly,
-            valueType,
-          })
-        ).items
-      : await scoringSchemeService.list({ activeOnly, valueType });
+    const allItems = await scoringSchemeService.list({
+      activeOnly,
+      valueType,
+    });
 
     const { items, pagination } = paginateItems(allItems, paginationParams);
     return okPaginated(items, pagination);

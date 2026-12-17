@@ -1,6 +1,5 @@
 import { NotFoundError, BadRequestError } from "@/app/api/_http/errors";
 import { dashboardRepository } from "@/app/api/dashboard/repository/dashboard.repository";
-import { buildMockDashboardSummary } from "@/app/api/dashboard/service/dashboard.mock";
 import type { UserAccess } from "@/lib/auth/rbac";
 import {
   roundScore,
@@ -96,7 +95,6 @@ export interface DashboardPeriodOption {
 }
 
 export interface DashboardSummaryResponse {
-  isMockData?: boolean;
   period: DashboardPeriodOption | null;
   availablePeriods: DashboardPeriodOption[];
   range: DashboardRangeMeta;
@@ -184,10 +182,6 @@ export const dashboardService = {
       dashboardRepository.findAllEntriesWithDefinition().catch(() => []),
     ]);
 
-    if (allEntries.length === 0) {
-      return buildMockDashboardSummary(opts);
-    }
-
     let startDate: string;
     let endDate: string;
     let matchedPeriods = allPeriods;
@@ -234,7 +228,18 @@ export const dashboardService = {
       endDate = lastDayOfMonth(target.year, target.month);
       matchedPeriods = [target];
     } else if (allPeriods.length > 0) {
-      matchedPeriods = allPeriods.slice(-12);
+      const periodsWithEntries = new Set(allEntries.map((e) => e.periodId));
+      const filledPeriods = allPeriods.filter((p) =>
+        periodsWithEntries.has(p.id)
+      );
+      const targetYear =
+        filledPeriods.length > 0
+          ? filledPeriods[filledPeriods.length - 1]!.year
+          : new Date().getFullYear();
+      const sameYearPeriods = allPeriods.filter((p) => p.year === targetYear);
+
+      matchedPeriods =
+        sameYearPeriods.length > 0 ? sameYearPeriods : allPeriods.slice(-12);
       const first = matchedPeriods[0]!;
       const last = matchedPeriods[matchedPeriods.length - 1]!;
       startDate = firstDayOfMonth(first.year, first.month);
@@ -535,6 +540,16 @@ export const dashboardService = {
       return 2;
     };
 
+    const computeAchievementPct = (
+      entry: (typeof scopedMatchedEntries)[number]
+    ): number => {
+      const weight = entry.weightSnapshot || entry.kpiDefinition?.weight || 0;
+      if (weight > 0) {
+        return roundScore(Math.min(100, (entry.score / weight) * 100), 1);
+      }
+      return roundScore(Math.min(100, entry.score), 1);
+    };
+
     const watchlist: DashboardWatchlistItem[] = Array.from(
       latestEntryByDef.values()
     )
@@ -542,12 +557,14 @@ export const dashboardService = {
         (entry) =>
           entry.achievementStatus === "NOT_ACHIEVED" ||
           entry.achievementStatus === "ON_PROGRESS" ||
-          (entry.achievementStatus !== "NA" && entry.score < 95)
+          (entry.achievementStatus !== "NA" &&
+            computeAchievementPct(entry) < 95)
       )
       .sort(
         (a, b) =>
           severityRank(a.achievementStatus) -
-            severityRank(b.achievementStatus) || a.score - b.score
+            severityRank(b.achievementStatus) ||
+          computeAchievementPct(a) - computeAchievementPct(b)
       )
       .slice(0, 10)
       .map((entry) => {
@@ -565,7 +582,7 @@ export const dashboardService = {
           scope: def.scope,
           target: def.target,
           actualValue: entry.actualValue,
-          score: entry.score,
+          score: computeAchievementPct(entry),
           weight: entry.weightSnapshot || def.weight,
           achievementStatus: entry.achievementStatus,
           remark: entry.remark,

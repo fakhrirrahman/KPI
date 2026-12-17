@@ -7,7 +7,6 @@ import {
   Calendar,
   CheckCircle2,
   Download,
-  FlaskConical,
   Layers,
   Printer,
   Search,
@@ -402,12 +401,6 @@ export function ScorecardWorkspace({
       {/* Top strip: Monthly-only period selector */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          {dataset.isMockData && (
-            <span className="pulse-chip-warn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
-              <FlaskConical aria-hidden="true" className="size-3.5" />
-              Data Mock (Bulanan)
-            </span>
-          )}
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground">
             <Calendar
               aria-hidden="true"

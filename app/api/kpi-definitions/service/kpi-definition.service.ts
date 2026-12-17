@@ -12,7 +12,6 @@ import {
   type UpdateKpiDefinitionPayload,
 } from "@/app/api/kpi-definitions/payload/kpi-definition.payload";
 import { kpiDefinitionRepository } from "@/app/api/kpi-definitions/repository/kpi-definition.repository";
-import { MOCK_KPI_DEFINITIONS } from "@/app/api/kpi-definitions/service/kpi-definition.mock";
 import {
   recordAuditLog,
   type AuditRequestMeta,
@@ -46,32 +45,6 @@ export const kpiDefinitionService = {
     });
 
     return filtered.map(toKpiDefinitionDto);
-  },
-
-  async listWithFallback(
-    actor: UserAccess,
-    filters?: { unitId?: number; activeOnly?: boolean }
-  ): Promise<{ items: KpiDefinitionDto[]; isMockData: boolean }> {
-    try {
-      const dbItems = await kpiDefinitionService.list(actor, filters);
-      if (dbItems.length > 0) {
-        return { items: dbItems, isMockData: false };
-      }
-    } catch {
-      // Fallback to mock KPI definitions if DB is empty or unreachable
-    }
-
-    const filteredMock = MOCK_KPI_DEFINITIONS.filter((item) => {
-      if (filters?.unitId !== undefined && item.unitId !== filters.unitId) {
-        return false;
-      }
-      if (filters?.activeOnly && !item.isActive) {
-        return false;
-      }
-      return true;
-    });
-
-    return { items: filteredMock, isMockData: true };
   },
 
   async getById(id: number, actor: UserAccess): Promise<KpiDefinitionDto> {

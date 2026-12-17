@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Calculator,
   CheckCircle2,
-  FlaskConical,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -62,7 +61,6 @@ import {
 
 interface ScoringMasterWorkspaceProps {
   initialSchemes: ScoringSchemeDto[];
-  isMockData?: boolean;
   canManage: boolean;
 }
 
@@ -292,12 +290,10 @@ function getDefaultUnitLabel(valueType: ScoringValueType): string {
 
 export function ScoringMasterWorkspace({
   initialSchemes,
-  isMockData = false,
   canManage,
 }: ScoringMasterWorkspaceProps) {
   const [schemes, setSchemes] =
     React.useState<ScoringSchemeDto[]>(initialSchemes);
-  const [mockMode, setMockMode] = React.useState(isMockData);
   const [filterType, setFilterType] = React.useState<string>("all");
   const [search, setSearch] = React.useState("");
 
@@ -326,14 +322,13 @@ export function ScoringMasterWorkspace({
 
   async function refreshSchemes() {
     try {
-      const res = await fetch("/api/scoring-schemes");
+      const res = await fetch("/api/scoring-schemes?limit=100");
       const json = (await res.json()) as {
         ok: boolean;
         data?: ScoringSchemeDto[];
       };
-      if (json.ok && json.data && json.data.length > 0) {
+      if (json.ok && json.data) {
         setSchemes(json.data);
-        setMockMode(false);
       }
     } catch {
       // Keep current state on network failure
@@ -473,57 +468,6 @@ export function ScoringMasterWorkspace({
       tiers: parsedTiers,
     };
 
-    function applyLocalMockSave() {
-      const now = new Date().toISOString();
-      if (editing) {
-        setSchemes((prev) =>
-          prev.map((s) =>
-            s.id === editing.id
-              ? {
-                  ...s,
-                  ...payload,
-                  tiers: parsedTiers.map((t, idx) => ({
-                    ...t,
-                    id: editing.id * 100 + idx + 1,
-                    scoringSchemeId: editing.id,
-                  })),
-                  updatedAt: now,
-                }
-              : s
-          )
-        );
-      } else {
-        const nextId = Math.max(0, ...schemes.map((s) => s.id)) + 1;
-        setSchemes((prev) => [
-          ...prev,
-          {
-            id: nextId,
-            ...payload,
-            kpiCount: 0,
-            tiers: parsedTiers.map((t, idx) => ({
-              ...t,
-              id: nextId * 100 + idx + 1,
-              scoringSchemeId: nextId,
-            })),
-            createdAt: now,
-            updatedAt: now,
-          },
-        ]);
-      }
-      toast.add({
-        title: editing
-          ? "Master Scoring diperbarui (Mode Presentasi)"
-          : "Master Scoring ditambahkan (Mode Presentasi)",
-        type: "success",
-      });
-      setDialogOpen(false);
-    }
-
-    if (mockMode) {
-      applyLocalMockSave();
-      return;
-    }
-
     setSaving(true);
     try {
       const url = editing
@@ -560,7 +504,7 @@ export function ScoringMasterWorkspace({
       setDialogOpen(false);
       await refreshSchemes();
     } catch {
-      applyLocalMockSave();
+      toast.add({ title: "Terjadi kesalahan jaringan", type: "error" });
     } finally {
       setSaving(false);
     }
@@ -577,15 +521,6 @@ export function ScoringMasterWorkspace({
     }
 
     if (!confirm(`Hapus Master Scoring '${scheme.code}' (${scheme.name})?`)) {
-      return;
-    }
-
-    if (mockMode) {
-      setSchemes((prev) => prev.filter((s) => s.id !== scheme.id));
-      toast.add({
-        title: "Master Scoring dihapus (Mode Presentasi)",
-        type: "info",
-      });
       return;
     }
 
@@ -647,12 +582,6 @@ export function ScoringMasterWorkspace({
       {/* Header strip */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          {mockMode && (
-            <span className="pulse-chip-warn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
-              <FlaskConical aria-hidden="true" className="size-3.5" />
-              Data Mock (Presentasi)
-            </span>
-          )}
           <span className="text-xs leading-relaxed text-muted-foreground">
             Setiap skema memakai rasio bobot (`scoreRatio`), sehingga 1 aturan
             bisa dipakai lintas KPI dengan bobot berbeda.

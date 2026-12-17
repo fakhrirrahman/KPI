@@ -1,9 +1,5 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import {
-  MOCK_MASTER_UNITS,
-  buildMockKpiDefinitionsForUnits,
-} from "@/app/api/kpi-definitions/service/kpi-definition.mock";
 import { kpiDefinitionService } from "@/app/api/kpi-definitions/service/kpi-definition.service";
 import { scoringSchemeService } from "@/app/api/scoring-schemes/service/scoring-scheme.service";
 import { unitService } from "@/app/api/units/service/unit.service";
@@ -23,33 +19,17 @@ async function KpiMasterContent() {
     return <AccessDenied permission={PERMISSIONS.KPI_DEFINITION_READ} />;
   }
 
-  const [dbUnits, schemeResult] = await Promise.all([
+  const [units, scoringSchemes, definitions] = await Promise.all([
     unitService.list(access).catch(() => []),
-    scoringSchemeService.listWithFallback(),
+    scoringSchemeService.list().catch(() => []),
+    kpiDefinitionService.list(access).catch(() => []),
   ]);
-
-  const resolvedUnits = dbUnits.length > 0 ? dbUnits : MOCK_MASTER_UNITS;
-
-  let definitions: Awaited<ReturnType<typeof kpiDefinitionService.list>> = [];
-  let isMockData = false;
-
-  try {
-    definitions = await kpiDefinitionService.list(access);
-  } catch {
-    definitions = [];
-  }
-
-  if (definitions.length === 0) {
-    definitions = buildMockKpiDefinitionsForUnits(resolvedUnits);
-    isMockData = true;
-  }
 
   return (
     <KpiMasterWorkspace
       initialDefinitions={definitions}
-      units={resolvedUnits}
-      scoringSchemes={schemeResult.items}
-      isMockData={isMockData}
+      units={units}
+      scoringSchemes={scoringSchemes}
       canManage={hasPermission(access, PERMISSIONS.KPI_DEFINITION_MANAGE)}
     />
   );
