@@ -33,27 +33,28 @@ Aplikasi full-stack berbasis **Next.js 16 (App Router)**, **React 19**, **TypeSc
    JWT_EXPIRES_IN="7d"
    ```
 
-3. **Inisialisasi database, jalankan seeder SUPERADMIN, & dev server:**
+3. **Jalankan migrasi database, seeder awal, & dev server:**
 
    ```bash
-   bun run contract:emit      # Emit contract.json & contract.d.ts dari prisma/contract.prisma
-   bun prisma db init         # Buat tabel di database PostgreSQL
-   bun run db:seed            # Seed akun awal SUPERADMIN (idempotent)
+   bun run db:migrate         # Terapkan seluruh migration di migrations/ ke PostgreSQL
+   bun run db:seed            # Seed Master Data (Roles, Permissions, Users, Units, Periods, Master Scoring & KPI)
    bun dev                    # Jalankan development server di http://localhost:3000
    ```
 
 ## Available Scripts
 
 ```bash
-bun dev                    # Development server (Turbopack)
-bun run build              # Production build
-bun start                  # Start production server
-bun run lint               # ESLint check
-bun run contract:emit      # Regenerate prisma/contract.json & prisma/contract.d.ts
-bun prisma db init         # Sync / inisialisasi tabel ke PostgreSQL
-bun run db:seed            # Jalankan seeder SUPERADMIN (prisma/seed.ts)
-bun prisma migration status # Cek status migrasi
-bunx --bun shadcn@latest add <component> # Tambah komponen shadcn/ui ke components/ui/
+bun dev                                              # Development server (Turbopack)
+bun run build                                        # Production build
+bun start                                            # Start production server
+bun run lint                                         # ESLint check
+bun run contract:emit                                # Regenerate prisma/contract.json & prisma/contract.d.ts
+bun run db:migrate:plan -- --name <nama-perubahan>   # Buat paket migration baru di migrations/app/
+bun run db:migrate                                   # Terapkan migration pending ke PostgreSQL
+bun run db:migrate:status                            # Cek status migration terhadap database
+bun run db:migrate:log                               # Lihat riwayat migration yang sudah dijalankan
+bun run db:seed                                      # Jalankan seeder Master Data (idempotent, tanpa KpiEntry buatan)
+bunx --bun shadcn@latest add <component>             # Tambah komponen shadcn/ui ke components/ui/
 ```
 
 ---
@@ -140,10 +141,13 @@ kpi/
 │   └── utils.ts                  # Helper `cn` untuk shadcn/ui & utilitas umum
 │
 ├── prisma/                       # Prisma ORM 8 Data Contract (PostgreSQL)
-│   ├── contract.prisma           # Definisi model/tabel RBAC (User, Role, Permission, UserRole, RolePermission)
+│   ├── contract.prisma           # Definisi model/tabel (User, Role, Unit, Period, ScoringScheme, KpiDefinition, KpiEntry, AuditLog)
 │   ├── contract.json             # Compiled contract (generated, commit ke git)
 │   ├── contract.d.ts             # TypeScript types (generated, commit ke git)
-│   └── seed.ts                   # Seeder RBAC (default permissions, 4 roles, & superadmin via `bun run db:seed`)
+│   └── seed.ts                   # Seeder Master Data idempotent (`bun run db:seed`)
+├── migrations/                   # Riwayat & paket migration Prisma ORM 8 (commit ke git)
+│   ├── app/                      # Paket migration per perubahan skema & refs/db.json
+│   └── snapshots/                # Snapshot contract per hash revisi
 │
 ├── hooks/                        # Custom React hooks (client-side)
 │   └── use-mobile.ts             # Deteksi viewport mobile (dibutuhkan shadcn Sidebar)
@@ -194,13 +198,46 @@ agents/ ────────────────────────
 - **`lib/`**: Inti aplikasi — **tidak boleh** meng-import dari `components/` atau `app/`.
 - **`hooks/` & `stores/`**: Khusus client-side (membutuhkan konteks `"use client"`).
 
-### 2. Workflow Prisma ORM 8 (PostgreSQL)
-Prisma 8 menggunakan **contract-based workflow** (`prisma/contract.prisma` + `prisma.config.ts`) dan tidak lagi memakai `prisma generate`.
+### 2. Workflow Prisma ORM 8 & Migration (PostgreSQL)
+Prisma 8 menggunakan **contract-based workflow** (`prisma/contract.prisma` + `prisma.config.ts`) dan **tidak lagi memakai** `prisma generate` maupun `prisma migrate dev`.
 
-1. Edit model di `prisma/contract.prisma`.
-2. Jalankan `bun run contract:emit` untuk memperbarui `prisma/contract.json` dan `prisma/contract.d.ts` (keduanya di-commit ke git).
-3. Jalankan `bun prisma db init` (atau perintah migrasi Prisma 8) untuk sinkronisasi ke PostgreSQL.
-4. Import singleton `db` dari `@/lib/db/prisma` di dalam `lib/db/queries/` atau `lib/actions/`:
+#### SOP Wajib Setiap Kali Mengubah Schema Database
+Ikuti urutan berikut persis agar riwayat migration tetap rapi dan aman untuk staging/production:
+
+1. **Edit** model/kolom/index di `prisma/contract.prisma`.
+2. **Emit contract** untuk memperbarui `prisma/contract.json` dan `prisma/contract.d.ts`:
+   ```bash
+   bun run contract:emit
+   ```
+3. **Buat paket migration baru** di `migrations/app/` (ganti `tambah-kolom-xxx` dengan deskripsi singkat perubahan):
+   ```bash
+   bun run db:migrate:plan -- --name tambah-kolom-xxx
+   ```
+   > Jika ada operasi rename/hapus kolom atau tabel yang berpotensi menghilangkan data, Prisma 8 akan meminta konfirmasi eksplisit via flag `--rename`, `--backfill`, atau `--delete`.
+4. **Terapkan migration ke PostgreSQL**:
+   ```bash
+   bun run db:migrate
+   ```
+5. **Cek status & integritas migration** (opsional tapi disarankan):
+   ```bash
+   bun run db:migrate:status
+   bunx prisma migration check
+   ```
+6. **Commit ke Git seluruh file berikut sekaligus**:
+   - `prisma/contract.prisma`
+   - `prisma/contract.json`
+   - `prisma/contract.d.ts`
+   - Folder `migrations/`
+
+#### Deploy / Setup di Server atau Database Kosong Baru
+```bash
+bun install
+bun run db:migrate   # Membangun seluruh tabel, constraint, index, & foreign key dari migrations/
+bun run db:seed      # Mengisi Master Data awal (idempotent)
+```
+
+#### Penggunaan Client Database di Kode
+Selalu import singleton `db` dari `@/lib/db/prisma` di dalam repository/query layer:
 
 ```ts
 import { db } from "@/lib/db/prisma";
@@ -210,7 +247,7 @@ const user = await db.orm.public.User
   .first();
 ```
 
-> **Catatan:** Jangan instansiasi `postgres(...)` secara langsung di tiap file. Selalu gunakan singleton `@/lib/db/prisma` agar connection pool PostgreSQL tidak bocor saat Hot Module Replacement di mode development.
+> **Catatan:** Jangan instansiasi `postgres(...)` secara langsung di tiap file. Selalu gunakan singleton `@/lib/db/prisma` agar connection pool PostgreSQL tidak bocor saat Hot Module Replacement di mode development. Jangan gunakan `prisma db update` untuk perubahan yang ingin masuk Git tanpa membuat migration lewat `bun run db:migrate:plan`.
 
 ### 3. Workflow shadcn/ui (Tailwind CSS v4)
 - Konfigurasi ada di `components.json` (preset `base-nova`, icon `lucide`, CSS variables di `app/globals.css`).

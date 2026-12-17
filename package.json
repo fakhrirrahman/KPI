@@ -8,6 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "contract:emit": "prisma contract emit",
+    "db:migrate:plan": "prisma migration plan",
+    "db:migrate": "prisma db migrate",
+    "db:migrate:status": "prisma migration status",
+    "db:migrate:log": "prisma migration log",
     "db:seed": "bun prisma/seed.ts"
   },
   "dependencies": {

@@ -1,0 +1,818 @@
+#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/5e0d4d7c2b327d721d6ca7f20c44c778b845cf9146a4358ccde17b8c751b2c70/contract';
+import endContract from '../../snapshots/5e0d4d7c2b327d721d6ca7f20c44c778b845cf9146a4358ccde17b8c751b2c70/contract.json' with { type: 'json' };
+import {
+  Migration,
+  MigrationCLI,
+  col,
+  fn,
+  lit,
+  primaryKey,
+  sql,
+} from '@prisma/orm-postgres/migration';
+
+export default class M extends Migration<never, End> {
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      this.createSchema({ schema: 'public' }),
+      this.createTable({
+        schema: 'public',
+        table: 'AuditLog',
+        columns: [
+          col('action', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('actorName', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('actorRole', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('changedFields', 'json', { codecRef: { codecId: 'pg/json@1' } }),
+          col('entityId', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('entityType', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('ipAddress', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('newValues', 'json', { codecRef: { codecId: 'pg/json@1' } }),
+          col('occurredAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('oldValues', 'json', { codecRef: { codecId: 'pg/json@1' } }),
+          col('periodId', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('reason', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('requestId', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('unitId', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('userAgent', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('userId', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'KpiDefinition',
+        columns: [
+          col('code', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('description', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('isActive', 'bool', {
+            notNull: true,
+            default: lit(true),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('metric', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('periodMeasurement', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('scope', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('scoringCriteria', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('scoringSchemeId', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('service', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('sortOrder', 'int4', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
+          col('sourceData', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('target', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('unitId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('weight', 'float8', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/float8@1' },
+          }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'KpiEntry',
+        columns: [
+          col('achievementStatus', 'text', {
+            notNull: true,
+            default: lit('ON_PROGRESS'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('actualValue', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('checkedAt', 'timestamptz(3)', {
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('checkedById', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('createdById', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('isChecked', 'bool', {
+            notNull: true,
+            default: lit(false),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('kpiDefinitionId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('periodId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('remark', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('reviewNote', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('score', 'float8', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/float8@1' },
+          }),
+          col('scoringSnapshot', 'json', { codecRef: { codecId: 'pg/json@1' } }),
+          col('status', 'text', {
+            notNull: true,
+            default: lit('DRAFT'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('updatedById', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('weightSnapshot', 'float8', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/float8@1' },
+          }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'Period',
+        columns: [
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('label', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('lockedAt', 'timestamptz(3)', {
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('lockedById', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('month', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('status', 'text', {
+            notNull: true,
+            default: lit('OPEN'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('year', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'Permission',
+        columns: [
+          col('action', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('code', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('description', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('resource', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'Role',
+        columns: [
+          col('code', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('description', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('isSystem', 'bool', {
+            notNull: true,
+            default: lit(false),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('name', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'RolePermission',
+        columns: [
+          col('assignedAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('permissionId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('roleId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+        ],
+        constraints: [primaryKey(['roleId', 'permissionId'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'ScoringScheme',
+        columns: [
+          col('code', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('description', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('direction', 'text', {
+            notNull: true,
+            default: lit('HIGHER_BETTER'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('isActive', 'bool', {
+            notNull: true,
+            default: lit(true),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('name', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('sortOrder', 'int4', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
+          col('unitLabel', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('valueType', 'text', {
+            notNull: true,
+            default: lit('PERCENTAGE'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'ScoringTier',
+        columns: [
+          col('achievementStatus', 'text', {
+            notNull: true,
+            default: lit('ACHIEVED'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('label', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('matchText', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('maxValue', 'float8', { codecRef: { codecId: 'pg/float8@1' } }),
+          col('minValue', 'float8', { codecRef: { codecId: 'pg/float8@1' } }),
+          col('operator', 'text', {
+            notNull: true,
+            default: lit('GTE'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('scoreRatio', 'float8', {
+            notNull: true,
+            default: lit(1),
+            codecRef: { codecId: 'pg/float8@1' },
+          }),
+          col('scoringSchemeId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('sortOrder', 'int4', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'Unit',
+        columns: [
+          col('code', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('isActive', 'bool', {
+            notNull: true,
+            default: lit(true),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('level', 'text', {
+            notNull: true,
+            default: lit('L2'),
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('name', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('sortOrder', 'int4', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
+          col('unitGroupId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'UnitGroup',
+        columns: [
+          col('code', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('inTotalScore', 'bool', {
+            notNull: true,
+            default: lit(true),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('isActive', 'bool', {
+            notNull: true,
+            default: lit(true),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('name', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('sortOrder', 'int4', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'User',
+        columns: [
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('email', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('isActive', 'bool', {
+            notNull: true,
+            default: lit(true),
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
+          col('name', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('passwordHash', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('username', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'UserRole',
+        columns: [
+          col('assignedAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('roleId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('unitId', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('userId', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'KpiDefinition',
+        constraint: 'KpiDefinition_code_key',
+        columns: ['code'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'KpiEntry',
+        constraint: 'KpiEntry_kpiDefinitionId_periodId_key',
+        columns: ['kpiDefinitionId', 'periodId'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'Period',
+        constraint: 'Period_year_month_key',
+        columns: ['year', 'month'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'Permission',
+        constraint: 'Permission_code_key',
+        columns: ['code'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'Role',
+        constraint: 'Role_code_key',
+        columns: ['code'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'ScoringScheme',
+        constraint: 'ScoringScheme_code_key',
+        columns: ['code'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'Unit',
+        constraint: 'Unit_code_key',
+        columns: ['code'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'UnitGroup',
+        constraint: 'UnitGroup_code_key',
+        columns: ['code'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'User',
+        constraint: 'User_email_key',
+        columns: ['email'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'User',
+        constraint: 'User_username_key',
+        columns: ['username'],
+      }),
+      this.addUnique({
+        schema: 'public',
+        table: 'UserRole',
+        constraint: 'UserRole_userId_roleId_unitId_key',
+        columns: ['userId', 'roleId', 'unitId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_action_id_idx_1b38b8c3',
+        columns: ['action', 'id'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_entityType_entityId_idx_ea0fa809',
+        columns: ['entityType', 'entityId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_entityType_id_idx_9f4e81e6',
+        columns: ['entityType', 'id'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_occurredAt_idx_c6b89167',
+        columns: ['occurredAt'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_periodId_id_idx_071d40a2',
+        columns: ['periodId', 'id'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_periodId_idx_f0176b8a',
+        columns: ['periodId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_unitId_idx_be785412',
+        columns: ['unitId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_unitId_periodId_idx_c1a21a26',
+        columns: ['unitId', 'periodId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'AuditLog',
+        index: 'AuditLog_userId_idx_a489d58a',
+        columns: ['userId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'KpiDefinition',
+        index: 'KpiDefinition_scoringSchemeId_idx_f6217380',
+        columns: ['scoringSchemeId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'KpiDefinition',
+        index: 'KpiDefinition_unitId_idx_be785412',
+        columns: ['unitId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'KpiEntry',
+        index: 'KpiEntry_checkedById_idx_fd416f0b',
+        columns: ['checkedById'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'KpiEntry',
+        index: 'KpiEntry_createdById_idx_8bf640ed',
+        columns: ['createdById'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'KpiEntry',
+        index: 'KpiEntry_kpiDefinitionId_idx_a3676780',
+        columns: ['kpiDefinitionId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'KpiEntry',
+        index: 'KpiEntry_periodId_idx_f0176b8a',
+        columns: ['periodId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'KpiEntry',
+        index: 'KpiEntry_updatedById_idx_d0517c24',
+        columns: ['updatedById'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'Period',
+        index: 'Period_lockedById_idx_fcf19899',
+        columns: ['lockedById'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'RolePermission',
+        index: 'RolePermission_permissionId_idx_f46fcdf5',
+        columns: ['permissionId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'RolePermission',
+        index: 'RolePermission_roleId_idx_ffccc9a4',
+        columns: ['roleId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'ScoringTier',
+        index: 'ScoringTier_scoringSchemeId_idx_f6217380',
+        columns: ['scoringSchemeId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'Unit',
+        index: 'Unit_unitGroupId_idx_7b4917e0',
+        columns: ['unitGroupId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'UserRole',
+        index: 'UserRole_roleId_idx_ffccc9a4',
+        columns: ['roleId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'UserRole',
+        index: 'UserRole_unitId_idx_be785412',
+        columns: ['unitId'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'UserRole',
+        index: 'UserRole_userId_idx_a489d58a',
+        columns: ['userId'],
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'AuditLog',
+        foreignKey: {
+          name: 'AuditLog_periodId_fkey',
+          columns: ['periodId'],
+          references: { schema: 'public', table: 'Period', columns: ['id'] },
+          onDelete: 'setNull',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'AuditLog',
+        foreignKey: {
+          name: 'AuditLog_unitId_fkey',
+          columns: ['unitId'],
+          references: { schema: 'public', table: 'Unit', columns: ['id'] },
+          onDelete: 'setNull',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'AuditLog',
+        foreignKey: {
+          name: 'AuditLog_userId_fkey',
+          columns: ['userId'],
+          references: { schema: 'public', table: 'User', columns: ['id'] },
+          onDelete: 'setNull',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'KpiDefinition',
+        foreignKey: {
+          name: 'KpiDefinition_scoringSchemeId_fkey',
+          columns: ['scoringSchemeId'],
+          references: { schema: 'public', table: 'ScoringScheme', columns: ['id'] },
+          onDelete: 'setNull',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'KpiDefinition',
+        foreignKey: {
+          name: 'KpiDefinition_unitId_fkey',
+          columns: ['unitId'],
+          references: { schema: 'public', table: 'Unit', columns: ['id'] },
+          onDelete: 'restrict',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'KpiEntry',
+        foreignKey: {
+          name: 'KpiEntry_checkedById_fkey',
+          columns: ['checkedById'],
+          references: { schema: 'public', table: 'User', columns: ['id'] },
+          onDelete: 'setNull',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'KpiEntry',
+        foreignKey: {
+          name: 'KpiEntry_createdById_fkey',
+          columns: ['createdById'],
+          references: { schema: 'public', table: 'User', columns: ['id'] },
+          onDelete: 'restrict',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'KpiEntry',
+        foreignKey: {
+          name: 'KpiEntry_kpiDefinitionId_fkey',
+          columns: ['kpiDefinitionId'],
+          references: { schema: 'public', table: 'KpiDefinition', columns: ['id'] },
+          onDelete: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'KpiEntry',
+        foreignKey: {
+          name: 'KpiEntry_periodId_fkey',
+          columns: ['periodId'],
+          references: { schema: 'public', table: 'Period', columns: ['id'] },
+          onDelete: 'restrict',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'KpiEntry',
+        foreignKey: {
+          name: 'KpiEntry_updatedById_fkey',
+          columns: ['updatedById'],
+          references: { schema: 'public', table: 'User', columns: ['id'] },
+          onDelete: 'setNull',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'Period',
+        foreignKey: {
+          name: 'Period_lockedById_fkey',
+          columns: ['lockedById'],
+          references: { schema: 'public', table: 'User', columns: ['id'] },
+          onDelete: 'setNull',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'RolePermission',
+        foreignKey: {
+          name: 'RolePermission_permissionId_fkey',
+          columns: ['permissionId'],
+          references: { schema: 'public', table: 'Permission', columns: ['id'] },
+          onDelete: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'RolePermission',
+        foreignKey: {
+          name: 'RolePermission_roleId_fkey',
+          columns: ['roleId'],
+          references: { schema: 'public', table: 'Role', columns: ['id'] },
+          onDelete: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'ScoringTier',
+        foreignKey: {
+          name: 'ScoringTier_scoringSchemeId_fkey',
+          columns: ['scoringSchemeId'],
+          references: { schema: 'public', table: 'ScoringScheme', columns: ['id'] },
+          onDelete: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'Unit',
+        foreignKey: {
+          name: 'Unit_unitGroupId_fkey',
+          columns: ['unitGroupId'],
+          references: { schema: 'public', table: 'UnitGroup', columns: ['id'] },
+          onDelete: 'restrict',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'UserRole',
+        foreignKey: {
+          name: 'UserRole_roleId_fkey',
+          columns: ['roleId'],
+          references: { schema: 'public', table: 'Role', columns: ['id'] },
+          onDelete: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'UserRole',
+        foreignKey: {
+          name: 'UserRole_unitId_fkey',
+          columns: ['unitId'],
+          references: { schema: 'public', table: 'Unit', columns: ['id'] },
+          onDelete: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'UserRole',
+        foreignKey: {
+          name: 'UserRole_userId_fkey',
+          columns: ['userId'],
+          references: { schema: 'public', table: 'User', columns: ['id'] },
+          onDelete: 'cascade',
+        },
+      }),
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
