@@ -8,12 +8,12 @@ import {
   Lock,
   MoreHorizontal,
   RotateCcw,
+  Search,
 } from "lucide-react";
 import type { KpiDefinitionDto } from "@/app/api/kpi-definitions/payload/kpi-definition.payload";
 import type { KpiEntryDto } from "@/app/api/kpi-entries/payload/kpi-entry.payload";
 import type { PeriodDto } from "@/app/api/periods/payload/period.payload";
 import type { UnitDto } from "@/app/api/units/payload/unit.payload";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,13 +22,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -60,8 +53,41 @@ import { usePagination } from "@/hooks/use-pagination";
 import {
   evaluateScoring,
   formatTierCondition,
+  roundScore,
   summarizeScoringScheme,
 } from "@/lib/kpi/scoring";
+
+function achievementMeta(status: string): { label: string; chipClass: string } {
+  switch (status) {
+    case "ACHIEVED":
+      return { label: "Tercapai", chipClass: "pulse-chip-ok" };
+    case "ON_PROGRESS":
+      return { label: "Di bawah target", chipClass: "pulse-chip-warn" };
+    case "NOT_ACHIEVED":
+      return { label: "Tidak tercapai", chipClass: "pulse-chip-bad" };
+    default:
+      return { label: "Tanpa data", chipClass: "pulse-chip-na" };
+  }
+}
+
+function verificationMeta(entry: KpiEntryDto | undefined): {
+  label: string;
+  chipClass: string;
+} {
+  if (!entry) {
+    return { label: "Belum diisi", chipClass: "pulse-chip-na" };
+  }
+  if (entry.isChecked) {
+    return { label: "Terverifikasi", chipClass: "pulse-chip-ok" };
+  }
+  if (entry.status === "REVISION") {
+    return { label: "Revisi", chipClass: "pulse-chip-bad" };
+  }
+  if (entry.status === "SUBMITTED") {
+    return { label: "Terkirim", chipClass: "pulse-chip-warn" };
+  }
+  return { label: "Draft", chipClass: "pulse-chip-na" };
+}
 
 interface KpiEntriesWorkspaceProps {
   periods: PeriodDto[];
@@ -91,6 +117,7 @@ export function KpiEntriesWorkspace({
     initialUnitId ? String(initialUnitId) : units[0] ? String(units[0].id) : ""
   );
   const [entries, setEntries] = React.useState<KpiEntryDto[]>(initialEntries);
+  const [search, setSearch] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
@@ -127,7 +154,7 @@ export function KpiEntriesWorkspace({
     setLoading(true);
     setLoadError(null);
     try {
-      const qs = new URLSearchParams({ periodId });
+      const qs = new URLSearchParams({ periodId, limit: "100" });
       if (unitId) qs.set("unitId", unitId);
 
       const res = await fetch(`/api/kpi-entries?${qs.toString()}`);
@@ -177,7 +204,49 @@ export function KpiEntriesWorkspace({
     [definitions, selectedUnitId]
   );
 
-  const defPagination = usePagination(unitDefinitions, 10);
+  const filteredDefinitions = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return unitDefinitions;
+    return unitDefinitions.filter(
+      (d) =>
+        d.code.toLowerCase().includes(q) ||
+        d.metric.toLowerCase().includes(q) ||
+        d.service.toLowerCase().includes(q) ||
+        d.scope.toLowerCase().includes(q) ||
+        d.target.toLowerCase().includes(q)
+    );
+  }, [unitDefinitions, search]);
+
+  const defPagination = usePagination(filteredDefinitions, 10);
+
+  const entryStats = React.useMemo(() => {
+    let filled = 0;
+    let checked = 0;
+    let earnedScore = 0;
+    let totalWeight = 0;
+
+    for (const def of unitDefinitions) {
+      const entry = entryByDefId.get(def.id);
+      if (entry) {
+        filled++;
+        if (entry.isChecked) checked++;
+        earnedScore += entry.score;
+        totalWeight += entry.weightSnapshot || def.weight;
+      }
+    }
+
+    const weightedPct =
+      totalWeight > 0
+        ? roundScore(Math.min(100, (earnedScore / totalWeight) * 100), 1)
+        : 0;
+
+    return {
+      total: unitDefinitions.length,
+      filled,
+      checked,
+      weightedPct,
+    };
+  }, [unitDefinitions, entryByDefId]);
 
   function handleActualValueChange(nextVal: string) {
     setActualValue(nextVal);
@@ -308,27 +377,28 @@ export function KpiEntriesWorkspace({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Input & Verifikasi KPI Bulanan
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Isi realisasi bulanan sesuai unit kerja yang dipegang dan pantau
-            status pengecekan Admin.
-          </p>
-        </div>
+  const selectedUnit = units.find((u) => String(u.id) === selectedUnitId);
 
-        <div className="flex shrink-0 items-center gap-2">
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Header strip */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <span className="text-xs leading-relaxed text-muted-foreground">
+          Isi realisasi bulanan sesuai unit kerja yang dipegang dan pantau
+          status verifikasi Admin.
+        </span>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           <Select
             value={selectedPeriodId}
             onValueChange={(v) => {
               if (v) handlePeriodChange(v);
             }}
           >
-            <SelectTrigger className="w-44">
+            <SelectTrigger
+              aria-label="Pilih periode pelaporan"
+              className="h-10 w-44 rounded-[10px]"
+            >
               <SelectValue>
                 {selectedPeriod?.label ?? "Pilih periode"}
               </SelectValue>
@@ -349,10 +419,14 @@ export function KpiEntriesWorkspace({
             }}
             disabled={units.length === 0}
           >
-            <SelectTrigger className="w-48">
+            <SelectTrigger
+              aria-label="Pilih unit kerja"
+              className="h-10 w-52 rounded-[10px]"
+            >
               <SelectValue>
-                {units.find((u) => String(u.id) === selectedUnitId)?.name ??
-                  "Pilih unit"}
+                {selectedUnit
+                  ? `${selectedUnit.name} (${selectedUnit.level})`
+                  : "Pilih unit"}
               </SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
@@ -366,8 +440,67 @@ export function KpiEntriesWorkspace({
         </div>
       </div>
 
+      {/* 4 Summary Tiles matching Master KPI & Master Scoring */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="pulse-card p-4">
+          <span className="text-xs font-medium text-muted-foreground">
+            Total KPI Unit
+          </span>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {entryStats.total}
+          </div>
+          <p className="mt-1 text-[11.5px] text-muted-foreground">
+            {selectedUnit ? `Indikator aktif ${selectedUnit.name}` : "Belum ada unit"}
+          </p>
+        </div>
+
+        <div className="pulse-card p-4">
+          <span className="text-xs font-medium text-muted-foreground">
+            Realisasi Terisi
+          </span>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {entryStats.filled}
+            <span className="text-sm font-medium text-muted-foreground">
+              {" "}
+              / {entryStats.total}
+            </span>
+          </div>
+          <p className="mt-1 text-[11.5px] text-muted-foreground">
+            {selectedPeriod ? `Periode ${selectedPeriod.label}` : "Pilih periode"}
+          </p>
+        </div>
+
+        <div className="pulse-card p-4">
+          <span className="text-xs font-medium text-muted-foreground">
+            Terverifikasi Admin
+          </span>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {entryStats.checked}
+            <span className="text-sm font-medium text-muted-foreground">
+              {" "}
+              / {entryStats.total}
+            </span>
+          </div>
+          <p className="mt-1 text-[11.5px] text-muted-foreground">
+            Status sudah dicek & disetujui
+          </p>
+        </div>
+
+        <div className="pulse-card p-4">
+          <span className="text-xs font-medium text-muted-foreground">
+            Skor Berbobot Unit
+          </span>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-foreground tabular-nums">
+            {entryStats.filled > 0 ? `${entryStats.weightedPct.toFixed(1)}%` : "-"}
+          </div>
+          <p className="mt-1 text-[11.5px] text-muted-foreground">
+            Akumulasi skor dari KPI terisi
+          </p>
+        </div>
+      </div>
+
       {units.length === 0 && (
-        <div className="pulse-chip-warn flex items-center gap-2 rounded-lg border border-amber-500/30 px-4 py-3 text-sm">
+        <div className="pulse-chip-warn flex items-center gap-2 rounded-[12px] border border-amber-500/30 px-4 py-3 text-xs font-medium">
           <span>
             Akun kamu belum ditetapkan ke <strong>Unit Kerja</strong>. Hubungi
             Admin untuk menetapkan unit pada menu{" "}
@@ -377,12 +510,15 @@ export function KpiEntriesWorkspace({
       )}
 
       {selectedPeriod && !isPeriodOpen && (
-        <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-          <Lock className="size-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-[12px] border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+          <Lock aria-hidden="true" className="size-4 shrink-0" />
           <span>
-            Periode <strong>{selectedPeriod.label}</strong> berstatus{" "}
-            <strong className="font-mono">{selectedPeriod.status}</strong>.
-            Unit tidak dapat mengubah isian KPI pada periode ini.
+            Periode <strong className="text-foreground">{selectedPeriod.label}</strong>{" "}
+            berstatus{" "}
+            <strong className="font-mono text-foreground">
+              {selectedPeriod.status}
+            </strong>
+            . Unit tidak dapat mengubah isian KPI pada periode ini.
           </span>
         </div>
       )}
@@ -390,7 +526,7 @@ export function KpiEntriesWorkspace({
       {loadError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs"
         >
           <span>{loadError}</span>
           <Button
@@ -404,165 +540,233 @@ export function KpiEntriesWorkspace({
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ClipboardCheck aria-hidden="true" className="size-4" />
-            Daftar KPI Unit ({unitDefinitions.length})
-          </CardTitle>
-          <CardDescription>
-            {loading
-              ? "Memuat data isian..."
-              : "Daftar indikator aktif untuk unit dan periode terpilih."}
-          </CardDescription>
-        </CardHeader>
+      {/* Main KPI Entry Table Card */}
+      <div className="pulse-card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative min-w-0 flex-1 sm:max-w-sm">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari kode, metrik, layanan, atau target..."
+              className="h-10 rounded-[10px] pl-9 text-sm"
+            />
+          </div>
 
-        <CardContent className="p-0">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <ClipboardCheck
+              aria-hidden="true"
+              className="size-4 text-[var(--pulse-red-text)]"
+            />
+            <span>
+              {loading
+                ? "Memuat data isian..."
+                : `Menampilkan ${filteredDefinitions.length} dari ${unitDefinitions.length} KPI aktif`}
+            </span>
+          </div>
+        </div>
+
+        {filteredDefinitions.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+            <ClipboardCheck
+              aria-hidden="true"
+              className="size-8 text-muted-foreground"
+            />
+            <p className="text-sm font-semibold text-foreground">
+              {unitDefinitions.length === 0
+                ? "Belum ada Master KPI aktif untuk unit ini"
+                : "Tidak ada KPI yang cocok dengan pencarian"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {unitDefinitions.length === 0
+                ? "Tambahkan definisi KPI untuk unit ini di menu Master KPI."
+                : "Coba ubah kata kunci pencarian atau pilih unit lain."}
+            </p>
+          </div>
+        ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Kode</TableHead>
-                  <TableHead>Metric & Target</TableHead>
-                  <TableHead className="text-right">Bobot</TableHead>
-                  <TableHead>Actual Value</TableHead>
-                  <TableHead className="text-right">Score</TableHead>
-                  <TableHead>Capaian</TableHead>
-                  <TableHead>Status Cek</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                <TableRow className="bg-muted/30 hover:bg-muted/30">
+                  <TableHead className="px-4 py-3.5 pl-5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Kode
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Metrik & Target
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Bobot
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Aktual
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Skor
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Capaian
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Status
+                  </TableHead>
+                  <TableHead className="w-16 px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Aksi
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {unitDefinitions.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className="py-10 text-center text-muted-foreground"
-                    >
-                      Belum ada Master KPI aktif untuk unit yang dipilih.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  defPagination.items.map((def) => {
-                    const entry = entryByDefId.get(def.id);
-                    return (
-                      <TableRow key={def.id}>
-                        <TableCell className="font-mono font-medium">
+                {defPagination.items.map((def) => {
+                  const entry = entryByDefId.get(def.id);
+                  const achMeta = entry
+                    ? achievementMeta(entry.achievementStatus)
+                    : null;
+                  const verMeta = verificationMeta(entry);
+
+                  return (
+                    <TableRow key={def.id}>
+                      <TableCell className="px-4 py-4 pl-5 align-top whitespace-nowrap">
+                        <span className="font-mono text-xs font-bold text-foreground">
                           {def.code}
-                        </TableCell>
-                        <TableCell className="max-w-xs">
-                          <div className="font-medium">{def.metric}</div>
-                          <div className="text-xs text-muted-foreground">
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="min-w-[260px] max-w-[360px] px-4 py-4 align-top whitespace-normal">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[13px] leading-snug font-semibold text-foreground">
+                            {def.metric}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
                             Target:{" "}
-                            <span className="font-mono">{def.target}</span>
-                          </div>
+                            <span className="font-medium text-foreground/90">
+                              {def.target}
+                            </span>
+                            {def.service ? ` · ${def.service}` : ""}
+                          </span>
                           {entry?.reviewNote && (
-                            <div className="mt-1 text-xs text-destructive">
+                            <span className="mt-0.5 text-xs text-destructive">
                               Catatan Admin: {entry.reviewNote}
-                            </div>
+                            </span>
                           )}
-                        </TableCell>
-                        <TableCell className="text-right font-mono">
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="px-4 py-4 text-right align-top whitespace-nowrap">
+                        <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
                           {def.weight}%
-                        </TableCell>
-                        <TableCell className="font-mono text-sm">
-                          {entry?.actualValue ?? (
-                            <span className="text-muted-foreground">-</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-semibold">
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="px-4 py-4 align-top whitespace-nowrap">
+                        {entry?.actualValue ? (
+                          <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
+                            {entry.actualValue}
+                          </span>
+                        ) : (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            -
+                          </span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="px-4 py-4 text-right align-top whitespace-nowrap">
+                        <span className="font-mono text-sm font-bold text-foreground tabular-nums">
                           {entry ? entry.score.toFixed(2) : "-"}
-                        </TableCell>
-                        <TableCell>
-                          {entry ? (
-                            <Badge variant="outline" className="font-mono text-xs">
-                              {entry.achievementStatus}
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              Belum diisi
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {!entry ? (
-                            <Badge variant="secondary">EMPTY</Badge>
-                          ) : entry.isChecked ? (
-                            <Badge variant="default">CHECKED</Badge>
-                          ) : entry.status === "REVISION" ? (
-                            <Badge variant="destructive">REVISION</Badge>
-                          ) : (
-                            <Badge variant="secondary">{entry.status}</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {(canCreateOrUpdate && isPeriodOpen) ||
-                          (canCheck && entry && !isPeriodClosed) ? (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={`Aksi KPI ${def.code}`}
-                                  />
-                                }
-                              >
-                                <MoreHorizontal
-                                  aria-hidden="true"
-                                  className="size-4"
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="px-4 py-4 align-top whitespace-nowrap">
+                        {achMeta ? (
+                          <span
+                            className={`${achMeta.chipClass} inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold`}
+                          >
+                            {achMeta.label}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            Belum diisi
+                          </span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="px-4 py-4 align-top whitespace-nowrap">
+                        <span
+                          className={`${verMeta.chipClass} inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold`}
+                        >
+                          {verMeta.label}
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="px-4 py-4 pr-5 text-right align-top whitespace-nowrap">
+                        {(canCreateOrUpdate && isPeriodOpen) ||
+                        (canCheck && entry && !isPeriodClosed) ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Aksi KPI ${def.code}`}
                                 />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-44">
-                                {canCreateOrUpdate && isPeriodOpen && (
-                                  <DropdownMenuItem
-                                    onClick={() => openEntryDialog(def)}
-                                  >
-                                    <Edit3 aria-hidden="true" />
-                                    {entry ? "Edit Realisasi" : "Isi Realisasi"}
-                                  </DropdownMenuItem>
-                                )}
-                                {canCreateOrUpdate &&
-                                  isPeriodOpen &&
-                                  canCheck &&
-                                  entry &&
-                                  !isPeriodClosed && <DropdownMenuSeparator />}
-                                {canCheck && entry && !isPeriodClosed && (
-                                  <DropdownMenuItem
-                                    onClick={() => openCheckDialog(entry)}
-                                  >
-                                    <CheckCircle2 aria-hidden="true" />
-                                    Verifikasi Admin
-                                  </DropdownMenuItem>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              -
-                            </span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
+                              }
+                            >
+                              <MoreHorizontal
+                                aria-hidden="true"
+                                className="size-4"
+                              />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              {canCreateOrUpdate && isPeriodOpen && (
+                                <DropdownMenuItem
+                                  onClick={() => openEntryDialog(def)}
+                                >
+                                  <Edit3 aria-hidden="true" />
+                                  {entry ? "Edit Realisasi" : "Isi Realisasi"}
+                                </DropdownMenuItem>
+                              )}
+                              {canCreateOrUpdate &&
+                                isPeriodOpen &&
+                                canCheck &&
+                                entry &&
+                                !isPeriodClosed && <DropdownMenuSeparator />}
+                              {canCheck && entry && !isPeriodClosed && (
+                                <DropdownMenuItem
+                                  onClick={() => openCheckDialog(entry)}
+                                >
+                                  <CheckCircle2 aria-hidden="true" />
+                                  Verifikasi Admin
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            -
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
-          {unitDefinitions.length > 0 && (
-            <TablePagination
-              page={defPagination.page}
-              pageSize={defPagination.pageSize}
-              total={defPagination.total}
-              totalPages={defPagination.totalPages}
-              itemLabel="KPI"
-              onPageChange={defPagination.setPage}
-              onPageSizeChange={defPagination.setPageSize}
-            />
-          )}
-        </CardContent>
-      </Card>
+        )}
+
+        {filteredDefinitions.length > 0 && (
+          <TablePagination
+            page={defPagination.page}
+            pageSize={defPagination.pageSize}
+            total={defPagination.total}
+            totalPages={defPagination.totalPages}
+            itemLabel="KPI"
+            onPageChange={defPagination.setPage}
+            onPageSizeChange={defPagination.setPageSize}
+          />
+        )}
+      </div>
 
       {/* Input / Edit KPI Entry Dialog */}
       <Dialog open={entryDialogOpen} onOpenChange={setEntryDialogOpen}>

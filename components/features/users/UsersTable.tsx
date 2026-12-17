@@ -93,13 +93,25 @@ export function UsersTable({
       {/* Table */}
       <Table>
         <TableHeader>
-          <TableRow>
-            <TableHead className="pl-4">Pengguna</TableHead>
-            <TableHead>Username</TableHead>
-            <TableHead>Roles</TableHead>
-            <TableHead>Unit Kerja</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="pr-4 text-right">Aksi</TableHead>
+          <TableRow className="bg-muted/30 hover:bg-muted/30">
+            <TableHead className="px-4 py-3.5 pl-5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Pengguna
+            </TableHead>
+            <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Username
+            </TableHead>
+            <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Peran
+            </TableHead>
+            <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Unit Kerja
+            </TableHead>
+            <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Status
+            </TableHead>
+            <TableHead className="px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Aksi
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -132,10 +144,10 @@ export function UsersTable({
 
               return (
                 <TableRow key={user.id}>
-                  <TableCell className="pl-4">
+                  <TableCell className="px-4 py-3.5 pl-5">
                     <div className="flex flex-col">
-                      <span className="font-medium">
-                        {user.name ?? "—"}
+                      <span className="text-[13px] font-semibold text-foreground">
+                        {user.name ?? "-"}
                         {isSelf && (
                           <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                             (kamu)
@@ -148,14 +160,14 @@ export function UsersTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {user.username ? `@${user.username}` : "—"}
+                  <TableCell className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
+                    {user.username ? `@${user.username}` : "-"}
                   </TableCell>
 
-                  <TableCell>
+                  <TableCell className="px-4 py-3.5 whitespace-normal">
                     <div className="flex flex-wrap gap-1">
                       {user.roles.length === 0 ? (
-                        <Badge variant="outline">No Role</Badge>
+                        <Badge variant="outline">Tanpa Peran</Badge>
                       ) : (
                         user.roles.map((role) => (
                           <Badge
@@ -173,31 +185,34 @@ export function UsersTable({
                     </div>
                   </TableCell>
 
-                  <TableCell>
+                  <TableCell className="px-4 py-3.5 whitespace-normal">
                     <div className="flex flex-wrap gap-1">
                       {targetHasAllUnits ? (
-                        <span className="pulse-chip-ok rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                        <span className="pulse-chip-ok rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
                           Semua Unit
                         </span>
                       ) : assignedUnits.length > 0 ? (
                         assignedUnits.map((unit) => (
                           <span
                             key={unit.id}
-                            className="pulse-chip-na rounded-md px-2 py-0.5 font-mono text-[11px] font-medium"
+                            className="pulse-chip-na rounded-md px-2 py-0.5 text-[11px] font-medium"
                           >
-                            {unit.name} ({unit.level})
+                            {unit.name}{" "}
+                            <span className="font-mono text-[10px]">
+                              ({unit.level})
+                            </span>
                           </span>
                         ))
                       ) : (
-                        <span className="pulse-chip-warn rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                        <span className="pulse-chip-warn rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
                           Belum diatur
                         </span>
                       )}
                     </div>
                   </TableCell>
 
-                  <TableCell>
-                    <span className="inline-flex items-center gap-1.5 text-xs">
+                  <TableCell className="px-4 py-3.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium">
                       <span
                         className={
                           user.isActive
@@ -209,7 +224,7 @@ export function UsersTable({
                     </span>
                   </TableCell>
 
-                  <TableCell className="pr-4 text-right">
+                  <TableCell className="px-4 py-3.5 pr-5 text-right">
                     <div className="flex justify-end gap-1">
                       <Can
                         permissions={userPermissions}

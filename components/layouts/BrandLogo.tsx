@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface BrandLogoProps {
@@ -15,74 +16,105 @@ export function BrandLogo({
   collapsed = false,
   className,
 }: BrandLogoProps) {
-  const markSize =
-    size === "lg"
-      ? "size-11 rounded-[12px]"
-      : size === "sm"
-        ? "size-9 rounded-[10px]"
-        : "size-[38px] rounded-[11px]";
+  const logoHeight =
+    size === "lg" ? "h-16" : size === "sm" ? "h-10" : "h-12";
 
-  const svgSize = size === "lg" ? "size-7" : "size-6";
-
-  const titleSize =
+  const pulseSize =
     size === "lg"
-      ? "text-[22px]"
+      ? "text-[13px] tracking-[2px]"
       : size === "sm"
-        ? "text-[18px]"
-        : "text-[19px]";
+        ? "text-[10px] tracking-[1.4px]"
+        : "text-[11px] tracking-[1.6px]";
 
   const subSize =
     size === "lg"
-      ? "text-[11px] tracking-[1.5px]"
-      : "text-[8.5px] leading-[1.35] tracking-[0.4px] max-w-[170px]";
+      ? "text-[11px] tracking-[1.4px]"
+      : "text-[8.5px] leading-[1.35] tracking-[0.4px] max-w-[195px]";
 
-  return (
-    <div className={cn("flex items-center gap-3", className)}>
+  if (collapsed) {
+    return (
       <div
         className={cn(
-          "grid shrink-0 place-items-center shadow-[0_6px_18px_rgba(0,0,0,0.18)]",
-          inverted ? "bg-white" : "bg-primary",
-          markSize
+          "grid size-10 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-white/95 p-1 shadow-[0_6px_18px_rgba(0,0,0,0.18)]",
+          className
         )}
       >
-        <svg
-          viewBox="0 0 32 32"
-          aria-hidden="true"
-          className={svgSize}
-        >
-          <path
-            d="M3 17h6l3-8 5 15 3-7h9"
-            stroke={inverted ? "#E4002B" : "#FFFFFF"}
-            strokeWidth="2.8"
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Image
+          src="/images/nsoc-light.png"
+          alt="NSOC"
+          width={683}
+          height={365}
+          priority
+          className="h-auto w-full object-contain"
+        />
       </div>
-      {!collapsed && (
-        <div className="min-w-0">
-          <div
+    );
+  }
+
+  return (
+    <div className={cn("flex flex-col gap-1", className)}>
+      <div className="flex items-center gap-2.5">
+        {inverted ? (
+          <Image
+            src="/images/nsoc.png"
+            alt="NSOC by Infomedia Nusantara"
+            width={683}
+            height={365}
+            priority
             className={cn(
-              "flex flex-wrap items-center gap-x-1.5 leading-none font-extrabold tracking-[0.5px]",
-              inverted ? "text-white" : "text-foreground",
-              titleSize
+              "w-auto shrink-0 object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.28)]",
+              logoHeight
             )}
-          >
-            <span>NSOC</span>
-            <span className="font-light">PULSE</span>
-          </div>
-          {showSubtitle && (
-            <div
+          />
+        ) : (
+          <>
+            <Image
+              src="/images/nsoc-light.png"
+              alt="NSOC by Infomedia Nusantara"
+              width={683}
+              height={365}
+              priority
               className={cn(
-                "mt-1 uppercase",
-                inverted ? "text-white/85" : "text-muted-foreground",
-                subSize
+                "w-auto shrink-0 object-contain dark:hidden",
+                logoHeight
               )}
-            >
-              Performance, Uptime &amp; Level-of-Service Excellence
-            </div>
+            />
+            <Image
+              src="/images/nsoc.png"
+              alt="NSOC by Infomedia Nusantara"
+              width={683}
+              height={365}
+              priority
+              className={cn(
+                "hidden w-auto shrink-0 object-contain dark:block",
+                logoHeight
+              )}
+            />
+          </>
+        )}
+
+        <span
+          className={cn(
+            "rounded-md border px-2 py-0.5 font-semibold uppercase",
+            inverted
+              ? "border-white/30 bg-white/14 text-white"
+              : "border-border bg-muted text-foreground",
+            pulseSize
           )}
+        >
+          PULSE
+        </span>
+      </div>
+
+      {showSubtitle && (
+        <div
+          className={cn(
+            "uppercase",
+            inverted ? "text-white/85" : "text-muted-foreground",
+            subSize
+          )}
+        >
+          Performance, Uptime &amp; Level-of-Service Excellence
         </div>
       )}
     </div>

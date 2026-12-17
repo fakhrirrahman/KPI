@@ -408,15 +408,25 @@ export function UnitsWorkspace({
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-16 pl-5">No</TableHead>
-                  <TableHead>Unit</TableHead>
-                  <TableHead>Grup</TableHead>
-                  <TableHead>Level</TableHead>
-                  <TableHead className="text-right">Master KPI</TableHead>
+                <TableRow className="bg-muted/30 hover:bg-muted/30">
+                  <TableHead className="w-16 px-4 py-3.5 pl-5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    No
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Unit
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Grup
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Level
+                  </TableHead>
+                  <TableHead className="px-4 py-3.5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Master KPI
+                  </TableHead>
                   {canManage && (
-                    <TableHead className="w-24 pr-5 text-right">
-                      <span className="sr-only">Aksi</span>
+                    <TableHead className="w-20 px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      Aksi
                     </TableHead>
                   )}
                 </TableRow>
@@ -434,28 +444,30 @@ export function UnitsWorkspace({
                 ) : (
                   unitPagination.items.map((unit) => (
                     <TableRow key={unit.id}>
-                      <TableCell className="pl-5 font-mono text-xs text-muted-foreground tabular-nums">
+                      <TableCell className="px-4 py-3.5 pl-5 font-mono text-xs text-muted-foreground tabular-nums">
                         {unit.sortOrder}
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{unit.name}</div>
+                      <TableCell className="px-4 py-3.5">
+                        <div className="text-[13px] font-semibold text-foreground">
+                          {unit.name}
+                        </div>
                         <div className="font-mono text-xs text-muted-foreground">
                           {unit.code}
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="px-4 py-3.5 text-xs text-muted-foreground">
                         {unit.unitGroup?.name ?? "-"}
                       </TableCell>
-                      <TableCell>
-                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                      <TableCell className="px-4 py-3.5">
+                        <span className="pulse-chip-neutral rounded px-2 py-0.5 font-mono text-[11px] font-semibold">
                           {unit.level}
                         </span>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-sm tabular-nums">
+                      <TableCell className="px-4 py-3.5 text-right font-mono text-sm font-semibold tabular-nums">
                         {unit.kpiCount ?? 0}
                       </TableCell>
                       {canManage && (
-                        <TableCell className="pr-5 text-right">
+                        <TableCell className="px-4 py-3.5 pr-5 text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger
                               render={

@@ -42,8 +42,14 @@ async function KpiEntriesContent({ searchParams }: KpiEntriesPageProps) {
 
   let initialEntries: Awaited<ReturnType<typeof kpiEntryService.list>> = [];
 
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+
   const initialPeriod =
     periods.find((p) => p.id === requestedPeriodId) ??
+    periods.find((p) => p.year === currentYear && p.month === currentMonth) ??
+    periods.find((p) => p.year === currentYear && p.status === "OPEN") ??
     periods.find((p) => p.status === "OPEN") ??
     periods[0] ??
     null;
