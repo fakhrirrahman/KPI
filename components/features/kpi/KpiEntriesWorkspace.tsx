@@ -100,6 +100,21 @@ interface KpiEntriesWorkspaceProps {
   canCheck: boolean;
 }
 
+const MONTH_NAMES_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
 export function KpiEntriesWorkspace({
   periods,
   units,
@@ -379,6 +394,36 @@ export function KpiEntriesWorkspace({
 
   const selectedUnit = units.find((u) => String(u.id) === selectedUnitId);
 
+  const availableYears = React.useMemo(
+    () =>
+      Array.from(new Set(periods.map((p) => p.year))).sort((a, b) => b - a),
+    [periods]
+  );
+
+  const selectedYear =
+    selectedPeriod?.year ?? availableYears[0] ?? new Date().getFullYear();
+
+  const periodsInSelectedYear = React.useMemo(
+    () =>
+      periods
+        .filter((p) => p.year === selectedYear)
+        .sort((a, b) => a.month - b.month),
+    [periods, selectedYear]
+  );
+
+  function handleYearChange(nextYearStr: string) {
+    const nextYear = Number(nextYearStr);
+    const yearPeriods = periods
+      .filter((p) => p.year === nextYear)
+      .sort((a, b) => a.month - b.month);
+    if (yearPeriods.length === 0) return;
+
+    const currentMonth = selectedPeriod?.month;
+    const matched =
+      yearPeriods.find((p) => p.month === currentMonth) ?? yearPeriods[0]!;
+    void handlePeriodChange(String(matched.id));
+  }
+
   return (
     <div className="flex flex-col gap-5">
       {/* Header strip */}
@@ -390,23 +435,49 @@ export function KpiEntriesWorkspace({
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           <Select
+            value={String(selectedYear)}
+            onValueChange={(v) => {
+              if (v) handleYearChange(v);
+            }}
+            disabled={availableYears.length === 0}
+          >
+            <SelectTrigger
+              aria-label="Pilih tahun pelaporan"
+              className="h-10 w-28 rounded-[10px] font-mono"
+            >
+              <SelectValue>{selectedYear}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="end">
+              {availableYears.map((yr) => (
+                <SelectItem key={yr} value={String(yr)}>
+                  {yr}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
             value={selectedPeriodId}
             onValueChange={(v) => {
               if (v) handlePeriodChange(v);
             }}
+            disabled={periodsInSelectedYear.length === 0}
           >
             <SelectTrigger
-              aria-label="Pilih periode pelaporan"
-              className="h-10 w-44 rounded-[10px]"
+              aria-label="Pilih bulan pelaporan"
+              className="h-10 w-40 rounded-[10px]"
             >
               <SelectValue>
-                {selectedPeriod?.label ?? "Pilih periode"}
+                {selectedPeriod
+                  ? (MONTH_NAMES_ID[selectedPeriod.month - 1] ??
+                    selectedPeriod.label)
+                  : "Pilih bulan"}
               </SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
-              {periods.map((p) => (
+              {periodsInSelectedYear.map((p) => (
                 <SelectItem key={p.id} value={String(p.id)}>
-                  {p.label}
+                  {MONTH_NAMES_ID[p.month - 1] ?? p.label}
                 </SelectItem>
               ))}
             </SelectContent>

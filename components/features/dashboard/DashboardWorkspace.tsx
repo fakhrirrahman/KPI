@@ -174,6 +174,21 @@ function ProgressBar({
   );
 }
 
+const MONTH_NAMES_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
 export function DashboardWorkspace({
   initialData,
   hasAllUnitsAccess,
@@ -192,6 +207,12 @@ export function DashboardWorkspace({
     initialData.range.periodCount === 1 && initialData.period
       ? String(initialData.period.id)
       : "range"
+  );
+  const [selectedYear, setSelectedYear] = React.useState<number>(
+    () =>
+      initialData.period?.year ??
+      Number(initialData.range.endDate.slice(0, 4)) ??
+      new Date().getFullYear()
   );
   const [activeGroupTab, setActiveGroupTab] = React.useState<string>("all");
   const [unitSearch, setUnitSearch] = React.useState<string>("");
@@ -503,37 +524,107 @@ export function DashboardWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {availablePeriods.length > 0 && (
-            <Select
-              value={selectedPeriodId}
-              onValueChange={(v) => {
-                if (v) handlePeriodSelect(v);
-              }}
-              disabled={isLoading}
-            >
-              <SelectTrigger
-                id="dashboard-period-select"
-                aria-label="Pilih periode cepat"
-                className="h-10 min-w-[180px] rounded-[10px] border-border bg-card text-xs font-medium hover:border-primary"
-              >
-                <SelectValue>
-                  {selectedPeriodId === "range"
-                    ? "Rentang (12 periode)"
-                    : (availablePeriods.find(
-                        (p) => String(p.id) === selectedPeriodId
-                      )?.label ?? "Rentang (12 periode)")}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="range">Rentang (12 periode)</SelectItem>
-                {availablePeriods.map((p) => (
-                  <SelectItem key={p.id} value={String(p.id)}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          {availablePeriods.length > 0 && (() => {
+            const years = Array.from(
+              new Set(availablePeriods.map((p) => p.year))
+            ).sort((a, b) => b - a);
+            const activeYear = years.includes(selectedYear)
+              ? selectedYear
+              : (years[0] ?? selectedYear);
+            const yearPeriods = availablePeriods
+              .filter((p) => p.year === activeYear)
+              .sort((a, b) => a.month - b.month);
+
+            const handleYearSelect = (yrStr: string | null) => {
+              if (!yrStr) return;
+              const nextYr = Number(yrStr);
+              setSelectedYear(nextYr);
+              const nextYearPeriods = availablePeriods
+                .filter((p) => p.year === nextYr)
+                .sort((a, b) => a.month - b.month);
+              if (nextYearPeriods.length === 0) return;
+
+              if (selectedPeriodId === "range") {
+                const first = nextYearPeriods[0]!;
+                const last = nextYearPeriods[nextYearPeriods.length - 1]!;
+                const nextStart = `${first.year}-${String(first.month).padStart(2, "0")}-01`;
+                const lastDay = new Date(
+                  Date.UTC(last.year, last.month, 0)
+                ).getUTCDate();
+                const nextEnd = `${last.year}-${String(last.month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+                void handleRangeChange(nextStart, nextEnd);
+              } else {
+                const cur = availablePeriods.find(
+                  (p) => String(p.id) === selectedPeriodId
+                );
+                const matched =
+                  nextYearPeriods.find((p) => p.month === cur?.month) ??
+                  nextYearPeriods[0]!;
+                handlePeriodSelect(String(matched.id));
+              }
+            };
+
+            const activeMonthObj = availablePeriods.find(
+              (p) => String(p.id) === selectedPeriodId
+            );
+
+            return (
+              <>
+                <Select
+                  value={String(activeYear)}
+                  onValueChange={handleYearSelect}
+                  disabled={isLoading}
+                >
+                  <SelectTrigger
+                    aria-label="Pilih tahun dashboard"
+                    className="h-10 w-24 rounded-[10px] border-border bg-card font-mono text-xs font-medium hover:border-primary"
+                  >
+                    <SelectValue>{activeYear}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    {years.map((yr) => (
+                      <SelectItem key={yr} value={String(yr)}>
+                        {yr}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={selectedPeriodId}
+                  onValueChange={(v) => {
+                    if (v) handlePeriodSelect(v);
+                  }}
+                  disabled={isLoading}
+                >
+                  <SelectTrigger
+                    id="dashboard-period-select"
+                    aria-label="Pilih bulan atau rentang"
+                    className="h-10 min-w-[160px] rounded-[10px] border-border bg-card text-xs font-medium hover:border-primary"
+                  >
+                    <SelectValue>
+                      {selectedPeriodId === "range"
+                        ? `Setahun (${activeYear})`
+                        : activeMonthObj
+                          ? (MONTH_NAMES_ID[activeMonthObj.month - 1] ??
+                            activeMonthObj.label)
+                          : `Setahun (${activeYear})`}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    <SelectItem value="range">
+                      Setahun ({activeYear})
+                    </SelectItem>
+                    {yearPeriods.map((p) => (
+                      <SelectItem key={p.id} value={String(p.id)}>
+                        {MONTH_NAMES_ID[p.month - 1] ?? p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            );
+          })()}
 
           <DashboardDateRangeFilter
             startDate={startDate}

@@ -75,6 +75,21 @@ interface CoachingCaseDialogProps {
   onSaved: () => Promise<void>;
 }
 
+const MONTH_NAMES_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
 export function CoachingCaseDialog({
   open,
   onOpenChange,
@@ -620,24 +635,72 @@ export function CoachingCaseDialog({
 
               <div className="grid gap-1.5 sm:col-span-4">
                 <Label>Periode KPI</Label>
-                <Select
-                  value={periodId}
-                  onValueChange={(v) => setPeriodId(v ?? "__none__")}
-                  disabled={readOnly || kpiDefinitionId === "__none__"}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {selectedPeriod?.label ?? "Pilih periode"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[...periods].reverse().map((p) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {p.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {(() => {
+                  const years = Array.from(
+                    new Set(periods.map((p) => p.year))
+                  ).sort((a, b) => b - a);
+                  const activeYear =
+                    selectedPeriod?.year ??
+                    years[0] ??
+                    new Date().getFullYear();
+                  const yearPeriods = periods
+                    .filter((p) => p.year === activeYear)
+                    .sort((a, b) => a.month - b.month);
+
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <Select
+                        value={String(activeYear)}
+                        onValueChange={(yrStr) => {
+                          if (!yrStr) return;
+                          const nextYr = Number(yrStr);
+                          const nextList = periods
+                            .filter((p) => p.year === nextYr)
+                            .sort((a, b) => a.month - b.month);
+                          const matched =
+                            nextList.find(
+                              (p) => p.month === selectedPeriod?.month
+                            ) ?? nextList[0];
+                          if (matched) setPeriodId(String(matched.id));
+                        }}
+                        disabled={readOnly || kpiDefinitionId === "__none__"}
+                      >
+                        <SelectTrigger className="w-24 font-mono">
+                          <SelectValue>{activeYear}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {years.map((yr) => (
+                            <SelectItem key={yr} value={String(yr)}>
+                              {yr}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      <Select
+                        value={periodId}
+                        onValueChange={(v) => setPeriodId(v ?? "__none__")}
+                        disabled={readOnly || kpiDefinitionId === "__none__"}
+                      >
+                        <SelectTrigger className="min-w-0 flex-1">
+                          <SelectValue>
+                            {selectedPeriod
+                              ? (MONTH_NAMES_ID[selectedPeriod.month - 1] ??
+                                selectedPeriod.label)
+                              : "Bulan"}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {yearPeriods.map((p) => (
+                            <SelectItem key={p.id} value={String(p.id)}>
+                              {MONTH_NAMES_ID[p.month - 1] ?? p.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 

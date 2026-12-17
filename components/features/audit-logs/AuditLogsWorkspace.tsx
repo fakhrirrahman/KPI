@@ -60,6 +60,21 @@ function actionVariant(
   return "secondary";
 }
 
+const MONTH_NAMES_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
 export function AuditLogsWorkspace({
   initialLogs,
   initialPagination,
@@ -68,6 +83,7 @@ export function AuditLogsWorkspace({
   const [logs, setLogs] = React.useState<AuditLogDto[]>(initialLogs);
   const [pagination, setPagination] =
     React.useState<PaginationMeta>(initialPagination);
+  const [periodYear, setPeriodYear] = React.useState("all");
   const [periodId, setPeriodId] = React.useState("");
   const [entityType, setEntityType] = React.useState("");
   const [action, setAction] = React.useState("");
@@ -185,32 +201,88 @@ export function AuditLogsWorkspace({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
-            <Select
-              value={periodId || "all"}
-              onValueChange={(v) =>
-                applyFilter({ periodId: !v || v === "all" ? "" : v })
-              }
-            >
-              <SelectTrigger
-                aria-label="Filter periode audit"
-                className="h-10 w-44 rounded-[10px]"
-              >
-                <SelectValue>
-                  {periodId
-                    ? (periods.find((p) => String(p.id) === periodId)?.label ??
-                      "Periode")
-                    : "Semua Periode"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="all">Semua Periode</SelectItem>
-                {periods.map((p) => (
-                  <SelectItem key={p.id} value={String(p.id)}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {(() => {
+              const years = Array.from(
+                new Set(periods.map((p) => p.year))
+              ).sort((a, b) => b - a);
+              const yearPeriods =
+                periodYear === "all"
+                  ? []
+                  : periods
+                      .filter((p) => String(p.year) === periodYear)
+                      .sort((a, b) => a.month - b.month);
+              const activePeriod = periods.find(
+                (p) => String(p.id) === periodId
+              );
+
+              return (
+                <>
+                  <Select
+                    value={periodYear}
+                    onValueChange={(v) => {
+                      const nextYr = v ?? "all";
+                      setPeriodYear(nextYr);
+                      if (nextYr === "all") {
+                        applyFilter({ periodId: "" });
+                      } else {
+                        const firstInYr = periods
+                          .filter((p) => String(p.year) === nextYr)
+                          .sort((a, b) => a.month - b.month)[0];
+                        applyFilter({
+                          periodId: firstInYr ? String(firstInYr.id) : "",
+                        });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter tahun audit"
+                      className="h-10 w-32 rounded-[10px]"
+                    >
+                      <SelectValue>
+                        {periodYear === "all" ? "Semua Tahun" : periodYear}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                      <SelectItem value="all">Semua Tahun</SelectItem>
+                      {years.map((yr) => (
+                        <SelectItem key={yr} value={String(yr)}>
+                          {yr}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {periodYear !== "all" && (
+                    <Select
+                      value={periodId || "all"}
+                      onValueChange={(v) =>
+                        applyFilter({ periodId: !v || v === "all" ? "" : v })
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label="Filter bulan audit"
+                        className="h-10 w-36 rounded-[10px]"
+                      >
+                        <SelectValue>
+                          {activePeriod
+                            ? (MONTH_NAMES_ID[activePeriod.month - 1] ??
+                              activePeriod.label)
+                            : "Semua Bulan"}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="all">Semua Bulan</SelectItem>
+                        {yearPeriods.map((p) => (
+                          <SelectItem key={p.id} value={String(p.id)}>
+                            {MONTH_NAMES_ID[p.month - 1] ?? p.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </>
+              );
+            })()}
 
             <Select
               value={entityType || "all"}

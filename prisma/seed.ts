@@ -33,25 +33,12 @@ const MONTH_NAMES_ID = [
   "Desember",
 ] as const;
 
-/** Periode Y2 resmi (Agustus 2025 - Juli 2026) + sisa tahun berjalan (Agustus - Desember 2026) */
-const Y2_PERIODS: Array<{ year: number; month: number }> = [
-  { year: 2025, month: 8 },
-  { year: 2025, month: 9 },
-  { year: 2025, month: 10 },
-  { year: 2025, month: 11 },
-  { year: 2025, month: 12 },
-  { year: 2026, month: 1 },
-  { year: 2026, month: 2 },
-  { year: 2026, month: 3 },
-  { year: 2026, month: 4 },
-  { year: 2026, month: 5 },
-  { year: 2026, month: 6 },
-  { year: 2026, month: 7 },
-  { year: 2026, month: 8 },
-  { year: 2026, month: 9 },
-  { year: 2026, month: 10 },
-  { year: 2026, month: 11 },
-  { year: 2026, month: 12 },
+/** Periode Y2 (Agustus - Desember 2025) serta tahun penuh 2026, 2027, dan 2028 (template KPI sama) */
+const SEED_PERIODS: Array<{ year: number; month: number }> = [
+  ...Array.from({ length: 5 }, (_, idx) => ({ year: 2025, month: idx + 8 })),
+  ...Array.from({ length: 12 }, (_, idx) => ({ year: 2026, month: idx + 1 })),
+  ...Array.from({ length: 12 }, (_, idx) => ({ year: 2027, month: idx + 1 })),
+  ...Array.from({ length: 12 }, (_, idx) => ({ year: 2028, month: idx + 1 })),
 ];
 
 /** Kode seed lama (sebelum sinkronisasi Excel Y2) untuk dibersihkan secara aman jika belum memiliki KpiEntry */
@@ -463,7 +450,7 @@ async function seedPeriods() {
   const byKey = new Map(existing.map((p) => [`${p.year}-${p.month}`, p]));
   let createdCount = 0;
 
-  for (const p of Y2_PERIODS) {
+  for (const p of SEED_PERIODS) {
     const key = `${p.year}-${p.month}`;
     if (byKey.has(key)) continue;
 
@@ -479,7 +466,7 @@ async function seedPeriods() {
   }
 
   console.log(
-    `Periods ready (Y2 Aug 2025 - Dec 2026): ${Y2_PERIODS.length} synced (${createdCount} newly created).`
+    `Periods ready (Aug 2025 - Dec 2028): ${SEED_PERIODS.length} synced (${createdCount} newly created).`
   );
 }
 
