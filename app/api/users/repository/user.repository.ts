@@ -26,6 +26,10 @@ export const userRepository = {
     return db.orm.public.User.first({ username });
   },
 
+  async findByNik(nik: string) {
+    return db.orm.public.User.first({ nik });
+  },
+
   async findAllRoles() {
     return db.orm.public.Role.all();
   },
@@ -37,6 +41,7 @@ export const userRepository = {
   async create(input: {
     email: string;
     username: string | null;
+    nik: string | null;
     name: string | null;
     passwordHash: string;
     isActive: boolean;
@@ -45,6 +50,7 @@ export const userRepository = {
     const created = await db.orm.public.User.create({
       email: input.email.toLowerCase(),
       username: input.username,
+      nik: input.nik,
       name: input.name,
       passwordHash: input.passwordHash,
       isActive: input.isActive,
@@ -66,6 +72,7 @@ export const userRepository = {
     input: {
       email?: string;
       username?: string | null;
+      nik?: string | null;
       name?: string | null;
       passwordHash?: string;
       isActive?: boolean;
@@ -75,6 +82,7 @@ export const userRepository = {
     const data: {
       email?: string;
       username?: string | null;
+      nik?: string | null;
       name?: string | null;
       passwordHash?: string;
       isActive?: boolean;
@@ -82,6 +90,7 @@ export const userRepository = {
 
     if (input.email !== undefined) data.email = input.email.toLowerCase();
     if (input.username !== undefined) data.username = input.username;
+    if (input.nik !== undefined) data.nik = input.nik;
     if (input.name !== undefined) data.name = input.name;
     if (input.passwordHash !== undefined) data.passwordHash = input.passwordHash;
     if (input.isActive !== undefined) data.isActive = input.isActive;

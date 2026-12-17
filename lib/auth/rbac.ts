@@ -37,6 +37,7 @@ export interface UserAccess {
   userId: number;
   email: string;
   username: string | null;
+  nik: string | null;
   name: string | null;
   isActive: boolean;
   roles: RoleSummary[];
@@ -121,16 +122,13 @@ async function fetchUserAccessCached(
   const roleCodes = roles.map((r) => r.code);
   const isSuperadmin = roleCodes.includes(SUPERADMIN_ROLE_CODE);
   const hasAllUnitsAccess =
-    isSuperadmin ||
-    roleCodes.includes(DEFAULT_ROLE_CODES.ADMIN) ||
-    unitAssignments.some(
-      (ua) => ua.unitId === null && ua.roleCode !== DEFAULT_ROLE_CODES.UNIT
-    );
+    isSuperadmin || roleCodes.includes(DEFAULT_ROLE_CODES.ADMIN);
 
   return {
     userId: user.id,
     email: user.email,
     username: user.username,
+    nik: user.nik,
     name: user.name,
     isActive: user.isActive,
     roles,

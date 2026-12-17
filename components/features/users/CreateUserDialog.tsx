@@ -82,6 +82,7 @@ export function CreateUserDialog({
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [username, setUsername] = React.useState("");
+  const [nik, setNik] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [roleIds, setRoleIds] = React.useState<number[]>(
     defaultRoleId ? [defaultRoleId] : []
@@ -108,6 +109,7 @@ export function CreateUserDialog({
     setName("");
     setEmail("");
     setUsername("");
+    setNik("");
     setPassword("");
     setRoleIds(defaultRoleId ? [defaultRoleId] : []);
     setUnitIds(units[0] ? [units[0].id] : []);
@@ -140,6 +142,7 @@ export function CreateUserDialog({
           name: name.trim() || null,
           email: email.trim(),
           username: username.trim() || null,
+          nik: nik.trim() || null,
           password,
           isActive: true,
           roleAssignments,
@@ -250,6 +253,23 @@ export function CreateUserDialog({
                 )}
               </Field>
             </div>
+
+            <Field data-invalid={Boolean(fieldErrors.nik?.length)}>
+              <FieldLabel htmlFor="create-user-nik">
+                NIK (Opsional, untuk TL / Supervisor / Agent Pembinaan SDM)
+              </FieldLabel>
+              <Input
+                id="create-user-nik"
+                value={nik}
+                onChange={(e) => setNik(e.target.value)}
+                placeholder="mis. 920145"
+                className="font-mono"
+                disabled={isPending}
+              />
+              {fieldErrors.nik?.[0] && (
+                <FieldError>{fieldErrors.nik[0]}</FieldError>
+              )}
+            </Field>
 
             <Field data-invalid={Boolean(fieldErrors.password?.length)}>
               <FieldLabel htmlFor="create-user-password">Password</FieldLabel>

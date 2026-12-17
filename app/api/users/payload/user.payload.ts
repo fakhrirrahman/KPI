@@ -24,6 +24,13 @@ export const createUserPayloadSchema = z.object({
     .max(50, "Username maksimal 50 karakter.")
     .optional()
     .nullable(),
+  nik: z
+    .string()
+    .trim()
+    .min(2, "NIK minimal 2 karakter.")
+    .max(40, "NIK maksimal 40 karakter.")
+    .optional()
+    .nullable(),
   name: z
     .string()
     .trim()
@@ -45,6 +52,13 @@ export const updateUserPayloadSchema = z
       .trim()
       .min(3, "Username minimal 3 karakter.")
       .max(50, "Username maksimal 50 karakter.")
+      .optional()
+      .nullable(),
+    nik: z
+      .string()
+      .trim()
+      .min(2, "NIK minimal 2 karakter.")
+      .max(40, "NIK maksimal 40 karakter.")
       .optional()
       .nullable(),
     name: z
@@ -86,6 +100,7 @@ export function toUserDto(row: {
   id: number;
   email: string;
   username: string | null;
+  nik: string | null;
   name: string | null;
   isActive: boolean;
   roles?: ReadonlyArray<{
@@ -132,6 +147,7 @@ export function toUserDto(row: {
     id: row.id,
     email: row.email,
     username: row.username,
+    nik: row.nik,
     name: row.name,
     isActive: row.isActive,
     roles: Array.from(roleMap.values()),

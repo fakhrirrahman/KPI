@@ -125,6 +125,13 @@ export const userService = {
       }
     }
 
+    if (payload.nik) {
+      const existingNik = await userRepository.findByNik(payload.nik);
+      if (existingNik) {
+        throw new ConflictError("NIK sudah digunakan oleh pengguna lain.");
+      }
+    }
+
     const roleAssignments = await resolveAndValidateRoleAssignments(
       {
         roleIds: payload.roleIds,
@@ -138,6 +145,7 @@ export const userService = {
     const created = await userRepository.create({
       email: payload.email,
       username: payload.username ?? null,
+      nik: payload.nik ?? null,
       name: payload.name ?? null,
       passwordHash,
       isActive: payload.isActive,
@@ -188,6 +196,13 @@ export const userService = {
       }
     }
 
+    if (payload.nik && payload.nik !== current.nik) {
+      const existingNik = await userRepository.findByNik(payload.nik);
+      if (existingNik) {
+        throw new ConflictError("NIK sudah digunakan oleh user lain.");
+      }
+    }
+
     if (id === actor.userId && payload.isActive === false) {
       throw new BadRequestError("Tidak dapat menonaktifkan akun sendiri.");
     }
@@ -232,6 +247,7 @@ export const userService = {
     const updated = await userRepository.update(id, {
       email: payload.email,
       username: payload.username,
+      nik: payload.nik,
       name: payload.name,
       passwordHash,
       isActive: payload.isActive,

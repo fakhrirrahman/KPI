@@ -1,20 +1,25 @@
 // use prisma-8
 
 model User {
-  id              Int                @id @default(autoincrement())
-  email           String             @unique
-  username        String?            @unique
-  name            String?
-  passwordHash    String
-  isActive        Boolean            @default(true)
-  roles           UserRole[]
-  lockedPeriods   Period[]           @relation("PeriodLockedBy")
-  createdEntries  KpiEntry[]         @relation("KpiEntryCreatedBy")
-  updatedEntries  KpiEntry[]         @relation("KpiEntryUpdatedBy")
-  checkedEntries  KpiEntry[]         @relation("KpiEntryCheckedBy")
-  auditLogs       AuditLog[]
-  createdAt       DateTime           @default(now()) @onCreate(now())
-  updatedAt       temporal.UpdatedAt
+  id                  Int                @id @default(autoincrement())
+  email               String             @unique
+  username            String?            @unique
+  nik                 String?            @unique
+  name                String?
+  passwordHash        String
+  isActive            Boolean            @default(true)
+  roles               UserRole[]
+  lockedPeriods       Period[]           @relation("PeriodLockedBy")
+  createdEntries      KpiEntry[]         @relation("KpiEntryCreatedBy")
+  updatedEntries      KpiEntry[]         @relation("KpiEntryUpdatedBy")
+  checkedEntries      KpiEntry[]         @relation("KpiEntryCheckedBy")
+  createdCoaching     CoachingCase[]     @relation("CoachingCreatedBy")
+  proposedCoaching    CoachingCase[]     @relation("CoachingProposedBy")
+  approvedCoaching    CoachingCase[]     @relation("CoachingApprovedBy")
+  committedCoaching   CoachingCase[]     @relation("CoachingCommittedBy")
+  auditLogs           AuditLog[]
+  createdAt           DateTime           @default(now()) @onCreate(now())
+  updatedAt           temporal.UpdatedAt
 }
 
 model Role {
@@ -87,6 +92,7 @@ model Unit {
   unitGroup      UnitGroup          @relation(fields: [unitGroupId], references: [id], onDelete: Restrict)
   userRoles      UserRole[]
   kpiDefinitions KpiDefinition[]
+  personnel      Personnel[]
   auditLogs      AuditLog[]
   createdAt      DateTime           @default(now()) @onCreate(now())
   updatedAt      temporal.UpdatedAt
@@ -102,9 +108,10 @@ model Period {
   status     String             @default("OPEN")
   lockedAt   DateTime?
   lockedById Int?
-  lockedBy   User?              @relation("PeriodLockedBy", fields: [lockedById], references: [id], onDelete: SetNull)
-  entries    KpiEntry[]
-  auditLogs  AuditLog[]
+  lockedBy      User?              @relation("PeriodLockedBy", fields: [lockedById], references: [id], onDelete: SetNull)
+  entries       KpiEntry[]
+  coachingCases CoachingCase[]
+  auditLogs     AuditLog[]
   createdAt  DateTime           @default(now()) @onCreate(now())
   updatedAt  temporal.UpdatedAt
 
@@ -164,6 +171,7 @@ model KpiDefinition {
   unit              Unit           @relation(fields: [unitId], references: [id], onDelete: Restrict)
   scoringScheme     ScoringScheme? @relation(fields: [scoringSchemeId], references: [id], onDelete: SetNull)
   entries           KpiEntry[]
+  coachingCases     CoachingCase[]
   createdAt         DateTime       @default(now()) @onCreate(now())
   updatedAt         temporal.UpdatedAt
 
@@ -230,4 +238,67 @@ model AuditLog {
   @@index([action, id])
   @@index([unitId, periodId])
   @@index([userId])
+}
+
+model Personnel {
+  id            Int                @id @default(autoincrement())
+  nik           String             @unique
+  name          String
+  position      String?
+  unitId        Int
+  teamLeaderNik String?
+  supervisorNik String?
+  isActive      Boolean            @default(true)
+  unit          Unit               @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  coachingCases CoachingCase[]
+  createdAt     DateTime           @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+
+  @@index([unitId])
+  @@index([teamLeaderNik])
+  @@index([supervisorNik])
+}
+
+model CoachingCase {
+  id                 Int                @id @default(autoincrement())
+  code               String             @unique
+  caseKind           String             @default("INTERNAL")
+  personnelId        Int
+  kpiDefinitionId    Int?
+  periodId           Int?
+  source             String             @default("Team Leader")
+  eventDate          String
+  type               String             @default("Coaching")
+  category           String
+  errorCode          String
+  narrative          String
+  recommendation     String?
+  sanctionLabel      String?
+  expiryDate         String?
+  targetDate         String?
+  commitment         String?
+  commitmentOnBehalf Boolean            @default(false)
+  commitmentById     Int?
+  commitmentAt       DateTime?
+  status             String             @default("WAIT_COMMITMENT")
+  approverLevel      String?
+  proposedById       Int?
+  approvedById       Int?
+  approvedAt         DateTime?
+  reconNote          String?
+  createdById        Int
+  personnel          Personnel          @relation(fields: [personnelId], references: [id], onDelete: Cascade)
+  kpiDefinition      KpiDefinition?     @relation(fields: [kpiDefinitionId], references: [id], onDelete: SetNull)
+  period             Period?            @relation(fields: [periodId], references: [id], onDelete: SetNull)
+  createdBy          User               @relation("CoachingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  proposedBy         User?              @relation("CoachingProposedBy", fields: [proposedById], references: [id], onDelete: SetNull)
+  approvedBy         User?              @relation("CoachingApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  commitmentBy       User?              @relation("CoachingCommittedBy", fields: [commitmentById], references: [id], onDelete: SetNull)
+  createdAt          DateTime           @default(now()) @onCreate(now())
+  updatedAt          temporal.UpdatedAt
+
+  @@index([personnelId])
+  @@index([kpiDefinitionId])
+  @@index([periodId])
+  @@index([status])
 }

@@ -82,6 +82,7 @@ export function EditUserDialog({
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [username, setUsername] = React.useState("");
+  const [nik, setNik] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [isActive, setIsActive] = React.useState(true);
   const [roleIds, setRoleIds] = React.useState<number[]>([]);
@@ -97,6 +98,7 @@ export function EditUserDialog({
     setName(user.name ?? "");
     setEmail(user.email);
     setUsername(user.username ?? "");
+    setNik(user.nik ?? "");
     setPassword("");
     setIsActive(user.isActive);
     setRoleIds(user.roles.map((r) => r.id));
@@ -145,6 +147,7 @@ export function EditUserDialog({
       name: name.trim() || null,
       email: email.trim(),
       username: username.trim() || null,
+      nik: nik.trim() || null,
       isActive,
       roleAssignments: buildRoleAssignments(roleIds, unitIds, roles),
     };
@@ -257,6 +260,23 @@ export function EditUserDialog({
                 )}
               </Field>
             </div>
+
+            <Field data-invalid={Boolean(fieldErrors.nik?.length)}>
+              <FieldLabel htmlFor="edit-user-nik">
+                NIK (Untuk TL / Supervisor / Agent Pembinaan SDM)
+              </FieldLabel>
+              <Input
+                id="edit-user-nik"
+                value={nik}
+                onChange={(e) => setNik(e.target.value)}
+                placeholder="Opsional, mis. 920145"
+                className="font-mono"
+                disabled={isPending}
+              />
+              {fieldErrors.nik?.[0] && (
+                <FieldError>{fieldErrors.nik[0]}</FieldError>
+              )}
+            </Field>
 
             <Field data-invalid={Boolean(fieldErrors.password?.length)}>
               <FieldLabel htmlFor="edit-user-password">

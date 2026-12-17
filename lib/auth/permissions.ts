@@ -4,6 +4,10 @@ export const DEFAULT_ROLE_CODES = {
   SUPERADMIN: "superadmin",
   ADMIN: "admin",
   UNIT: "unit",
+  SUPERVISOR: "supervisor",
+  TL: "tl",
+  QC: "qc",
+  PERSONEL: "personel",
 } as const;
 
 export const PERMISSIONS = {
@@ -48,6 +52,15 @@ export const PERMISSIONS = {
   // Settings
   SETTINGS_READ: "settings:read",
   SETTINGS_UPDATE: "settings:update",
+
+  // People & Coaching (Pembinaan SDM)
+  PERSONNEL_READ: "personnel:read",
+  PERSONNEL_MANAGE: "personnel:manage",
+  COACHING_READ: "coaching:read",
+  COACHING_CREATE: "coaching:create",
+  COACHING_NC_CREATE: "coaching:nc_create",
+  COACHING_APPROVE: "coaching:approve",
+  COACHING_COMMIT: "coaching:commit",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -221,6 +234,50 @@ export const DEFAULT_PERMISSIONS: readonly PermissionSeedDefinition[] = [
     action: "update",
     description: "Mengubah pengaturan workspace",
   },
+
+  // People & Coaching (Pembinaan SDM)
+  {
+    code: PERMISSIONS.PERSONNEL_READ,
+    resource: "personnel",
+    action: "read",
+    description: "Melihat data personel / anggota tim NSOC",
+  },
+  {
+    code: PERMISSIONS.PERSONNEL_MANAGE,
+    resource: "personnel",
+    action: "manage",
+    description: "Menambah, mengubah, import, dan menghapus data personel",
+  },
+  {
+    code: PERMISSIONS.COACHING_READ,
+    resource: "coaching",
+    action: "read",
+    description: "Melihat dashboard, riwayat, dan detail pembinaan SDM",
+  },
+  {
+    code: PERMISSIONS.COACHING_CREATE,
+    resource: "coaching",
+    action: "create",
+    description: "Membuat pembinaan SDM dan memvalidasi temuan eksternal",
+  },
+  {
+    code: PERMISSIONS.COACHING_NC_CREATE,
+    resource: "coaching",
+    action: "nc_create",
+    description: "Menginput temuan eksternal (Non-Conformity / NC)",
+  },
+  {
+    code: PERMISSIONS.COACHING_APPROVE,
+    resource: "coaching",
+    action: "approve",
+    description: "Menyetujui atau menolak usulan BATL / SP1 / SP2 / SP3",
+  },
+  {
+    code: PERMISSIONS.COACHING_COMMIT,
+    resource: "coaching",
+    action: "commit",
+    description: "Mengisi komitmen perbaikan pembinaan SDM",
+  },
 ];
 
 export interface RoleSeedDefinition {
@@ -268,18 +325,87 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
       PERMISSIONS.REPORTS_EXPORT,
       PERMISSIONS.SETTINGS_READ,
       PERMISSIONS.SETTINGS_UPDATE,
+      PERMISSIONS.PERSONNEL_READ,
+      PERMISSIONS.PERSONNEL_MANAGE,
+      PERMISSIONS.COACHING_READ,
+      PERMISSIONS.COACHING_CREATE,
+      PERMISSIONS.COACHING_NC_CREATE,
+      PERMISSIONS.COACHING_APPROVE,
+      PERMISSIONS.COACHING_COMMIT,
     ],
   },
   {
     code: DEFAULT_ROLE_CODES.UNIT,
     name: "Unit",
     description:
-      "Melihat dashboard unit sendiri dan menginput realisasi KPI bulanan sesuai unit kerja yang dipegang",
+      "Leader / operator unit: melihat dashboard unit, input realisasi KPI, kelola data anggota, dan pembinaan SDM unitnya",
     isSystem: true,
     permissions: [
       PERMISSIONS.KPI_ENTRY_READ,
       PERMISSIONS.KPI_ENTRY_CREATE,
       PERMISSIONS.KPI_ENTRY_UPDATE,
+      PERMISSIONS.PERSONNEL_READ,
+      PERMISSIONS.PERSONNEL_MANAGE,
+      PERMISSIONS.COACHING_READ,
+      PERMISSIONS.COACHING_CREATE,
+      PERMISSIONS.COACHING_NC_CREATE,
+      PERMISSIONS.COACHING_COMMIT,
     ],
+  },
+  {
+    code: DEFAULT_ROLE_CODES.SUPERVISOR,
+    name: "Supervisor / Koordinator",
+    description:
+      "Kelola data personel area, input KPI unit, terbit langsung & setujui BATL/SP1, usulkan SP2/SP3",
+    isSystem: true,
+    permissions: [
+      PERMISSIONS.KPI_ENTRY_READ,
+      PERMISSIONS.KPI_ENTRY_CREATE,
+      PERMISSIONS.KPI_ENTRY_UPDATE,
+      PERMISSIONS.PERSONNEL_READ,
+      PERMISSIONS.PERSONNEL_MANAGE,
+      PERMISSIONS.COACHING_READ,
+      PERMISSIONS.COACHING_CREATE,
+      PERMISSIONS.COACHING_NC_CREATE,
+      PERMISSIONS.COACHING_APPROVE,
+      PERMISSIONS.COACHING_COMMIT,
+    ],
+  },
+  {
+    code: DEFAULT_ROLE_CODES.TL,
+    name: "Team Leader",
+    description:
+      "Kelola data anggota unit/tim, input KPI unit, membuat Coaching/CFS/Konseling, mengusulkan BATL/SP1, dan validasi NC",
+    isSystem: true,
+    permissions: [
+      PERMISSIONS.KPI_ENTRY_READ,
+      PERMISSIONS.KPI_ENTRY_CREATE,
+      PERMISSIONS.KPI_ENTRY_UPDATE,
+      PERMISSIONS.PERSONNEL_READ,
+      PERMISSIONS.PERSONNEL_MANAGE,
+      PERMISSIONS.COACHING_READ,
+      PERMISSIONS.COACHING_CREATE,
+      PERMISSIONS.COACHING_NC_CREATE,
+      PERMISSIONS.COACHING_COMMIT,
+    ],
+  },
+  {
+    code: DEFAULT_ROLE_CODES.QC,
+    name: "QC / Eksternal",
+    description: "Menginput dan memantau temuan pembinaan eksternal (NC)",
+    isSystem: true,
+    permissions: [
+      PERMISSIONS.PERSONNEL_READ,
+      PERMISSIONS.COACHING_READ,
+      PERMISSIONS.COACHING_NC_CREATE,
+    ],
+  },
+  {
+    code: DEFAULT_ROLE_CODES.PERSONEL,
+    name: "Agent / Personel",
+    description:
+      "Melihat riwayat pembinaan pribadi dan mengisi komitmen perbaikan",
+    isSystem: true,
+    permissions: [PERMISSIONS.COACHING_READ, PERMISSIONS.COACHING_COMMIT],
   },
 ];

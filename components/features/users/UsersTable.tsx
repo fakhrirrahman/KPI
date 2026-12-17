@@ -161,7 +161,12 @@ export function UsersTable({
                   </TableCell>
 
                   <TableCell className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
-                    {user.username ? `@${user.username}` : "-"}
+                    <div>{user.username ? `@${user.username}` : "-"}</div>
+                    {user.nik && (
+                      <div className="text-[11px] text-muted-foreground/80">
+                        NIK: {user.nik}
+                      </div>
+                    )}
                   </TableCell>
 
                   <TableCell className="px-4 py-3.5 whitespace-normal">

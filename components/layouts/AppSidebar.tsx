@@ -7,6 +7,7 @@ import {
   Building2,
   CalendarRange,
   ClipboardCheck,
+  HeartHandshake,
   History,
   Home,
   Layers,
@@ -112,6 +113,17 @@ const navGroups: NavGroup[] = [
         href: "/kpi/scoring",
         icon: SlidersHorizontal,
         permission: PERMISSIONS.KPI_DEFINITION_READ,
+      },
+    ],
+  },
+  {
+    label: "SDM",
+    items: [
+      {
+        title: "Pembinaan SDM",
+        href: "/coaching",
+        icon: HeartHandshake,
+        permission: PERMISSIONS.COACHING_READ,
       },
     ],
   },

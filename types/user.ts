@@ -4,6 +4,7 @@ export interface UserDto {
   id: number;
   email: string;
   username: string | null;
+  nik: string | null;
   name: string | null;
   isActive: boolean;
   roles: RoleSummary[];

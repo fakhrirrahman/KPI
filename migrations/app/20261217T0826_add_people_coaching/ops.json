@@ -1,0 +1,1248 @@
+[
+  {
+    "id": "table.CoachingCase",
+    "label": "Create table \"CoachingCase\"",
+    "summary": "Creates table \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CoachingCase\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CoachingCase\"",
+        "sql": "CREATE TABLE \"public\".\"CoachingCase\" (\n  \"approvedAt\" timestamptz(3),\n  \"approvedById\" int4,\n  \"approverLevel\" text,\n  \"caseKind\" text DEFAULT 'INTERNAL' NOT NULL,\n  \"category\" text NOT NULL,\n  \"code\" text NOT NULL,\n  \"commitment\" text,\n  \"commitmentAt\" timestamptz(3),\n  \"commitmentById\" int4,\n  \"commitmentOnBehalf\" bool DEFAULT false NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" int4 NOT NULL,\n  \"errorCode\" text NOT NULL,\n  \"eventDate\" text NOT NULL,\n  \"expiryDate\" text,\n  \"id\" SERIAL NOT NULL,\n  \"kpiDefinitionId\" int4,\n  \"narrative\" text NOT NULL,\n  \"periodId\" int4,\n  \"personnelId\" int4 NOT NULL,\n  \"proposedById\" int4,\n  \"recommendation\" text,\n  \"reconNote\" text,\n  \"sanctionLabel\" text,\n  \"source\" text DEFAULT 'Team Leader' NOT NULL,\n  \"status\" text DEFAULT 'WAIT_COMMITMENT' NOT NULL,\n  \"targetDate\" text,\n  \"type\" text DEFAULT 'Coaching' NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CoachingCase\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CoachingCase\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Personnel",
+    "label": "Create table \"Personnel\"",
+    "summary": "Creates table \"Personnel\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Personnel"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Personnel\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Personnel\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Personnel\"",
+        "sql": "CREATE TABLE \"public\".\"Personnel\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"isActive\" bool DEFAULT true NOT NULL,\n  \"name\" text NOT NULL,\n  \"nik\" text NOT NULL,\n  \"position\" text,\n  \"supervisorNik\" text,\n  \"teamLeaderNik\" text,\n  \"unitId\" int4 NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Personnel\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Personnel\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.nik",
+    "label": "Add column \"nik\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "nik",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"nik\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "nik"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"nik\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"nik\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"nik\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"nik\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "nik"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"nik\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"nik\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "nik",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.CoachingCase.CoachingCase_code_key",
+    "label": "Add unique constraint on \"CoachingCase\" (code)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "CoachingCase_code_key",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CoachingCase_code_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_code_key",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CoachingCase_code_key\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"CoachingCase_code_key\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\" ADD CONSTRAINT \"CoachingCase_code_key\" UNIQUE (\"code\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"CoachingCase_code_key\" exists on (code)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "CoachingCase_code_key",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "u",
+          "[\"code\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Personnel.Personnel_nik_key",
+    "label": "Add unique constraint on \"Personnel\" (nik)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Personnel_nik_key",
+        "table": "Personnel"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Personnel_nik_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Personnel_nik_key",
+          "public",
+          "\"public\".\"Personnel\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Personnel_nik_key\" on \"Personnel\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Personnel_nik_key\"",
+        "sql": "ALTER TABLE \"public\".\"Personnel\" ADD CONSTRAINT \"Personnel_nik_key\" UNIQUE (\"nik\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Personnel_nik_key\" exists on (nik)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Personnel_nik_key",
+          "public",
+          "\"public\".\"Personnel\"",
+          "u",
+          "[\"nik\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.User.User_nik_key",
+    "label": "Add unique constraint on \"User\" (nik)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "User_nik_key",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"User_nik_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "User_nik_key",
+          "public",
+          "\"public\".\"User\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"User_nik_key\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"User_nik_key\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD CONSTRAINT \"User_nik_key\" UNIQUE (\"nik\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"User_nik_key\" exists on (nik)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "User_nik_key",
+          "public",
+          "\"public\".\"User\"",
+          "u",
+          "[\"nik\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_approvedById_idx_01ef8410",
+    "label": "Create index \"CoachingCase_approvedById_idx_01ef8410\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_approvedById_idx_01ef8410",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_approvedById_idx_01ef8410\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_approvedById_idx_01ef8410\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_approvedById_idx_01ef8410\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_approvedById_idx_01ef8410\"",
+        "sql": "CREATE INDEX \"CoachingCase_approvedById_idx_01ef8410\" ON \"public\".\"CoachingCase\" (\"approvedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_approvedById_idx_01ef8410\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_approvedById_idx_01ef8410\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"approvedById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_commitmentById_idx_3e2b61fd",
+    "label": "Create index \"CoachingCase_commitmentById_idx_3e2b61fd\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_commitmentById_idx_3e2b61fd",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_commitmentById_idx_3e2b61fd\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_commitmentById_idx_3e2b61fd\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_commitmentById_idx_3e2b61fd\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_commitmentById_idx_3e2b61fd\"",
+        "sql": "CREATE INDEX \"CoachingCase_commitmentById_idx_3e2b61fd\" ON \"public\".\"CoachingCase\" (\"commitmentById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_commitmentById_idx_3e2b61fd\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_commitmentById_idx_3e2b61fd\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"commitmentById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_createdById_idx_8bf640ed",
+    "label": "Create index \"CoachingCase_createdById_idx_8bf640ed\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_createdById_idx_8bf640ed",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_createdById_idx_8bf640ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_createdById_idx_8bf640ed\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_createdById_idx_8bf640ed\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_createdById_idx_8bf640ed\"",
+        "sql": "CREATE INDEX \"CoachingCase_createdById_idx_8bf640ed\" ON \"public\".\"CoachingCase\" (\"createdById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_createdById_idx_8bf640ed\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_createdById_idx_8bf640ed\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"createdById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_kpiDefinitionId_idx_a3676780",
+    "label": "Create index \"CoachingCase_kpiDefinitionId_idx_a3676780\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_kpiDefinitionId_idx_a3676780",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_kpiDefinitionId_idx_a3676780\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_kpiDefinitionId_idx_a3676780\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_kpiDefinitionId_idx_a3676780\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_kpiDefinitionId_idx_a3676780\"",
+        "sql": "CREATE INDEX \"CoachingCase_kpiDefinitionId_idx_a3676780\" ON \"public\".\"CoachingCase\" (\"kpiDefinitionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_kpiDefinitionId_idx_a3676780\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_kpiDefinitionId_idx_a3676780\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"kpiDefinitionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_periodId_idx_f0176b8a",
+    "label": "Create index \"CoachingCase_periodId_idx_f0176b8a\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_periodId_idx_f0176b8a",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_periodId_idx_f0176b8a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_periodId_idx_f0176b8a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_periodId_idx_f0176b8a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_periodId_idx_f0176b8a\"",
+        "sql": "CREATE INDEX \"CoachingCase_periodId_idx_f0176b8a\" ON \"public\".\"CoachingCase\" (\"periodId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_periodId_idx_f0176b8a\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_periodId_idx_f0176b8a\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"periodId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_personnelId_idx_3649ff23",
+    "label": "Create index \"CoachingCase_personnelId_idx_3649ff23\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_personnelId_idx_3649ff23",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_personnelId_idx_3649ff23\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_personnelId_idx_3649ff23\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_personnelId_idx_3649ff23\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_personnelId_idx_3649ff23\"",
+        "sql": "CREATE INDEX \"CoachingCase_personnelId_idx_3649ff23\" ON \"public\".\"CoachingCase\" (\"personnelId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_personnelId_idx_3649ff23\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_personnelId_idx_3649ff23\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"personnelId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_proposedById_idx_5c61bc5f",
+    "label": "Create index \"CoachingCase_proposedById_idx_5c61bc5f\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_proposedById_idx_5c61bc5f",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_proposedById_idx_5c61bc5f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_proposedById_idx_5c61bc5f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_proposedById_idx_5c61bc5f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_proposedById_idx_5c61bc5f\"",
+        "sql": "CREATE INDEX \"CoachingCase_proposedById_idx_5c61bc5f\" ON \"public\".\"CoachingCase\" (\"proposedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_proposedById_idx_5c61bc5f\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_proposedById_idx_5c61bc5f\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"proposedById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CoachingCase.CoachingCase_status_idx_e98638ab",
+    "label": "Create index \"CoachingCase_status_idx_e98638ab\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CoachingCase_status_idx_e98638ab",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CoachingCase_status_idx_e98638ab\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_status_idx_e98638ab\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CoachingCase_status_idx_e98638ab\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CoachingCase_status_idx_e98638ab\"",
+        "sql": "CREATE INDEX \"CoachingCase_status_idx_e98638ab\" ON \"public\".\"CoachingCase\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CoachingCase_status_idx_e98638ab\" exists on \"CoachingCase\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CoachingCase_status_idx_e98638ab\"",
+          "i",
+          "I",
+          "\"public\".\"CoachingCase\"",
+          "btree",
+          "[\"status\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Personnel.Personnel_supervisorNik_idx_342edcb9",
+    "label": "Create index \"Personnel_supervisorNik_idx_342edcb9\" on \"Personnel\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Personnel_supervisorNik_idx_342edcb9",
+        "table": "Personnel"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Personnel_supervisorNik_idx_342edcb9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel_supervisorNik_idx_342edcb9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Personnel_supervisorNik_idx_342edcb9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Personnel_supervisorNik_idx_342edcb9\"",
+        "sql": "CREATE INDEX \"Personnel_supervisorNik_idx_342edcb9\" ON \"public\".\"Personnel\" (\"supervisorNik\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Personnel_supervisorNik_idx_342edcb9\" exists on \"Personnel\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel_supervisorNik_idx_342edcb9\"",
+          "i",
+          "I",
+          "\"public\".\"Personnel\"",
+          "btree",
+          "[\"supervisorNik\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Personnel.Personnel_teamLeaderNik_idx_8bcbb171",
+    "label": "Create index \"Personnel_teamLeaderNik_idx_8bcbb171\" on \"Personnel\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Personnel_teamLeaderNik_idx_8bcbb171",
+        "table": "Personnel"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Personnel_teamLeaderNik_idx_8bcbb171\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel_teamLeaderNik_idx_8bcbb171\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Personnel_teamLeaderNik_idx_8bcbb171\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Personnel_teamLeaderNik_idx_8bcbb171\"",
+        "sql": "CREATE INDEX \"Personnel_teamLeaderNik_idx_8bcbb171\" ON \"public\".\"Personnel\" (\"teamLeaderNik\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Personnel_teamLeaderNik_idx_8bcbb171\" exists on \"Personnel\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel_teamLeaderNik_idx_8bcbb171\"",
+          "i",
+          "I",
+          "\"public\".\"Personnel\"",
+          "btree",
+          "[\"teamLeaderNik\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Personnel.Personnel_unitId_idx_be785412",
+    "label": "Create index \"Personnel_unitId_idx_be785412\" on \"Personnel\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Personnel_unitId_idx_be785412",
+        "table": "Personnel"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Personnel_unitId_idx_be785412\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel_unitId_idx_be785412\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Personnel_unitId_idx_be785412\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Personnel_unitId_idx_be785412\"",
+        "sql": "CREATE INDEX \"Personnel_unitId_idx_be785412\" ON \"public\".\"Personnel\" (\"unitId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Personnel_unitId_idx_be785412\" exists on \"Personnel\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Personnel_unitId_idx_be785412\"",
+          "i",
+          "I",
+          "\"public\".\"Personnel\"",
+          "btree",
+          "[\"unitId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CoachingCase.CoachingCase_approvedById_fkey",
+    "label": "Add foreign key \"CoachingCase_approvedById_fkey\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CoachingCase_approvedById_fkey",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CoachingCase_approvedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_approvedById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CoachingCase_approvedById_fkey\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CoachingCase_approvedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\"\nADD CONSTRAINT \"CoachingCase_approvedById_fkey\"\nFOREIGN KEY (\"approvedById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CoachingCase_approvedById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CoachingCase_approvedById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "f",
+          "[\"approvedById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CoachingCase.CoachingCase_commitmentById_fkey",
+    "label": "Add foreign key \"CoachingCase_commitmentById_fkey\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CoachingCase_commitmentById_fkey",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CoachingCase_commitmentById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_commitmentById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CoachingCase_commitmentById_fkey\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CoachingCase_commitmentById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\"\nADD CONSTRAINT \"CoachingCase_commitmentById_fkey\"\nFOREIGN KEY (\"commitmentById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CoachingCase_commitmentById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CoachingCase_commitmentById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "f",
+          "[\"commitmentById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CoachingCase.CoachingCase_createdById_fkey",
+    "label": "Add foreign key \"CoachingCase_createdById_fkey\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CoachingCase_createdById_fkey",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CoachingCase_createdById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_createdById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CoachingCase_createdById_fkey\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CoachingCase_createdById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\"\nADD CONSTRAINT \"CoachingCase_createdById_fkey\"\nFOREIGN KEY (\"createdById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CoachingCase_createdById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CoachingCase_createdById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "f",
+          "[\"createdById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CoachingCase.CoachingCase_kpiDefinitionId_fkey",
+    "label": "Add foreign key \"CoachingCase_kpiDefinitionId_fkey\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CoachingCase_kpiDefinitionId_fkey",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CoachingCase_kpiDefinitionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_kpiDefinitionId_fkey",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CoachingCase_kpiDefinitionId_fkey\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CoachingCase_kpiDefinitionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\"\nADD CONSTRAINT \"CoachingCase_kpiDefinitionId_fkey\"\nFOREIGN KEY (\"kpiDefinitionId\")\nREFERENCES \"public\".\"KpiDefinition\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CoachingCase_kpiDefinitionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CoachingCase_kpiDefinitionId_fkey",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "f",
+          "[\"kpiDefinitionId\"]",
+          "\"public\".\"KpiDefinition\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CoachingCase.CoachingCase_periodId_fkey",
+    "label": "Add foreign key \"CoachingCase_periodId_fkey\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CoachingCase_periodId_fkey",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CoachingCase_periodId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_periodId_fkey",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CoachingCase_periodId_fkey\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CoachingCase_periodId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\"\nADD CONSTRAINT \"CoachingCase_periodId_fkey\"\nFOREIGN KEY (\"periodId\")\nREFERENCES \"public\".\"Period\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CoachingCase_periodId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CoachingCase_periodId_fkey",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "f",
+          "[\"periodId\"]",
+          "\"public\".\"Period\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CoachingCase.CoachingCase_personnelId_fkey",
+    "label": "Add foreign key \"CoachingCase_personnelId_fkey\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CoachingCase_personnelId_fkey",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CoachingCase_personnelId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_personnelId_fkey",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CoachingCase_personnelId_fkey\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CoachingCase_personnelId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\"\nADD CONSTRAINT \"CoachingCase_personnelId_fkey\"\nFOREIGN KEY (\"personnelId\")\nREFERENCES \"public\".\"Personnel\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CoachingCase_personnelId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CoachingCase_personnelId_fkey",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "f",
+          "[\"personnelId\"]",
+          "\"public\".\"Personnel\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CoachingCase.CoachingCase_proposedById_fkey",
+    "label": "Add foreign key \"CoachingCase_proposedById_fkey\" on \"CoachingCase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CoachingCase_proposedById_fkey",
+        "table": "CoachingCase"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CoachingCase_proposedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CoachingCase_proposedById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CoachingCase_proposedById_fkey\" on \"CoachingCase\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CoachingCase_proposedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CoachingCase\"\nADD CONSTRAINT \"CoachingCase_proposedById_fkey\"\nFOREIGN KEY (\"proposedById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CoachingCase_proposedById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CoachingCase_proposedById_fkey",
+          "public",
+          "\"public\".\"CoachingCase\"",
+          "f",
+          "[\"proposedById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Personnel.Personnel_unitId_fkey",
+    "label": "Add foreign key \"Personnel_unitId_fkey\" on \"Personnel\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Personnel_unitId_fkey",
+        "table": "Personnel"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Personnel_unitId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Personnel_unitId_fkey",
+          "public",
+          "\"public\".\"Personnel\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Personnel_unitId_fkey\" on \"Personnel\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Personnel_unitId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Personnel\"\nADD CONSTRAINT \"Personnel_unitId_fkey\"\nFOREIGN KEY (\"unitId\")\nREFERENCES \"public\".\"Unit\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Personnel_unitId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Personnel_unitId_fkey",
+          "public",
+          "\"public\".\"Personnel\"",
+          "f",
+          "[\"unitId\"]",
+          "\"public\".\"Unit\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]

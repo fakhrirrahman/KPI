@@ -35,6 +35,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Master Scoring",
     subtitle: "Skema penilaian, ambang batas tier, rasio skor, dan simulator perhitungan",
   },
+  "/coaching": {
+    title: "Pembinaan SDM",
+    subtitle: "Data anggota, coaching, konseling, dan tindakan disiplin terhubung ke KPI",
+  },
   "/units": {
     title: "Unit & Grup",
     subtitle: "Struktur grup layanan dan unit operasional L1 / L2",

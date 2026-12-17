@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'5e0d4d7c2b327d721d6ca7f20c44c778b845cf9146a4358ccde17b8c751b2c70'>;
+  StorageHashBase<'be9fec723d2fe0bf6ba46e915397dcbbef1ee53def07d3a2612381e53c95ecf6'>;
 export type ExecutionHash =
-  ExecutionHashBase<'8eef7ec85a6071f165706cb153a16c34c0e6e54f05d72b52e1244b6caf221a29'>;
+  ExecutionHashBase<'5a1cef1d497d69fef9ee9a1fb448acf61be33ba281924297352e4fd55dca1949'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -327,6 +327,52 @@ export namespace Models {
     user: public_User | null;
     readonly [RelationKeys]?: 'period' | 'unit' | 'user';
   };
+  export type public_CoachingCase = {
+    approvedAt: FieldOutputTypes['public']['CoachingCase']['approvedAt'];
+    approvedById: FieldOutputTypes['public']['CoachingCase']['approvedById'];
+    approverLevel: FieldOutputTypes['public']['CoachingCase']['approverLevel'];
+    caseKind: FieldOutputTypes['public']['CoachingCase']['caseKind'];
+    category: FieldOutputTypes['public']['CoachingCase']['category'];
+    code: FieldOutputTypes['public']['CoachingCase']['code'];
+    commitment: FieldOutputTypes['public']['CoachingCase']['commitment'];
+    commitmentAt: FieldOutputTypes['public']['CoachingCase']['commitmentAt'];
+    commitmentById: FieldOutputTypes['public']['CoachingCase']['commitmentById'];
+    commitmentOnBehalf: FieldOutputTypes['public']['CoachingCase']['commitmentOnBehalf'];
+    createdAt: FieldOutputTypes['public']['CoachingCase']['createdAt'];
+    createdById: FieldOutputTypes['public']['CoachingCase']['createdById'];
+    errorCode: FieldOutputTypes['public']['CoachingCase']['errorCode'];
+    eventDate: FieldOutputTypes['public']['CoachingCase']['eventDate'];
+    expiryDate: FieldOutputTypes['public']['CoachingCase']['expiryDate'];
+    id: FieldOutputTypes['public']['CoachingCase']['id'];
+    kpiDefinitionId: FieldOutputTypes['public']['CoachingCase']['kpiDefinitionId'];
+    narrative: FieldOutputTypes['public']['CoachingCase']['narrative'];
+    periodId: FieldOutputTypes['public']['CoachingCase']['periodId'];
+    personnelId: FieldOutputTypes['public']['CoachingCase']['personnelId'];
+    proposedById: FieldOutputTypes['public']['CoachingCase']['proposedById'];
+    recommendation: FieldOutputTypes['public']['CoachingCase']['recommendation'];
+    reconNote: FieldOutputTypes['public']['CoachingCase']['reconNote'];
+    sanctionLabel: FieldOutputTypes['public']['CoachingCase']['sanctionLabel'];
+    source: FieldOutputTypes['public']['CoachingCase']['source'];
+    status: FieldOutputTypes['public']['CoachingCase']['status'];
+    targetDate: FieldOutputTypes['public']['CoachingCase']['targetDate'];
+    type: FieldOutputTypes['public']['CoachingCase']['type'];
+    updatedAt: FieldOutputTypes['public']['CoachingCase']['updatedAt'];
+    approvedBy: public_User | null;
+    commitmentBy: public_User | null;
+    createdBy: public_User;
+    kpiDefinition: public_KpiDefinition | null;
+    period: public_Period | null;
+    personnel: public_Personnel;
+    proposedBy: public_User | null;
+    readonly [RelationKeys]?:
+      | 'approvedBy'
+      | 'commitmentBy'
+      | 'createdBy'
+      | 'kpiDefinition'
+      | 'period'
+      | 'personnel'
+      | 'proposedBy';
+  };
   export type public_KpiDefinition = {
     code: FieldOutputTypes['public']['KpiDefinition']['code'];
     createdAt: FieldOutputTypes['public']['KpiDefinition']['createdAt'];
@@ -345,10 +391,11 @@ export namespace Models {
     unitId: FieldOutputTypes['public']['KpiDefinition']['unitId'];
     updatedAt: FieldOutputTypes['public']['KpiDefinition']['updatedAt'];
     weight: FieldOutputTypes['public']['KpiDefinition']['weight'];
+    coachingCases: public_CoachingCase[];
     entries: public_KpiEntry[];
     scoringScheme: public_ScoringScheme | null;
     unit: public_Unit;
-    readonly [RelationKeys]?: 'entries' | 'scoringScheme' | 'unit';
+    readonly [RelationKeys]?: 'coachingCases' | 'entries' | 'scoringScheme' | 'unit';
   };
   export type public_KpiEntry = {
     achievementStatus: FieldOutputTypes['public']['KpiEntry']['achievementStatus'];
@@ -387,9 +434,10 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Period']['updatedAt'];
     year: FieldOutputTypes['public']['Period']['year'];
     auditLogs: public_AuditLog[];
+    coachingCases: public_CoachingCase[];
     entries: public_KpiEntry[];
     lockedBy: public_User | null;
-    readonly [RelationKeys]?: 'auditLogs' | 'entries' | 'lockedBy';
+    readonly [RelationKeys]?: 'auditLogs' | 'coachingCases' | 'entries' | 'lockedBy';
   };
   export type public_Permission = {
     action: FieldOutputTypes['public']['Permission']['action'];
@@ -400,6 +448,21 @@ export namespace Models {
     resource: FieldOutputTypes['public']['Permission']['resource'];
     roles: public_RolePermission[];
     readonly [RelationKeys]?: 'roles';
+  };
+  export type public_Personnel = {
+    createdAt: FieldOutputTypes['public']['Personnel']['createdAt'];
+    id: FieldOutputTypes['public']['Personnel']['id'];
+    isActive: FieldOutputTypes['public']['Personnel']['isActive'];
+    name: FieldOutputTypes['public']['Personnel']['name'];
+    nik: FieldOutputTypes['public']['Personnel']['nik'];
+    position: FieldOutputTypes['public']['Personnel']['position'];
+    supervisorNik: FieldOutputTypes['public']['Personnel']['supervisorNik'];
+    teamLeaderNik: FieldOutputTypes['public']['Personnel']['teamLeaderNik'];
+    unitId: FieldOutputTypes['public']['Personnel']['unitId'];
+    updatedAt: FieldOutputTypes['public']['Personnel']['updatedAt'];
+    coachingCases: public_CoachingCase[];
+    unit: public_Unit;
+    readonly [RelationKeys]?: 'coachingCases' | 'unit';
   };
   export type public_Role = {
     code: FieldOutputTypes['public']['Role']['code'];
@@ -465,9 +528,11 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Unit']['updatedAt'];
     auditLogs: public_AuditLog[];
     kpiDefinitions: public_KpiDefinition[];
+    personnel: public_Personnel[];
     unitGroup: public_UnitGroup;
     userRoles: public_UserRole[];
-    readonly [RelationKeys]?: 'auditLogs' | 'kpiDefinitions' | 'unitGroup' | 'userRoles';
+    readonly [RelationKeys]?:
+      'auditLogs' | 'kpiDefinitions' | 'personnel' | 'unitGroup' | 'userRoles';
   };
   export type public_UnitGroup = {
     code: FieldOutputTypes['public']['UnitGroup']['code'];
@@ -487,20 +552,29 @@ export namespace Models {
     id: FieldOutputTypes['public']['User']['id'];
     isActive: FieldOutputTypes['public']['User']['isActive'];
     name: FieldOutputTypes['public']['User']['name'];
+    nik: FieldOutputTypes['public']['User']['nik'];
     passwordHash: FieldOutputTypes['public']['User']['passwordHash'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     username: FieldOutputTypes['public']['User']['username'];
+    approvedCoaching: public_CoachingCase[];
     auditLogs: public_AuditLog[];
     checkedEntries: public_KpiEntry[];
+    committedCoaching: public_CoachingCase[];
+    createdCoaching: public_CoachingCase[];
     createdEntries: public_KpiEntry[];
     lockedPeriods: public_Period[];
+    proposedCoaching: public_CoachingCase[];
     roles: public_UserRole[];
     updatedEntries: public_KpiEntry[];
     readonly [RelationKeys]?:
+      | 'approvedCoaching'
       | 'auditLogs'
       | 'checkedEntries'
+      | 'committedCoaching'
+      | 'createdCoaching'
       | 'createdEntries'
       | 'lockedPeriods'
+      | 'proposedCoaching'
       | 'roles'
       | 'updatedEntries';
   };
@@ -520,10 +594,12 @@ export namespace Models {
 export declare const models: {
   public: {
     AuditLog: Models.public_AuditLog;
+    CoachingCase: Models.public_CoachingCase;
     KpiDefinition: Models.public_KpiDefinition;
     KpiEntry: Models.public_KpiEntry;
     Period: Models.public_Period;
     Permission: Models.public_Permission;
+    Personnel: Models.public_Personnel;
     Role: Models.public_Role;
     RolePermission: Models.public_RolePermission;
     ScoringScheme: Models.public_ScoringScheme;
@@ -752,6 +828,351 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'AuditLog';
                     readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly CoachingCase: {
+              columns: {
+                readonly approvedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly approvedById: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly approverLevel: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly caseKind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'INTERNAL'>;
+                  };
+                  readonly many: false;
+                };
+                readonly category: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly code: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly commitment: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly commitmentAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly commitmentById: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly commitmentOnBehalf: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly createdById: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly errorCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly eventDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly expiryDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly kpiDefinitionId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly narrative: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly periodId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly personnelId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly proposedById: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly recommendation: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reconNote: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly sanctionLabel: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly source: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Team Leader'>;
+                  };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'WAIT_COMMITMENT'>;
+                  };
+                  readonly many: false;
+                };
+                readonly targetDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Coaching'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['code'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'CoachingCase_approvedById_idx_01ef8410';
+                  readonly prefix: 'CoachingCase_approvedById_idx';
+                  readonly columns: readonly ['approvedById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CoachingCase_commitmentById_idx_3e2b61fd';
+                  readonly prefix: 'CoachingCase_commitmentById_idx';
+                  readonly columns: readonly ['commitmentById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CoachingCase_createdById_idx_8bf640ed';
+                  readonly prefix: 'CoachingCase_createdById_idx';
+                  readonly columns: readonly ['createdById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CoachingCase_kpiDefinitionId_idx_a3676780';
+                  readonly prefix: 'CoachingCase_kpiDefinitionId_idx';
+                  readonly columns: readonly ['kpiDefinitionId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CoachingCase_periodId_idx_f0176b8a';
+                  readonly prefix: 'CoachingCase_periodId_idx';
+                  readonly columns: readonly ['periodId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CoachingCase_personnelId_idx_3649ff23';
+                  readonly prefix: 'CoachingCase_personnelId_idx';
+                  readonly columns: readonly ['personnelId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CoachingCase_proposedById_idx_5c61bc5f';
+                  readonly prefix: 'CoachingCase_proposedById_idx';
+                  readonly columns: readonly ['proposedById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CoachingCase_status_idx_e98638ab';
+                  readonly prefix: 'CoachingCase_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CoachingCase';
+                    readonly columns: readonly ['approvedById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CoachingCase';
+                    readonly columns: readonly ['commitmentById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CoachingCase';
+                    readonly columns: readonly ['createdById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CoachingCase';
+                    readonly columns: readonly ['kpiDefinitionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'KpiDefinition';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CoachingCase';
+                    readonly columns: readonly ['periodId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Period';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CoachingCase';
+                    readonly columns: readonly ['personnelId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Personnel';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CoachingCase';
+                    readonly columns: readonly ['proposedById'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -1307,6 +1728,117 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['code'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+            readonly Personnel: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly nik: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly position: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly supervisorNik: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly teamLeaderNik: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly unitId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['nik'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'Personnel_supervisorNik_idx_342edcb9';
+                  readonly prefix: 'Personnel_supervisorNik_idx';
+                  readonly columns: readonly ['supervisorNik'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Personnel_teamLeaderNik_idx_8bcbb171';
+                  readonly prefix: 'Personnel_teamLeaderNik_idx';
+                  readonly columns: readonly ['teamLeaderNik'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Personnel_unitId_idx_be785412';
+                  readonly prefix: 'Personnel_unitId_idx';
+                  readonly columns: readonly ['unitId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Personnel';
+                    readonly columns: readonly ['unitId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Unit';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly Role: {
               columns: {
@@ -1873,6 +2405,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly nik: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly passwordHash: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1896,6 +2434,7 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [
                 { readonly columns: readonly ['email'] },
+                { readonly columns: readonly ['nik'] },
                 { readonly columns: readonly ['username'] },
               ];
               indexes: readonly [];
@@ -2013,6 +2552,10 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly AuditLog: { readonly namespace: 'public' & NamespaceId; readonly model: 'AuditLog' };
+    readonly CoachingCase: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CoachingCase';
+    };
     readonly KpiDefinition: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'KpiDefinition';
@@ -2023,6 +2566,7 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Permission';
     };
+    readonly Personnel: { readonly namespace: 'public' & NamespaceId; readonly model: 'Personnel' };
     readonly Role: { readonly namespace: 'public' & NamespaceId; readonly model: 'Role' };
     readonly RolePermission: {
       readonly namespace: 'public' & NamespaceId;
@@ -2176,6 +2720,251 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly CoachingCase: {
+            readonly fields: {
+              readonly approvedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly approvedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly approverLevel: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly caseKind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly category: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly code: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly commitment: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly commitmentAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly commitmentById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly commitmentOnBehalf: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly errorCode: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly eventDate: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly expiryDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly kpiDefinitionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly narrative: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly periodId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly personnelId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly proposedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly recommendation: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reconNote: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sanctionLabel: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly source: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly targetDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly approvedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['approvedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly commitmentBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['commitmentById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly createdBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['createdById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly kpiDefinition: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KpiDefinition';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['kpiDefinitionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly period: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Period';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['periodId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly personnel: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Personnel';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['personnelId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly proposedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['proposedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'CoachingCase';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly approvedAt: { readonly column: 'approvedAt' };
+                readonly approvedById: { readonly column: 'approvedById' };
+                readonly approverLevel: { readonly column: 'approverLevel' };
+                readonly caseKind: { readonly column: 'caseKind' };
+                readonly category: { readonly column: 'category' };
+                readonly code: { readonly column: 'code' };
+                readonly commitment: { readonly column: 'commitment' };
+                readonly commitmentAt: { readonly column: 'commitmentAt' };
+                readonly commitmentById: { readonly column: 'commitmentById' };
+                readonly commitmentOnBehalf: { readonly column: 'commitmentOnBehalf' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly createdById: { readonly column: 'createdById' };
+                readonly errorCode: { readonly column: 'errorCode' };
+                readonly eventDate: { readonly column: 'eventDate' };
+                readonly expiryDate: { readonly column: 'expiryDate' };
+                readonly id: { readonly column: 'id' };
+                readonly kpiDefinitionId: { readonly column: 'kpiDefinitionId' };
+                readonly narrative: { readonly column: 'narrative' };
+                readonly periodId: { readonly column: 'periodId' };
+                readonly personnelId: { readonly column: 'personnelId' };
+                readonly proposedById: { readonly column: 'proposedById' };
+                readonly recommendation: { readonly column: 'recommendation' };
+                readonly reconNote: { readonly column: 'reconNote' };
+                readonly sanctionLabel: { readonly column: 'sanctionLabel' };
+                readonly source: { readonly column: 'source' };
+                readonly status: { readonly column: 'status' };
+                readonly targetDate: { readonly column: 'targetDate' };
+                readonly type: { readonly column: 'type' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
           readonly KpiDefinition: {
             readonly fields: {
               readonly code: {
@@ -2256,6 +3045,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly coachingCases: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CoachingCase';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['kpiDefinitionId'];
+                };
+              };
               readonly entries: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2541,6 +3341,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['periodId'];
                 };
               };
+              readonly coachingCases: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CoachingCase';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['periodId'];
+                };
+              };
               readonly entries: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2632,6 +3443,96 @@ type ContractBase = Omit<
                 readonly description: { readonly column: 'description' };
                 readonly id: { readonly column: 'id' };
                 readonly resource: { readonly column: 'resource' };
+              };
+            };
+          };
+          readonly Personnel: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nik: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly position: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly supervisorNik: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly teamLeaderNik: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly unitId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly coachingCases: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CoachingCase';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['personnelId'];
+                };
+              };
+              readonly unit: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Unit' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['unitId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Personnel';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
+                readonly name: { readonly column: 'name' };
+                readonly nik: { readonly column: 'nik' };
+                readonly position: { readonly column: 'position' };
+                readonly supervisorNik: { readonly column: 'supervisorNik' };
+                readonly teamLeaderNik: { readonly column: 'teamLeaderNik' };
+                readonly unitId: { readonly column: 'unitId' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -3023,6 +3924,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['unitId'];
                 };
               };
+              readonly personnel: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Personnel';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['unitId'];
+                };
+              };
               readonly unitGroup: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3157,6 +4069,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly nik: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly passwordHash: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -3175,6 +4091,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly approvedCoaching: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CoachingCase';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['approvedById'];
+                };
+              };
               readonly auditLogs: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3197,6 +4124,28 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['checkedById'];
                 };
               };
+              readonly committedCoaching: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CoachingCase';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['commitmentById'];
+                };
+              };
+              readonly createdCoaching: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CoachingCase';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['createdById'];
+                };
+              };
               readonly createdEntries: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3217,6 +4166,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['lockedById'];
+                };
+              };
+              readonly proposedCoaching: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CoachingCase';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['proposedById'];
                 };
               };
               readonly roles: {
@@ -3251,6 +4211,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly isActive: { readonly column: 'isActive' };
                 readonly name: { readonly column: 'name' };
+                readonly nik: { readonly column: 'nik' };
                 readonly passwordHash: { readonly column: 'passwordHash' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly username: { readonly column: 'username' };
@@ -3375,6 +4336,35 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
+            readonly entry: 'CoachingCase';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'CoachingCase';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
             readonly entry: 'KpiDefinition';
             readonly field: 'createdAt';
             readonly namespace: 'public';
@@ -3464,6 +4454,35 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'Permission';
             readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Personnel';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Personnel';
+            readonly field: 'updatedAt';
             readonly namespace: 'public';
           };
         },
