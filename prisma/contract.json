@@ -2320,6 +2320,15 @@
               "indexes": [
                 {
                   "columns": [
+                    "action",
+                    "id"
+                  ],
+                  "name": "AuditLog_action_id_idx_1b38b8c3",
+                  "prefix": "AuditLog_action_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "entityType",
                     "entityId"
                   ],
@@ -2329,10 +2338,28 @@
                 },
                 {
                   "columns": [
+                    "entityType",
+                    "id"
+                  ],
+                  "name": "AuditLog_entityType_id_idx_9f4e81e6",
+                  "prefix": "AuditLog_entityType_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "occurredAt"
                   ],
                   "name": "AuditLog_occurredAt_idx_c6b89167",
                   "prefix": "AuditLog_occurredAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "periodId",
+                    "id"
+                  ],
+                  "name": "AuditLog_periodId_id_idx_071d40a2",
+                  "prefix": "AuditLog_periodId_id_idx",
                   "unique": false
                 },
                 {
@@ -3856,7 +3883,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "9a4fcd847f9542a5c04e21ad23ae41c5d46a522f60091a88322706e914bc4073"
+    "storageHash": "5e0d4d7c2b327d721d6ca7f20c44c778b845cf9146a4358ccde17b8c751b2c70"
   },
   "execution": {
     "executionHash": "8eef7ec85a6071f165706cb153a16c34c0e6e54f05d72b52e1244b6caf221a29",

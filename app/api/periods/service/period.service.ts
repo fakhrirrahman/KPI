@@ -11,6 +11,7 @@ import {
   type AuditRequestMeta,
 } from "@/lib/audit/logger";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache/tags";
 
 const MONTH_NAMES_ID = [
   "Januari",
@@ -85,6 +86,7 @@ export const periodService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.PERIODS);
     return toPeriodDto(created);
   },
 
@@ -122,6 +124,7 @@ export const periodService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.PERIODS);
     return toPeriodDto(updated);
   },
 };

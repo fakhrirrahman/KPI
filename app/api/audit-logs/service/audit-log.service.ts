@@ -1,3 +1,4 @@
+import type { PaginationMeta } from "@/app/api/_http/pagination";
 import {
   toAuditLogDto,
   type AuditLogDto,
@@ -15,40 +16,83 @@ export interface AuditLogFilter {
 
 export const auditLogService = {
   async list(filters: AuditLogFilter = {}): Promise<AuditLogDto[]> {
-    const all = await auditLogRepository.findAll();
+    const safeLimit =
+      filters.limit !== undefined
+        ? Math.min(Math.max(filters.limit, 1), 500)
+        : undefined;
 
-    const filtered = all
-      .filter((log) => {
-        if (filters.periodId !== undefined && log.periodId !== filters.periodId) {
-          return false;
-        }
-        if (filters.unitId !== undefined && log.unitId !== filters.unitId) {
-          return false;
-        }
-        if (filters.userId !== undefined && log.userId !== filters.userId) {
-          return false;
-        }
-        if (
-          filters.entityType &&
-          log.entityType.toLowerCase() !== filters.entityType.toLowerCase()
-        ) {
-          return false;
-        }
-        if (
-          filters.action &&
-          log.action.toUpperCase() !== filters.action.toUpperCase()
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .sort((a, b) => b.id - a.id);
+    const rows = await auditLogRepository.findAll(
+      {
+        periodId: filters.periodId,
+        unitId: filters.unitId,
+        userId: filters.userId,
+        entityType: filters.entityType,
+        action: filters.action,
+      },
+      safeLimit
+    );
 
-    if (filters.limit !== undefined) {
-      const limit = Math.min(Math.max(filters.limit, 1), 500);
-      return filtered.slice(0, limit).map(toAuditLogDto);
+    return rows.map(toAuditLogDto);
+  },
+
+  async listPaginated(
+    filters: AuditLogFilter,
+    page: number,
+    pageSize: number
+  ): Promise<{ items: AuditLogDto[]; pagination: PaginationMeta }> {
+    const safePageSize = Math.min(Math.max(pageSize, 1), 100);
+    const safePage = Math.max(page, 1);
+
+    const { rows, total } = await auditLogRepository.findPaginated(
+      {
+        periodId: filters.periodId,
+        unitId: filters.unitId,
+        userId: filters.userId,
+        entityType: filters.entityType,
+        action: filters.action,
+      },
+      safePage,
+      safePageSize
+    );
+
+    const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+    const clampedPage = Math.min(safePage, totalPages);
+
+    if (clampedPage !== safePage && total > 0) {
+      const retry = await auditLogRepository.findPaginated(
+        {
+          periodId: filters.periodId,
+          unitId: filters.unitId,
+          userId: filters.userId,
+          entityType: filters.entityType,
+          action: filters.action,
+        },
+        clampedPage,
+        safePageSize
+      );
+      return {
+        items: retry.rows.map(toAuditLogDto),
+        pagination: {
+          page: clampedPage,
+          pageSize: safePageSize,
+          total,
+          totalPages,
+          hasNext: clampedPage < totalPages,
+          hasPrev: clampedPage > 1,
+        },
+      };
     }
 
-    return filtered.map(toAuditLogDto);
+    return {
+      items: rows.map(toAuditLogDto),
+      pagination: {
+        page: clampedPage,
+        pageSize: safePageSize,
+        total,
+        totalPages,
+        hasNext: clampedPage < totalPages,
+        hasPrev: clampedPage > 1,
+      },
+    };
   },
 };

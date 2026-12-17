@@ -1,9 +1,9 @@
 import { db } from "@/lib/db/prisma";
+import { getCachedUnitGroupsWithUnits } from "@/lib/db/queries/master-cache";
 
 export const unitGroupRepository = {
   async findAll() {
-    const groups = await db.orm.public.UnitGroup.include("units").all();
-    return groups.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    return getCachedUnitGroupsWithUnits();
   },
 
   async findById(id: number) {

@@ -1,11 +1,9 @@
 import { db } from "@/lib/db/prisma";
+import { getCachedUnitsWithRelations } from "@/lib/db/queries/master-cache";
 
 export const unitRepository = {
   async findAll() {
-    const units = await db.orm.public.Unit.include("unitGroup")
-      .include("kpiDefinitions")
-      .all();
-    return units.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    return getCachedUnitsWithRelations();
   },
 
   async findById(id: number) {

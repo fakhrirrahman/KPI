@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { paginateItems } from "@/app/api/_http/pagination";
 import { auditLogService } from "@/app/api/audit-logs/service/audit-log.service";
 import { periodService } from "@/app/api/periods/service/period.service";
 import { AccessDenied } from "@/components/features/auth/AccessDenied";
@@ -19,16 +18,10 @@ async function AuditLogsContent() {
     return <AccessDenied permission={PERMISSIONS.AUDIT_LOG_READ} />;
   }
 
-  const [allLogs, periods] = await Promise.all([
-    auditLogService.list(),
+  const [{ items: logs, pagination }, periods] = await Promise.all([
+    auditLogService.listPaginated({}, 1, 10),
     periodService.list(),
   ]);
-
-  const { items: logs, pagination } = paginateItems(allLogs, {
-    isPaginated: true,
-    page: 1,
-    pageSize: 10,
-  });
 
   return (
     <AuditLogsWorkspace

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -23,11 +24,9 @@ import type {
   DashboardSummaryResponse,
   DashboardWatchlistItem,
 } from "@/app/api/dashboard/service/dashboard.service";
-import { DashboardCharts } from "@/components/features/dashboard/DashboardCharts";
 import { DashboardDateRangeFilter } from "@/components/features/dashboard/DashboardDateRangeFilter";
-import { KpiDetailDrawer } from "@/components/features/dashboard/KpiDetailDrawer";
-import { WallboardOverlay } from "@/components/features/dashboard/WallboardOverlay";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +43,38 @@ import {
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
+
+const DashboardCharts = dynamic(
+  () =>
+    import("@/components/features/dashboard/DashboardCharts").then(
+      (mod) => mod.DashboardCharts
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-12">
+        <Skeleton className="h-[360px] rounded-2xl lg:col-span-8" />
+        <Skeleton className="h-[360px] rounded-2xl lg:col-span-4" />
+      </div>
+    ),
+  }
+);
+
+const KpiDetailDrawer = dynamic(
+  () =>
+    import("@/components/features/dashboard/KpiDetailDrawer").then(
+      (mod) => mod.KpiDetailDrawer
+    ),
+  { ssr: false }
+);
+
+const WallboardOverlay = dynamic(
+  () =>
+    import("@/components/features/dashboard/WallboardOverlay").then(
+      (mod) => mod.WallboardOverlay
+    ),
+  { ssr: false }
+);
 
 interface DashboardWorkspaceProps {
   initialData: DashboardSummaryResponse;
@@ -1158,17 +1189,21 @@ export function DashboardWorkspace({
       </section>
 
       {/* Slide-over KPI Detail Drawer */}
-      <KpiDetailDrawer
-        item={selectedWatchItem}
-        onClose={() => setSelectedWatchItem(null)}
-      />
+      {selectedWatchItem && (
+        <KpiDetailDrawer
+          item={selectedWatchItem}
+          onClose={() => setSelectedWatchItem(null)}
+        />
+      )}
 
       {/* Full-Screen NOC Wallboard Mode */}
-      <WallboardOverlay
-        open={isWallboardOpen}
-        onClose={handleCloseWallboard}
-        data={data}
-      />
+      {isWallboardOpen && (
+        <WallboardOverlay
+          open={isWallboardOpen}
+          onClose={handleCloseWallboard}
+          data={data}
+        />
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    optimizePackageImports: ["@base-ui/react", "zod"],
   },
   cacheComponents: true,
   partialPrefetching: true,

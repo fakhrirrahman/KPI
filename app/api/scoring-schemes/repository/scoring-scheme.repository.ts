@@ -1,12 +1,10 @@
 import type { ScoringTierInput } from "@/app/api/scoring-schemes/payload/scoring-scheme.payload";
 import { db } from "@/lib/db/prisma";
+import { getCachedScoringSchemesWithRelations } from "@/lib/db/queries/master-cache";
 
 export const scoringSchemeRepository = {
   async findAll() {
-    const rows = await db.orm.public.ScoringScheme.include("tiers")
-      .include("kpiDefinitions")
-      .all();
-    return rows.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    return getCachedScoringSchemesWithRelations();
   },
 
   async findById(id: number) {

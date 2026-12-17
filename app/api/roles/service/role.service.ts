@@ -11,6 +11,7 @@ import {
 } from "@/app/api/roles/payload/role.payload";
 import { roleRepository } from "@/app/api/roles/repository/role.repository";
 import { SUPERADMIN_ROLE_CODE } from "@/lib/auth/permissions";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache/tags";
 
 async function validatePermissionIds(
   permissionIds: number[]
@@ -68,6 +69,7 @@ export const roleService = {
       throw new NotFoundError("Gagal memuat role yang baru dibuat.");
     }
 
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS);
     return toRoleDto(created);
   },
 
@@ -101,6 +103,7 @@ export const roleService = {
       throw new NotFoundError(`Role dengan id ${id} tidak ditemukan.`);
     }
 
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS);
     return toRoleDto(updated);
   },
 
@@ -129,6 +132,7 @@ export const roleService = {
       throw new NotFoundError(`Role dengan id ${id} tidak ditemukan.`);
     }
 
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS);
     return toRoleDto(updated);
   },
 
@@ -145,5 +149,6 @@ export const roleService = {
     }
 
     await roleRepository.remove(id);
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS);
   },
 };

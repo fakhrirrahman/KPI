@@ -8,6 +8,11 @@ import type {
 } from "@/app/api/performance/service/performance.types";
 import type { UserAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/prisma";
+import {
+  getCachedKpiDefinitionsWithRelations,
+  getCachedPeriods,
+  getCachedUnitsWithRelations,
+} from "@/lib/db/queries/master-cache";
 import { parseNumericActual, roundScore } from "@/lib/kpi/scoring";
 
 function statusFromAchievement(pct: number | null): ScorecardStatus {
@@ -122,21 +127,17 @@ interface DbEntryRow {
 
 export const performanceService = {
   async getMonthlyDataset(actor: UserAccess): Promise<PerformanceDataset> {
-    const rawPeriods = await (async () => {
-      try {
-        return await db.orm.public.Period.all();
-      } catch {
-        return [];
-      }
-    })();
+    let schemaWarning: string | null = null;
 
-    const rawUnits = await (async () => {
-      try {
-        return await db.orm.public.Unit.include("unitGroup").all();
-      } catch {
+    const [rawPeriods, rawUnits, definitions] = await Promise.all([
+      getCachedPeriods().catch(() => []),
+      getCachedUnitsWithRelations().catch(() => []),
+      getCachedKpiDefinitionsWithRelations().catch((): DbDefinitionRow[] => {
+        schemaWarning =
+          "Tabel atau kolom Master Scoring terbaru belum disinkronkan ke PostgreSQL. Jalankan 'bunx prisma db update' di terminal.";
         return [];
-      }
-    })();
+      }),
+    ]);
 
     const scopedUnits: PerformanceUnitItem[] = rawUnits
       .filter((u) => u.isActive)
@@ -157,9 +158,11 @@ export const performanceService = {
     );
     const nowYear = new Date().getFullYear();
     const activeYear =
-      sortedPeriods.length > 0
-        ? sortedPeriods[sortedPeriods.length - 1]!.year
-        : nowYear;
+      sortedPeriods.some((p) => p.year === nowYear)
+        ? nowYear
+        : sortedPeriods.length > 0
+          ? sortedPeriods[sortedPeriods.length - 1]!.year
+          : nowYear;
 
     const yearDbPeriods = sortedPeriods.filter((p) => p.year === activeYear);
     const periodItems: MonthlyPeriodItem[] =
@@ -177,23 +180,19 @@ export const performanceService = {
       yearDbPeriods.map((p, idx) => [p.id, periodItems[idx]!])
     );
 
-    let schemaWarning: string | null = null;
-    let definitions: DbDefinitionRow[] = [];
-    let entries: DbEntryRow[] = [];
-
-    try {
-      const [dbDefs, dbEntries] = await Promise.all([
-        db.orm.public.KpiDefinition.include("unit")
-          .include("scoringScheme")
-          .all(),
-        db.orm.public.KpiEntry.all(),
-      ]);
-      definitions = dbDefs;
-      entries = dbEntries;
-    } catch {
-      schemaWarning =
-        "Tabel atau kolom Master Scoring terbaru belum disinkronkan ke PostgreSQL. Jalankan 'bunx prisma db update' di terminal.";
-    }
+    const yearPeriodIds = yearDbPeriods.map((p) => p.id);
+    const entries: DbEntryRow[] =
+      yearPeriodIds.length > 0
+        ? await (async () => {
+            try {
+              return await db.orm.public.KpiEntry.where((e) =>
+                e.periodId.in(yearPeriodIds)
+              ).all();
+            } catch {
+              return [];
+            }
+          })()
+        : [];
 
     const entryMap = new Map<string, DbEntryRow>();
     for (const e of entries) {

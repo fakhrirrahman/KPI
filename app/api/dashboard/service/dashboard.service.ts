@@ -175,16 +175,18 @@ export const dashboardService = {
     const opts: DashboardSummaryOptions =
       typeof options === "number" ? { periodId: options } : (options ?? {});
 
-    const [allPeriods, groups, definitions, allEntries] = await Promise.all([
+    const [allPeriods, groups, definitions] = await Promise.all([
       dashboardRepository.findAllPeriods().catch(() => []),
       dashboardRepository.findActiveUnitGroupsWithUnits().catch(() => []),
       dashboardRepository.findActiveKpiDefinitions().catch(() => []),
-      dashboardRepository.findAllEntriesWithDefinition().catch(() => []),
     ]);
 
     let startDate: string;
     let endDate: string;
     let matchedPeriods = allPeriods;
+    let allEntries: Awaited<
+      ReturnType<typeof dashboardRepository.findAllEntriesWithDefinition>
+    > = [];
 
     if (opts.startDate || opts.endDate) {
       const fallbackStart =
@@ -217,8 +219,18 @@ export const dashboardService = {
         const key = monthKey(p.year, p.month);
         return key >= minKey && key <= maxKey;
       });
+
+      const periodIdsToFetch = matchedPeriods.map((p) => p.id);
+      if (matchedPeriods.length === 1) {
+        const idx = allPeriods.findIndex((p) => p.id === matchedPeriods[0]!.id);
+        if (idx > 0) periodIdsToFetch.push(allPeriods[idx - 1]!.id);
+      }
+      allEntries = await dashboardRepository
+        .findEntriesByPeriodIds(periodIdsToFetch)
+        .catch(() => []);
     } else if (opts.periodId !== undefined) {
-      const target = allPeriods.find((p) => p.id === opts.periodId);
+      const targetIdx = allPeriods.findIndex((p) => p.id === opts.periodId);
+      const target = targetIdx >= 0 ? allPeriods[targetIdx] : undefined;
       if (!target) {
         throw new NotFoundError(
           `Periode dengan id ${opts.periodId} tidak ditemukan.`
@@ -227,19 +239,27 @@ export const dashboardService = {
       startDate = firstDayOfMonth(target.year, target.month);
       endDate = lastDayOfMonth(target.year, target.month);
       matchedPeriods = [target];
-    } else if (allPeriods.length > 0) {
-      const periodsWithEntries = new Set(allEntries.map((e) => e.periodId));
-      const filledPeriods = allPeriods.filter((p) =>
-        periodsWithEntries.has(p.id)
-      );
-      const targetYear =
-        filledPeriods.length > 0
-          ? filledPeriods[filledPeriods.length - 1]!.year
-          : new Date().getFullYear();
-      const sameYearPeriods = allPeriods.filter((p) => p.year === targetYear);
 
-      matchedPeriods =
-        sameYearPeriods.length > 0 ? sameYearPeriods : allPeriods.slice(-12);
+      const periodIdsToFetch =
+        targetIdx > 0
+          ? [target.id, allPeriods[targetIdx - 1]!.id]
+          : [target.id];
+      allEntries = await dashboardRepository
+        .findEntriesByPeriodIds(periodIdsToFetch)
+        .catch(() => []);
+    } else if (allPeriods.length > 0) {
+      const nowYear = new Date().getFullYear();
+      const currentYearPeriods = allPeriods.filter((p) => p.year === nowYear);
+      const candidatePeriods =
+        currentYearPeriods.length > 0
+          ? currentYearPeriods
+          : allPeriods.slice(-12);
+
+      allEntries = await dashboardRepository
+        .findEntriesByPeriodIds(candidatePeriods.map((p) => p.id))
+        .catch(() => []);
+
+      matchedPeriods = candidatePeriods;
       const first = matchedPeriods[0]!;
       const last = matchedPeriods[matchedPeriods.length - 1]!;
       startDate = firstDayOfMonth(first.year, first.month);

@@ -13,19 +13,9 @@ const poppins = localFont({
       style: "normal",
     },
     {
-      path: "../public/fonts/Poppins-Italic.woff2",
-      weight: "400",
-      style: "italic",
-    },
-    {
       path: "../public/fonts/Poppins-Medium.woff2",
       weight: "500",
       style: "normal",
-    },
-    {
-      path: "../public/fonts/Poppins-MediumItalic.woff2",
-      weight: "500",
-      style: "italic",
     },
     {
       path: "../public/fonts/Poppins-SemiBold.woff2",
@@ -33,19 +23,9 @@ const poppins = localFont({
       style: "normal",
     },
     {
-      path: "../public/fonts/Poppins-SemiBoldItalic.woff2",
-      weight: "600",
-      style: "italic",
-    },
-    {
       path: "../public/fonts/Poppins-Bold.woff2",
       weight: "700",
       style: "normal",
-    },
-    {
-      path: "../public/fonts/Poppins-BoldItalic.woff2",
-      weight: "700",
-      style: "italic",
     },
   ],
   variable: "--font-poppins",
@@ -58,11 +38,6 @@ const geistMono = localFont({
       path: "../public/fonts/GeistMono-Variable.woff2",
       weight: "100 900",
       style: "normal",
-    },
-    {
-      path: "../public/fonts/GeistMono-Italic-Variable.woff2",
-      weight: "100 900",
-      style: "italic",
     },
   ],
   variable: "--font-geist-mono",

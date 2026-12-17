@@ -17,6 +17,7 @@ import {
   type AuditRequestMeta,
 } from "@/lib/audit/logger";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache/tags";
 import { summarizeScoringScheme } from "@/lib/kpi/scoring";
 
 export const kpiDefinitionService = {
@@ -141,6 +142,11 @@ export const kpiDefinitionService = {
       meta,
     });
 
+    invalidateCacheTags(
+      CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.SCORING_SCHEMES,
+      CACHE_TAGS.UNITS
+    );
     return toKpiDefinitionDto(created);
   },
 
@@ -241,6 +247,11 @@ export const kpiDefinitionService = {
       meta,
     });
 
+    invalidateCacheTags(
+      CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.SCORING_SCHEMES,
+      CACHE_TAGS.UNITS
+    );
     return toKpiDefinitionDto(updated);
   },
 
@@ -358,6 +369,11 @@ export const kpiDefinitionService = {
       meta,
     });
 
+    invalidateCacheTags(
+      CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.SCORING_SCHEMES,
+      CACHE_TAGS.UNITS
+    );
     return {
       created: createdCount,
       updated: updatedCount,
@@ -391,5 +407,11 @@ export const kpiDefinitionService = {
       },
       meta,
     });
+
+    invalidateCacheTags(
+      CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.SCORING_SCHEMES,
+      CACHE_TAGS.UNITS
+    );
   },
 };

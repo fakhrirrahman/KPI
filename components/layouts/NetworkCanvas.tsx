@@ -29,6 +29,8 @@ export function NetworkCanvas({
     let width = 0;
     let height = 0;
     let raf = 0;
+    let lastFrameTime = 0;
+    const FRAME_INTERVAL_MS = 33; // ~30fps cap for low CPU/GPU overhead
     let nodes: Array<{
       x: number;
       y: number;
@@ -37,11 +39,12 @@ export function NetworkCanvas({
       r: number;
     }> = [];
 
-    const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
 
     const drawFrame = (advance: boolean) => {
       const ratio = dpr();
-      const maxDist = 140 * ratio;
+      const maxDist = 130 * ratio;
+      const maxDistSq = maxDist * maxDist;
       ctx.clearRect(0, 0, width, height);
 
       if (advance) {
@@ -53,14 +56,17 @@ export function NetworkCanvas({
         }
       }
 
+      ctx.lineWidth = ratio * 0.8;
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i]!;
         for (let j = i + 1; j < nodes.length; j++) {
           const b = nodes[j]!;
-          const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          if (dist < maxDist) {
-            ctx.strokeStyle = `rgba(${color},${(1 - dist / maxDist) * 0.45})`;
-            ctx.lineWidth = ratio * 0.8;
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < maxDistSq) {
+            const alpha = (1 - Math.sqrt(distSq) / maxDist) * 0.45;
+            ctx.strokeStyle = `rgba(${color},${alpha})`;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
@@ -69,8 +75,8 @@ export function NetworkCanvas({
         }
       }
 
+      ctx.fillStyle = `rgba(${color},0.85)`;
       for (const n of nodes) {
-        ctx.fillStyle = `rgba(${color},0.85)`;
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
         ctx.fill();
@@ -81,13 +87,13 @@ export function NetworkCanvas({
       const ratio = dpr();
       width = cv.width = Math.max(1, cv.offsetWidth * ratio);
       height = cv.height = Math.max(1, cv.offsetHeight * ratio);
-      const count = Math.round((width * height) / 26000 / ratio);
-      const total = Math.min(95, Math.max(28, count));
+      const count = Math.round((width * height) / 42000 / ratio);
+      const total = Math.min(42, Math.max(18, count));
       nodes = Array.from({ length: total }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.35 * ratio,
-        vy: (Math.random() - 0.5) * 0.35 * ratio,
+        vx: (Math.random() - 0.5) * 0.65 * ratio,
+        vy: (Math.random() - 0.5) * 0.65 * ratio,
         r: (Math.random() * 1.8 + 0.8) * ratio,
       }));
       drawFrame(false);
@@ -97,16 +103,42 @@ export function NetworkCanvas({
     const ro = new ResizeObserver(resize);
     ro.observe(cv);
 
-    if (!prefersReduced && !paused) {
-      const loop = () => {
+    const loop = (now: number) => {
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
+      if (now - lastFrameTime >= FRAME_INTERVAL_MS) {
+        lastFrameTime = now;
         drawFrame(true);
-        raf = requestAnimationFrame(loop);
-      };
+      }
       raf = requestAnimationFrame(loop);
-    }
+    };
+
+    const startLoop = () => {
+      if (!prefersReduced && !paused && !document.hidden && !raf) {
+        lastFrameTime = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    startLoop();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       ro.disconnect();
     };
   }, [color, paused]);

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertTriangle, Calendar, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,8 +20,15 @@ import type {
   PerformanceKpiRow,
   ScorecardStatus,
 } from "@/app/api/performance/service/performance.types";
-import { PerformanceKpiDrawer } from "@/components/features/performance/PerformanceKpiDrawer";
 import { Input } from "@/components/ui/input";
+
+const PerformanceKpiDrawer = dynamic(
+  () =>
+    import("@/components/features/performance/PerformanceKpiDrawer").then(
+      (mod) => mod.PerformanceKpiDrawer
+    ),
+  { ssr: false }
+);
 import {
   Select,
   SelectContent,
@@ -482,12 +490,14 @@ export function TrendHeatmapWorkspace({
         )}
       </div>
 
-      <PerformanceKpiDrawer
-        kpi={activeKpi}
-        periods={visiblePeriods}
-        selectedPeriodKey={cutoffPeriodKey}
-        onClose={() => setActiveKpi(null)}
-      />
+      {activeKpi && (
+        <PerformanceKpiDrawer
+          kpi={activeKpi}
+          periods={visiblePeriods}
+          selectedPeriodKey={cutoffPeriodKey}
+          onClose={() => setActiveKpi(null)}
+        />
+      )}
     </div>
   );
 }

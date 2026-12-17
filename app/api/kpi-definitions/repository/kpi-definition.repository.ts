@@ -1,13 +1,9 @@
 import { db } from "@/lib/db/prisma";
+import { getCachedKpiDefinitionsWithRelations } from "@/lib/db/queries/master-cache";
 
 export const kpiDefinitionRepository = {
   async findAll() {
-    const rows = await db.orm.public.KpiDefinition.include("unit")
-      .include("scoringScheme", (scheme) => scheme.include("tiers"))
-      .all();
-    return rows.sort(
-      (a, b) => a.unitId - b.unitId || a.sortOrder - b.sortOrder || a.id - b.id
-    );
+    return getCachedKpiDefinitionsWithRelations();
   },
 
   async findById(id: number) {

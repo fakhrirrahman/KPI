@@ -1,11 +1,11 @@
 import { db } from "@/lib/db/prisma";
+import { getCachedPeriods } from "@/lib/db/queries/master-cache";
 
 export const periodRepository = {
   async findAll(year?: number) {
+    const all = await getCachedPeriods();
     const rows =
-      year !== undefined
-        ? await db.orm.public.Period.where({ year }).all()
-        : await db.orm.public.Period.all();
+      year !== undefined ? all.filter((p) => p.year === year) : [...all];
 
     return rows.sort((a, b) => b.year - a.year || a.month - b.month);
   },

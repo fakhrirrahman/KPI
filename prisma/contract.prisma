@@ -225,6 +225,9 @@ model AuditLog {
 
   @@index([occurredAt])
   @@index([entityType, entityId])
+  @@index([entityType, id])
+  @@index([periodId, id])
+  @@index([action, id])
   @@index([unitId, periodId])
   @@index([userId])
 }

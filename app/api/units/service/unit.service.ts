@@ -16,6 +16,7 @@ import {
   type AuditRequestMeta,
 } from "@/lib/audit/logger";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache/tags";
 
 export const unitService = {
   async list(
@@ -88,6 +89,11 @@ export const unitService = {
       meta,
     });
 
+    invalidateCacheTags(
+      CACHE_TAGS.UNITS,
+      CACHE_TAGS.UNIT_GROUPS,
+      CACHE_TAGS.USER_ACCESS
+    );
     return toUnitDto(created);
   },
 
@@ -150,6 +156,11 @@ export const unitService = {
       meta,
     });
 
+    invalidateCacheTags(
+      CACHE_TAGS.UNITS,
+      CACHE_TAGS.UNIT_GROUPS,
+      CACHE_TAGS.USER_ACCESS
+    );
     return toUnitDto(updated);
   },
 
@@ -185,5 +196,11 @@ export const unitService = {
       },
       meta,
     });
+
+    invalidateCacheTags(
+      CACHE_TAGS.UNITS,
+      CACHE_TAGS.UNIT_GROUPS,
+      CACHE_TAGS.USER_ACCESS
+    );
   },
 };

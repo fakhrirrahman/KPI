@@ -1,42 +1,49 @@
 import { db } from "@/lib/db/prisma";
+import {
+  getCachedKpiDefinitionsWithRelations,
+  getCachedPeriods,
+  getCachedUnitGroupsWithUnits,
+} from "@/lib/db/queries/master-cache";
 
 export const dashboardRepository = {
   async findPeriodById(id: number) {
-    return db.orm.public.Period.first({ id });
+    const all = await getCachedPeriods();
+    return all.find((p) => p.id === id) ?? null;
   },
 
   async findLatestPeriod() {
-    const periods = await db.orm.public.Period.all();
-    if (periods.length === 0) return null;
-
-    periods.sort((a, b) => b.year - a.year || b.month - a.month);
-    return periods[0] ?? null;
+    const periods = await getCachedPeriods();
+    return periods.length > 0 ? (periods[periods.length - 1] ?? null) : null;
   },
 
   async findAllPeriods() {
-    const periods = await db.orm.public.Period.all();
-    return periods.sort((a, b) => a.year - b.year || a.month - b.month);
+    return getCachedPeriods();
   },
 
   async findPeriodsByYear(year: number) {
-    const periods = await db.orm.public.Period.where({ year }).all();
-    return periods.sort((a, b) => a.month - b.month);
+    const periods = await getCachedPeriods();
+    return periods.filter((p) => p.year === year);
   },
 
   async findActiveUnitGroupsWithUnits() {
-    const groups = await db.orm.public.UnitGroup.where({ isActive: true })
-      .include("units")
-      .all();
-
-    return groups.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    const groups = await getCachedUnitGroupsWithUnits();
+    return groups.filter((g) => g.isActive);
   },
 
   async findActiveKpiDefinitions() {
-    return db.orm.public.KpiDefinition.where({ isActive: true }).all();
+    const definitions = await getCachedKpiDefinitionsWithRelations();
+    return definitions.filter((d) => d.isActive);
   },
 
   async findEntriesByPeriod(periodId: number) {
     return db.orm.public.KpiEntry.where({ periodId })
+      .include("kpiDefinition")
+      .all();
+  },
+
+  async findEntriesByPeriodIds(periodIds: number[]) {
+    if (periodIds.length === 0) return [];
+    return db.orm.public.KpiEntry.where((e) => e.periodId.in(periodIds))
       .include("kpiDefinition")
       .all();
   },

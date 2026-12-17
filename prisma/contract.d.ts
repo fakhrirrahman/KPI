@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'9a4fcd847f9542a5c04e21ad23ae41c5d46a522f60091a88322706e914bc4073'>;
+  StorageHashBase<'5e0d4d7c2b327d721d6ca7f20c44c778b845cf9146a4358ccde17b8c751b2c70'>;
 export type ExecutionHash =
   ExecutionHashBase<'8eef7ec85a6071f165706cb153a16c34c0e6e54f05d72b52e1244b6caf221a29'>;
 export type ProfileHash =
@@ -668,15 +668,33 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
+                  readonly name: 'AuditLog_action_id_idx_1b38b8c3';
+                  readonly prefix: 'AuditLog_action_id_idx';
+                  readonly columns: readonly ['action', 'id'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'AuditLog_entityType_entityId_idx_ea0fa809';
                   readonly prefix: 'AuditLog_entityType_entityId_idx';
                   readonly columns: readonly ['entityType', 'entityId'];
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'AuditLog_entityType_id_idx_9f4e81e6';
+                  readonly prefix: 'AuditLog_entityType_id_idx';
+                  readonly columns: readonly ['entityType', 'id'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'AuditLog_occurredAt_idx_c6b89167';
                   readonly prefix: 'AuditLog_occurredAt_idx';
                   readonly columns: readonly ['occurredAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'AuditLog_periodId_id_idx_071d40a2';
+                  readonly prefix: 'AuditLog_periodId_id_idx';
+                  readonly columns: readonly ['periodId', 'id'];
                   readonly unique: false;
                 },
                 {

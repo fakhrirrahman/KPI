@@ -1,8 +1,5 @@
 import { requireApiPermission } from "@/app/api/_http/auth";
-import {
-  paginateItems,
-  parsePaginationParams,
-} from "@/app/api/_http/pagination";
+import { parsePaginationParams } from "@/app/api/_http/pagination";
 import { okPaginated, parsePositiveIntParam } from "@/app/api/_http/response";
 import type { ApiContext } from "@/app/api/_http/router";
 import { auditLogService } from "@/app/api/audit-logs/service/audit-log.service";
@@ -15,28 +12,26 @@ export const auditLogController = {
     const periodIdParam = searchParams.get("periodId");
     const unitIdParam = searchParams.get("unitId");
     const userIdParam = searchParams.get("userId");
-    const limitParam = searchParams.get("limit");
     const paginationParams = parsePaginationParams(searchParams, 10, 100);
 
-    const logs = await auditLogService.list({
-      periodId: periodIdParam
-        ? parsePositiveIntParam(periodIdParam, "periodId")
-        : undefined,
-      unitId: unitIdParam
-        ? parsePositiveIntParam(unitIdParam, "unitId")
-        : undefined,
-      userId: userIdParam
-        ? parsePositiveIntParam(userIdParam, "userId")
-        : undefined,
-      entityType: searchParams.get("entityType") ?? undefined,
-      action: searchParams.get("action") ?? undefined,
-      limit:
-        !paginationParams.isPaginated && limitParam
-          ? parsePositiveIntParam(limitParam, "limit")
+    const { items, pagination } = await auditLogService.listPaginated(
+      {
+        periodId: periodIdParam
+          ? parsePositiveIntParam(periodIdParam, "periodId")
           : undefined,
-    });
+        unitId: unitIdParam
+          ? parsePositiveIntParam(unitIdParam, "unitId")
+          : undefined,
+        userId: userIdParam
+          ? parsePositiveIntParam(userIdParam, "userId")
+          : undefined,
+        entityType: searchParams.get("entityType") ?? undefined,
+        action: searchParams.get("action") ?? undefined,
+      },
+      paginationParams.page,
+      paginationParams.pageSize
+    );
 
-    const { items, pagination } = paginateItems(logs, paginationParams);
     return okPaginated(items, pagination);
   },
 };

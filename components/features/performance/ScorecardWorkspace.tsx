@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -18,8 +19,15 @@ import type {
   PerformanceKpiRow,
   ScorecardStatus,
 } from "@/app/api/performance/service/performance.types";
-import { PerformanceKpiDrawer } from "@/components/features/performance/PerformanceKpiDrawer";
 import { Button } from "@/components/ui/button";
+
+const PerformanceKpiDrawer = dynamic(
+  () =>
+    import("@/components/features/performance/PerformanceKpiDrawer").then(
+      (mod) => mod.PerformanceKpiDrawer
+    ),
+  { ssr: false }
+);
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -800,12 +808,14 @@ export function ScorecardWorkspace({
         )}
       </div>
 
-      <PerformanceKpiDrawer
-        kpi={activeKpi}
-        periods={dataset.periods}
-        selectedPeriodKey={selectedPeriodKey}
-        onClose={() => setActiveKpi(null)}
-      />
+      {activeKpi && (
+        <PerformanceKpiDrawer
+          kpi={activeKpi}
+          periods={dataset.periods}
+          selectedPeriodKey={selectedPeriodKey}
+          onClose={() => setActiveKpi(null)}
+        />
+      )}
     </div>
   );
 }

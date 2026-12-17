@@ -15,6 +15,7 @@ import {
   type AuditRequestMeta,
 } from "@/lib/audit/logger";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache/tags";
 
 export const scoringSchemeService = {
   async list(filters?: {
@@ -87,6 +88,10 @@ export const scoringSchemeService = {
       meta,
     });
 
+    invalidateCacheTags(
+      CACHE_TAGS.SCORING_SCHEMES,
+      CACHE_TAGS.KPI_DEFINITIONS
+    );
     return toScoringSchemeDto(created);
   },
 
@@ -143,6 +148,10 @@ export const scoringSchemeService = {
       meta,
     });
 
+    invalidateCacheTags(
+      CACHE_TAGS.SCORING_SCHEMES,
+      CACHE_TAGS.KPI_DEFINITIONS
+    );
     return toScoringSchemeDto(updated);
   },
 
@@ -179,5 +188,10 @@ export const scoringSchemeService = {
       },
       meta,
     });
+
+    invalidateCacheTags(
+      CACHE_TAGS.SCORING_SCHEMES,
+      CACHE_TAGS.KPI_DEFINITIONS
+    );
   },
 };

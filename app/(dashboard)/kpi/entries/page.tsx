@@ -15,7 +15,10 @@ interface KpiEntriesPageProps {
 }
 
 async function KpiEntriesContent({ searchParams }: KpiEntriesPageProps) {
-  const access = await getCurrentUserAccess();
+  const [access, resolvedParams] = await Promise.all([
+    getCurrentUserAccess(),
+    searchParams,
+  ]);
   if (!access) {
     redirect("/");
   }
@@ -24,7 +27,6 @@ async function KpiEntriesContent({ searchParams }: KpiEntriesPageProps) {
     return <AccessDenied permission={PERMISSIONS.KPI_ENTRY_READ} />;
   }
 
-  const resolvedParams = await searchParams;
   const requestedPeriodId = resolvedParams.periodId
     ? Number(resolvedParams.periodId)
     : null;
@@ -32,19 +34,13 @@ async function KpiEntriesContent({ searchParams }: KpiEntriesPageProps) {
     ? Number(resolvedParams.unitId)
     : null;
 
-  const [periods, units] = await Promise.all([
+  const [periods, units, definitions] = await Promise.all([
     periodService.list().catch(() => []),
     unitService.list(access).catch(() => []),
+    kpiDefinitionService.list(access, { activeOnly: true }).catch(() => []),
   ]);
 
-  let definitions: Awaited<ReturnType<typeof kpiDefinitionService.list>> = [];
   let initialEntries: Awaited<ReturnType<typeof kpiEntryService.list>> = [];
-
-  try {
-    definitions = await kpiDefinitionService.list(access, { activeOnly: true });
-  } catch {
-    definitions = [];
-  }
 
   const initialPeriod =
     periods.find((p) => p.id === requestedPeriodId) ??
