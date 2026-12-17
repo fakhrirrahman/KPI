@@ -2,6 +2,7 @@
 
 > **Dokumen Sumber Kebenaran Produk (Single Source of Truth)**  
 > Versi: `2.0` · Terakhir diperbarui: `2026-12-17`  
+> Notion Project Home: https://app.notion.com/p/439b89b80ab781aa8debffdaaa1a672a?pvs=204  
 > Target: Referensi permanen untuk tim produk, developer, dan AI coding agent agar tidak perlu memindai ulang seluruh codebase pada setiap sesi.
 
 ---
