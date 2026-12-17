@@ -15,7 +15,11 @@ import {
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { usePagination } from "@/hooks/use-pagination";
-import { PERMISSIONS, SUPERADMIN_ROLE_CODE } from "@/lib/auth/permissions";
+import {
+  DEFAULT_ROLE_CODES,
+  PERMISSIONS,
+  SUPERADMIN_ROLE_CODE,
+} from "@/lib/auth/permissions";
 import type { RoleDto, UserDto } from "@/types";
 
 interface UsersTableProps {
@@ -58,7 +62,7 @@ export function UsersTable({
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari nama, email, username..."
+            placeholder="Cari nama, email, username, unit..."
             className="pl-8"
           />
         </div>
@@ -93,6 +97,7 @@ export function UsersTable({
             <TableHead className="pl-4">Pengguna</TableHead>
             <TableHead>Username</TableHead>
             <TableHead>Roles</TableHead>
+            <TableHead>Unit Kerja</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="pr-4 text-right">Aksi</TableHead>
           </TableRow>
@@ -101,7 +106,7 @@ export function UsersTable({
           {users.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={5}
+                colSpan={6}
                 className="py-10 text-center text-sm text-muted-foreground"
               >
                 Tidak ada pengguna yang cocok dengan filter.
@@ -112,6 +117,16 @@ export function UsersTable({
               const isSelf = user.id === currentUserId;
               const targetIsSuperadmin = user.roles.some(
                 (r) => r.code === SUPERADMIN_ROLE_CODE
+              );
+              const targetHasAllUnits =
+                targetIsSuperadmin ||
+                user.roles.some((r) => r.code === DEFAULT_ROLE_CODES.ADMIN);
+              const assignedUnits = Array.from(
+                new Map(
+                  user.unitAssignments
+                    .filter((ua) => ua.unit !== null)
+                    .map((ua) => [ua.unit!.id, ua.unit!])
+                ).values()
               );
               const canManageTarget = !targetIsSuperadmin || isSuperadmin;
 
@@ -154,6 +169,29 @@ export function UsersTable({
                             {role.name}
                           </Badge>
                         ))
+                      )}
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {targetHasAllUnits ? (
+                        <span className="pulse-chip-ok rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                          Semua Unit
+                        </span>
+                      ) : assignedUnits.length > 0 ? (
+                        assignedUnits.map((unit) => (
+                          <span
+                            key={unit.id}
+                            className="pulse-chip-na rounded-md px-2 py-0.5 font-mono text-[11px] font-medium"
+                          >
+                            {unit.name} ({unit.level})
+                          </span>
+                        ))
+                      ) : (
+                        <span className="pulse-chip-warn rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                          Belum diatur
+                        </span>
                       )}
                     </div>
                   </TableCell>

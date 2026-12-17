@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { UserPlus } from "lucide-react";
+import type { UnitDto } from "@/app/api/units/payload/unit.payload";
 import { Can } from "@/components/features/auth/Can";
 import { CreateUserDialog } from "@/components/features/users/CreateUserDialog";
 import { EditUserDialog } from "@/components/features/users/EditUserDialog";
@@ -14,6 +15,7 @@ import type { RoleDto, UserDto } from "@/types";
 interface UsersWorkspaceProps {
   initialUsers: UserDto[];
   roles: RoleDto[];
+  units: UnitDto[];
   currentUserId: number;
   userPermissions: readonly string[];
   isSuperadmin: boolean;
@@ -22,6 +24,7 @@ interface UsersWorkspaceProps {
 export function UsersWorkspace({
   initialUsers,
   roles,
+  units,
   currentUserId,
   userPermissions,
   isSuperadmin,
@@ -45,7 +48,12 @@ export function UsersWorkspace({
       return (
         u.email.toLowerCase().includes(q) ||
         (u.name ?? "").toLowerCase().includes(q) ||
-        (u.username ?? "").toLowerCase().includes(q)
+        (u.username ?? "").toLowerCase().includes(q) ||
+        u.unitAssignments.some(
+          (ua) =>
+            (ua.unit?.name ?? "").toLowerCase().includes(q) ||
+            (ua.unit?.code ?? "").toLowerCase().includes(q)
+        )
       );
     });
   }, [users, search, roleFilter]);
@@ -132,6 +140,7 @@ export function UsersWorkspace({
       <CreateUserDialog
         open={createOpen}
         roles={roles}
+        units={units}
         isSuperadmin={isSuperadmin}
         onOpenChange={setCreateOpen}
         onCreated={(created) => setUsers((prev) => [created, ...prev])}
@@ -140,6 +149,7 @@ export function UsersWorkspace({
       <EditUserDialog
         user={editingUser}
         roles={roles}
+        units={units}
         currentUserId={currentUserId}
         isSuperadmin={isSuperadmin}
         onClose={() => setEditingUser(null)}

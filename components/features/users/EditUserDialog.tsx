@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { Loader2 } from "lucide-react";
+import type { UnitDto } from "@/app/api/units/payload/unit.payload";
 import { RoleCheckboxList } from "@/components/features/users/RoleCheckboxList";
+import { UnitCheckboxList } from "@/components/features/users/UnitCheckboxList";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,11 +23,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
+import { DEFAULT_ROLE_CODES, SUPERADMIN_ROLE_CODE } from "@/lib/auth/permissions";
 import type { RoleDto, UserDto } from "@/types";
 
 interface EditUserDialogProps {
   user: UserDto | null;
   roles: RoleDto[];
+  units: UnitDto[];
   currentUserId: number;
   isSuperadmin: boolean;
   onClose: () => void;
@@ -40,9 +44,36 @@ interface ApiErrorPayload {
   };
 }
 
+function buildRoleAssignments(
+  roleIds: number[],
+  unitIds: number[],
+  roles: RoleDto[]
+): Array<{ roleId: number; unitId: number | null }> {
+  const roleById = new Map(roles.map((r) => [r.id, r]));
+  const assignments: Array<{ roleId: number; unitId: number | null }> = [];
+
+  for (const roleId of roleIds) {
+    const role = roleById.get(roleId);
+    const isGlobalRole =
+      role?.code === SUPERADMIN_ROLE_CODE ||
+      role?.code === DEFAULT_ROLE_CODES.ADMIN;
+
+    if (isGlobalRole || unitIds.length === 0) {
+      assignments.push({ roleId, unitId: null });
+    } else {
+      for (const unitId of unitIds) {
+        assignments.push({ roleId, unitId });
+      }
+    }
+  }
+
+  return assignments;
+}
+
 export function EditUserDialog({
   user,
   roles,
+  units,
   currentUserId,
   isSuperadmin,
   onClose,
@@ -54,6 +85,7 @@ export function EditUserDialog({
   const [password, setPassword] = React.useState("");
   const [isActive, setIsActive] = React.useState(true);
   const [roleIds, setRoleIds] = React.useState<number[]>([]);
+  const [unitIds, setUnitIds] = React.useState<number[]>([]);
   const [fieldErrors, setFieldErrors] = React.useState<
     Record<string, string[]>
   >({});
@@ -68,16 +100,43 @@ export function EditUserDialog({
     setPassword("");
     setIsActive(user.isActive);
     setRoleIds(user.roles.map((r) => r.id));
+    const existingUnitIds = Array.from(
+      new Set(
+        user.unitAssignments
+          .map((ua) => ua.unitId)
+          .filter((id): id is number => id !== null)
+      )
+    );
+    setUnitIds(existingUnitIds);
     setFieldErrors({});
   } else if (!user && syncedUserId !== null) {
     setSyncedUserId(null);
   }
 
   const isSelf = user?.id === currentUserId;
+  const selectedRoles = roles.filter((r) => roleIds.includes(r.id));
+  const hasGlobalRole = selectedRoles.some(
+    (r) =>
+      r.code === SUPERADMIN_ROLE_CODE || r.code === DEFAULT_ROLE_CODES.ADMIN
+  );
+  const hasUnitRole = selectedRoles.some(
+    (r) => r.code === DEFAULT_ROLE_CODES.UNIT
+  );
+  const showUnitPicker = !hasGlobalRole || hasUnitRole;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) return;
+
+    if (hasUnitRole && !hasGlobalRole && units.length > 0 && unitIds.length === 0) {
+      toast.add({
+        title: "Unit kerja wajib dipilih",
+        description:
+          "Pilih minimal 1 unit kerja agar akun role Unit dapat melihat dan mengisi KPI unitnya.",
+        type: "error",
+      });
+      return;
+    }
 
     setIsPending(true);
     setFieldErrors({});
@@ -87,7 +146,7 @@ export function EditUserDialog({
       email: email.trim(),
       username: username.trim() || null,
       isActive,
-      roleIds,
+      roleAssignments: buildRoleAssignments(roleIds, unitIds, roles),
     };
 
     if (password.length > 0) {
@@ -122,7 +181,7 @@ export function EditUserDialog({
       onClose();
       toast.add({
         title: "User diperbarui",
-        description: `Perubahan untuk ${body.data.email} tersimpan.`,
+        description: `Perubahan role & unit untuk ${body.data.email} tersimpan.`,
         type: "success",
       });
     } catch {
@@ -143,11 +202,11 @@ export function EditUserDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Edit User &amp; Role</DialogTitle>
+          <DialogTitle>Edit User, Role &amp; Unit Kerja</DialogTitle>
           <DialogDescription>
-            Perbarui profil, password, status akun, atau role untuk{" "}
+            Perbarui profil, password, status akun, role, atau unit kerja untuk{" "}
             <span className="font-mono">{user?.email}</span>.
           </DialogDescription>
         </DialogHeader>
@@ -167,35 +226,37 @@ export function EditUserDialog({
               )}
             </Field>
 
-            <Field data-invalid={Boolean(fieldErrors.email?.length)}>
-              <FieldLabel htmlFor="edit-user-email">Email</FieldLabel>
-              <Input
-                id="edit-user-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isPending}
-                required
-              />
-              {fieldErrors.email?.[0] && (
-                <FieldError>{fieldErrors.email[0]}</FieldError>
-              )}
-            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field data-invalid={Boolean(fieldErrors.email?.length)}>
+                <FieldLabel htmlFor="edit-user-email">Email</FieldLabel>
+                <Input
+                  id="edit-user-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={isPending}
+                  required
+                />
+                {fieldErrors.email?.[0] && (
+                  <FieldError>{fieldErrors.email[0]}</FieldError>
+                )}
+              </Field>
 
-            <Field data-invalid={Boolean(fieldErrors.username?.length)}>
-              <FieldLabel htmlFor="edit-user-username">Username</FieldLabel>
-              <Input
-                id="edit-user-username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Opsional"
-                className="font-mono"
-                disabled={isPending}
-              />
-              {fieldErrors.username?.[0] && (
-                <FieldError>{fieldErrors.username[0]}</FieldError>
-              )}
-            </Field>
+              <Field data-invalid={Boolean(fieldErrors.username?.length)}>
+                <FieldLabel htmlFor="edit-user-username">Username</FieldLabel>
+                <Input
+                  id="edit-user-username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Opsional"
+                  className="font-mono"
+                  disabled={isPending}
+                />
+                {fieldErrors.username?.[0] && (
+                  <FieldError>{fieldErrors.username[0]}</FieldError>
+                )}
+              </Field>
+            </div>
 
             <Field data-invalid={Boolean(fieldErrors.password?.length)}>
               <FieldLabel htmlFor="edit-user-password">
@@ -239,6 +300,30 @@ export function EditUserDialog({
                 onChange={setRoleIds}
               />
             </Field>
+
+            {showUnitPicker ? (
+              <Field>
+                <FieldLabel>
+                  Unit Kerja yang Dipegang{" "}
+                  {hasUnitRole && !hasGlobalRole ? "(Wajib)" : "(Opsional)"}
+                </FieldLabel>
+                <p className="text-xs text-muted-foreground">
+                  Menentukan unit mana saja yang dapat dilihat dan diisi
+                  KPI-nya oleh pengguna ini.
+                </p>
+                <UnitCheckboxList
+                  units={units}
+                  selectedUnitIds={unitIds}
+                  disabled={isPending}
+                  onChange={setUnitIds}
+                />
+              </Field>
+            ) : (
+              <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                Role <strong className="text-foreground">Admin / Super Admin</strong>{" "}
+                otomatis memiliki akses penuh ke seluruh unit kerja.
+              </div>
+            )}
           </FieldGroup>
 
           <DialogFooter>
@@ -250,7 +335,11 @@ export function EditUserDialog({
             >
               Batal
             </Button>
-            <Button type="submit" disabled={isPending}>
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="pulse-btn-primary border-0"
+            >
               {isPending && <Loader2 className="size-4 animate-spin" />}
               {isPending ? "Menyimpan..." : "Simpan Perubahan"}
             </Button>

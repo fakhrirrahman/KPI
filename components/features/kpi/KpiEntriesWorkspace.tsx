@@ -366,6 +366,16 @@ export function KpiEntriesWorkspace({
         </div>
       </div>
 
+      {units.length === 0 && (
+        <div className="pulse-chip-warn flex items-center gap-2 rounded-lg border border-amber-500/30 px-4 py-3 text-sm">
+          <span>
+            Akun kamu belum ditetapkan ke <strong>Unit Kerja</strong>. Hubungi
+            Admin untuk menetapkan unit pada menu{" "}
+            <strong>Manajemen Pengguna</strong>.
+          </span>
+        </div>
+      )}
+
       {selectedPeriod && !isPeriodOpen && (
         <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
           <Lock className="size-4 shrink-0" />
