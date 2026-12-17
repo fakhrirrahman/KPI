@@ -12,6 +12,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Filter,
   Layers,
   Layers2,
   MoreHorizontal,
@@ -971,67 +972,82 @@ export function DashboardWorkspace({
         )}
       </section>
 
-      {/* Row 5: Unified Tabbed Unit Performance Table */}
+      {/* Row 5: Unit Performance Table with Search + Filter Dropdown */}
       <section
         aria-label="Rincian Performa per Unit"
         className="pulse-card p-5"
       >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="tablist"
-            aria-label="Filter grup unit"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeGroupTab === "all"}
-              onClick={() => setActiveGroupTab("all")}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                activeGroupTab === "all"
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground hover:border-primary hover:text-[var(--pulse-red-text)]"
-              }`}
-            >
-              Semua Unit ({summary.totalUnits})
-            </button>
-            {summary.groups.map((group) => {
-              const active = activeGroupTab === String(group.unitGroupId);
-              return (
-                <button
-                  key={group.unitGroupId}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveGroupTab(String(group.unitGroupId))}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card text-foreground hover:border-primary hover:text-[var(--pulse-red-text)]"
-                  }`}
-                >
-                  {group.name}
-                </button>
-              );
-            })}
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="m-0 text-[15px] font-semibold text-foreground">
+              Rincian Performa per Unit
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Menampilkan {visibleUnits.length} dari {summary.totalUnits} unit
+              kerja
+            </p>
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <label htmlFor="dashboard-unit-search" className="sr-only">
-              Cari unit kerja
-            </label>
-            <input
-              id="dashboard-unit-search"
-              type="search"
-              value={unitSearch}
-              onChange={(e) => setUnitSearch(e.target.value)}
-              placeholder="Cari unit atau grup..."
-              className="h-9 w-full rounded-[10px] border border-border bg-card pr-3 pl-9 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:shadow-[0_0_0_3px_rgba(228,0,43,0.12)]"
-            />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative w-full sm:w-64">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <label htmlFor="dashboard-unit-search" className="sr-only">
+                Cari unit kerja
+              </label>
+              <input
+                id="dashboard-unit-search"
+                type="search"
+                value={unitSearch}
+                onChange={(e) => setUnitSearch(e.target.value)}
+                placeholder="Cari unit atau grup..."
+                className="h-9 w-full rounded-[10px] border border-border bg-card pr-3 pl-9 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:shadow-[0_0_0_3px_rgba(228,0,43,0.12)]"
+              />
+            </div>
+
+            <Select
+              value={activeGroupTab}
+              onValueChange={(value) => setActiveGroupTab(value ?? "all")}
+            >
+              <SelectTrigger
+                aria-label="Filter grup unit"
+                className="h-9 w-full rounded-[10px] bg-card text-xs sm:w-56"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                  <Filter
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                  <SelectValue>
+                    {activeGroupTab === "all"
+                      ? `Semua Grup (${summary.totalUnits})`
+                      : (() => {
+                          const found = summary.groups.find(
+                            (g) => String(g.unitGroupId) === activeGroupTab
+                          );
+                          return found
+                            ? `${found.name} (${found.unitCount})`
+                            : `Semua Grup (${summary.totalUnits})`;
+                        })()}
+                  </SelectValue>
+                </span>
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="all">
+                  Semua Grup ({summary.totalUnits})
+                </SelectItem>
+                {summary.groups.map((group) => (
+                  <SelectItem
+                    key={group.unitGroupId}
+                    value={String(group.unitGroupId)}
+                  >
+                    {group.name} ({group.unitCount})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

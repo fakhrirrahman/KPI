@@ -151,12 +151,12 @@ function computeLevelAverage(
   const matchingUnits = summary.groups.flatMap((g) =>
     g.units.filter((u) => u.unitLevel.toUpperCase() === level)
   );
-  const activeUnits = matchingUnits.filter((u) => u.totalKpis > 0);
+  const scoredUnits = matchingUnits.filter((u) => u.filledKpis > 0);
   const score =
-    activeUnits.length > 0
+    scoredUnits.length > 0
       ? roundScore(
-          activeUnits.reduce((sum, u) => sum + u.weightedScore, 0) /
-            activeUnits.length
+          scoredUnits.reduce((sum, u) => sum + u.weightedScore, 0) /
+            scoredUnits.length
         )
       : 0;
   return {

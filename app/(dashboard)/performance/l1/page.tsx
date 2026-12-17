@@ -7,8 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 
-async function ScorecardL1Content() {
-  const access = await getCurrentUserAccess();
+interface ScorecardPageProps {
+  searchParams: Promise<{ year?: string }>;
+}
+
+async function ScorecardL1Content({ searchParams }: ScorecardPageProps) {
+  const [access, resolvedParams] = await Promise.all([
+    getCurrentUserAccess(),
+    searchParams,
+  ]);
   if (!access) {
     redirect("/");
   }
@@ -17,9 +24,18 @@ async function ScorecardL1Content() {
     return <AccessDenied permission={PERMISSIONS.REPORTS_READ} />;
   }
 
-  const dataset = await performanceService.getMonthlyDataset(access);
+  const parsedYear = resolvedParams.year ? Number(resolvedParams.year) : undefined;
+  const requestedYear =
+    parsedYear !== undefined && Number.isInteger(parsedYear)
+      ? parsedYear
+      : undefined;
 
-  return <ScorecardWorkspace level="L1" dataset={dataset} />;
+  const dataset = await performanceService.getMonthlyDataset(
+    access,
+    requestedYear
+  );
+
+  return <ScorecardWorkspace key={dataset.year} level="L1" dataset={dataset} />;
 }
 
 function ScorecardSkeleton() {
@@ -36,10 +52,12 @@ function ScorecardSkeleton() {
   );
 }
 
-export default function PerformanceScorecardL1Page() {
+export default function PerformanceScorecardL1Page({
+  searchParams,
+}: ScorecardPageProps) {
   return (
     <Suspense fallback={<ScorecardSkeleton />}>
-      <ScorecardL1Content />
+      <ScorecardL1Content searchParams={searchParams} />
     </Suspense>
   );
 }

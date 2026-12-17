@@ -126,7 +126,10 @@ interface DbEntryRow {
 }
 
 export const performanceService = {
-  async getMonthlyDataset(actor: UserAccess): Promise<PerformanceDataset> {
+  async getMonthlyDataset(
+    actor: UserAccess,
+    requestedYear?: number
+  ): Promise<PerformanceDataset> {
     let schemaWarning: string | null = null;
 
     const [rawPeriods, rawUnits, definitions] = await Promise.all([
@@ -157,12 +160,15 @@ export const performanceService = {
       (a, b) => a.year - b.year || a.month - b.month
     );
     const nowYear = new Date().getFullYear();
+    const availableYears = Array.from(
+      new Set(sortedPeriods.map((p) => p.year))
+    ).sort((a, b) => b - a);
     const activeYear =
-      sortedPeriods.some((p) => p.year === nowYear)
-        ? nowYear
-        : sortedPeriods.length > 0
-          ? sortedPeriods[sortedPeriods.length - 1]!.year
-          : nowYear;
+      requestedYear !== undefined && availableYears.includes(requestedYear)
+        ? requestedYear
+        : availableYears.includes(nowYear)
+          ? nowYear
+          : availableYears[0] ?? nowYear;
 
     const yearDbPeriods = sortedPeriods.filter((p) => p.year === activeYear);
     const periodItems: MonthlyPeriodItem[] =
@@ -239,8 +245,16 @@ export const performanceService = {
 
         const actualDisplay =
           entry.actualValue?.trim() || `${achievementPct}%`;
-        const numericValue = parseNumericActual(actualDisplay);
-        const targetNum = parseNumericActual(def.target);
+        const numericValue = parseNumericActual(
+          actualDisplay,
+          def.scoringScheme?.valueType,
+          def.scoringScheme?.direction
+        );
+        const targetNum = parseNumericActual(
+          def.target,
+          def.scoringScheme?.valueType,
+          def.scoringScheme?.direction
+        );
 
         const exceedsOrMeetsTarget =
           entry.achievementStatus === "ACHIEVED" ||
@@ -276,7 +290,11 @@ export const performanceService = {
         weight: def.weight,
         unitType,
         direction,
-        targetNumeric: parseNumericActual(def.target),
+        targetNumeric: parseNumericActual(
+          def.target,
+          def.scoringScheme?.valueType,
+          def.scoringScheme?.direction
+        ),
         sourceData: def.sourceData ?? "-",
         criteria: def.scoringCriteria ?? "-",
         periodMeasurement: "Monthly",
@@ -287,6 +305,8 @@ export const performanceService = {
     return {
       schemaWarning,
       year: activeYear,
+      availableYears:
+        availableYears.length > 0 ? availableYears : [activeYear],
       periods: periodItems,
       latestPeriodKey: periodItems[periodItems.length - 1]!.key,
       units: scopedUnits,

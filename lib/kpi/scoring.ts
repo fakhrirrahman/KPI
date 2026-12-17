@@ -129,12 +129,12 @@ export function summarizeUnitGroupScore(
   const filledKpis = input.units.reduce((sum, u) => sum + u.filledKpis, 0);
   const checkedKpis = input.units.reduce((sum, u) => sum + u.checkedKpis, 0);
 
-  const activeUnits = input.units.filter((u) => u.totalKpis > 0);
+  const scoredUnits = input.units.filter((u) => u.filledKpis > 0);
   const averageScore =
-    activeUnits.length > 0
+    scoredUnits.length > 0
       ? roundScore(
-          activeUnits.reduce((sum, u) => sum + u.weightedScore, 0) /
-            activeUnits.length
+          scoredUnits.reduce((sum, u) => sum + u.weightedScore, 0) /
+            scoredUnits.length
         )
       : 0;
 
@@ -163,10 +163,10 @@ export function summarizeDashboardScore(
   const sortedGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder);
 
   const includedGroups = sortedGroups.filter(
-    (g) => g.inTotalScore && g.totalKpis > 0
+    (g) => g.inTotalScore && g.filledKpis > 0
   );
   const supportingGroups = sortedGroups.filter(
-    (g) => !g.inTotalScore && g.totalKpis > 0
+    (g) => !g.inTotalScore && g.filledKpis > 0
   );
 
   const totalScore =
@@ -320,14 +320,98 @@ export type JsonSafeValue =
   | { [key: string]: JsonSafeValue };
 
 export function parseNumericActual(
-  raw: string | null | undefined
+  raw: string | null | undefined,
+  valueType?: string | null,
+  direction?: string | null
 ): number | null {
   if (!raw) return null;
-  const cleaned = raw.trim().replace(/,/g, ".");
-  const match = cleaned.match(/-?\d+(\.\d+)?/);
+
+  // Normalisasi spasi non-breaking, koma desimal Indonesia, dan typo titik ganda ("6..06")
+  const cleaned = raw
+    .replace(/\u00a0/g, " ")
+    .trim()
+    .replace(/\.{2,}/g, ".")
+    .replace(/(\d),(\d)/g, "$1.$2");
+
+  if (!cleaned || cleaned === "-") return null;
+
+  const isStrictLess = /^\s*<(?!\s*=)/.test(cleaned);
+  const type = (valueType ?? "").toUpperCase();
+
+  // 1. Format durasi jam/menit/detik berbasis colon (H:MM:SS atau MM:SS)
+  if (type === "DURATION_MIN" || type === "DURATION_HR") {
+    const hmsMatch = cleaned.match(/(\d+):(\d{1,2}):(\d{1,2})/);
+    if (hmsMatch) {
+      const h = Number(hmsMatch[1]);
+      const m = Number(hmsMatch[2]);
+      const s = Number(hmsMatch[3]);
+      const totalMinutes = h * 60 + m + s / 60;
+      const val =
+        type === "DURATION_HR"
+          ? roundScore(totalMinutes / 60, 4)
+          : roundScore(totalMinutes, 4);
+      return isStrictLess ? roundScore(val - 0.001, 4) : val;
+    }
+
+    const msMatch = cleaned.match(/(\d+):(\d{1,2})/);
+    if (msMatch) {
+      const a = Number(msMatch[1]);
+      const b = Number(msMatch[2]);
+      const mentionsHour = /\b(?:hours?|hrs?|hr|jam)\b/i.test(cleaned);
+      const totalMinutes = mentionsHour ? a * 60 + b : a + b / 60;
+      const val =
+        type === "DURATION_HR"
+          ? roundScore(totalMinutes / 60, 4)
+          : roundScore(totalMinutes, 4);
+      return isStrictLess ? roundScore(val - 0.001, 4) : val;
+    }
+
+    // 2. Format durasi teks majemuk ("3 Hour 12 min 41 Sec", "10 Min 26 Secs", "35 Minutes", "0.37 Hours")
+    const hourMatch = cleaned.match(
+      /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|hr|jam)\b/i
+    );
+    const minMatch = cleaned.match(
+      /(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|min|menit|mnt)\b/i
+    );
+    const secMatch = cleaned.match(
+      /(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|sec|detik|dtk)\b/i
+    );
+
+    if (hourMatch || minMatch || secMatch) {
+      const h = hourMatch ? Number(hourMatch[1]) : 0;
+      const m = minMatch ? Number(minMatch[1]) : 0;
+      const s = secMatch ? Number(secMatch[1]) : 0;
+      const totalMinutes = h * 60 + m + s / 60;
+      const val =
+        type === "DURATION_HR"
+          ? roundScore(totalMinutes / 60, 4)
+          : roundScore(totalMinutes, 4);
+      return isStrictLess ? roundScore(val - 0.001, 4) : val;
+    }
+  }
+
+  // 3. Parsing angka umum (persentase, count, hari, atau angka polos)
+  const match = cleaned.match(/-?\d+(?:\.\d+)?/);
   if (!match) return null;
-  const parsed = Number(match[0]);
-  return Number.isFinite(parsed) ? parsed : null;
+  let parsed = Number(match[0]);
+  if (!Number.isFinite(parsed)) return null;
+
+  // Konversi rasio desimal Excel (mis. "0.97" -> 97, "1" -> 100) untuk skema persentase HIGHER_BETTER
+  if (
+    type === "PERCENTAGE" &&
+    (direction ?? "").toUpperCase() === "HIGHER_BETTER" &&
+    !cleaned.includes("%") &&
+    parsed > 0 &&
+    parsed <= 1
+  ) {
+    parsed = roundScore(parsed * 100, 4);
+  }
+
+  if (isStrictLess) {
+    parsed = roundScore(parsed - 0.001, 4);
+  }
+
+  return parsed;
 }
 
 function normalizeStatus(
@@ -338,6 +422,138 @@ function normalizeStatus(
   return "ON_PROGRESS";
 }
 
+function normalizeOptionToken(text: string): string {
+  return text
+    .replace(/\u00a0/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function matchesOptionSemantic(
+  normalizedInput: string,
+  expectedTokens: string[]
+): boolean {
+  if (!normalizedInput) return false;
+
+  for (const token of expectedTokens) {
+    if (!token) continue;
+    if (normalizedInput === token) return true;
+
+    // Semantic mapping untuk variasi teks operasional NSOC (Excel & input manual)
+    if (token === "on time") {
+      if (
+        normalizedInput === "on time deliver" ||
+        normalizedInput === "on time delivery" ||
+        normalizedInput === "tepat waktu" ||
+        normalizedInput === "1" ||
+        normalizedInput === "100%" ||
+        normalizedInput.startsWith("on time")
+      ) {
+        return true;
+      }
+    }
+
+    if (token === "24x7") {
+      if (
+        normalizedInput === "24x7" ||
+        normalizedInput.includes("24x7") ||
+        normalizedInput.startsWith("on time") ||
+        normalizedInput.includes("roster")
+      ) {
+        return true;
+      }
+    }
+
+    if (token === "late 1-2") {
+      if (
+        normalizedInput === "late 1" ||
+        normalizedInput === "late 2" ||
+        normalizedInput === "late 1-2" ||
+        /^deliver\s+tgl\s*[78]\b/.test(normalizedInput)
+      ) {
+        return true;
+      }
+    }
+
+    if (token === "late 3-4") {
+      if (
+        normalizedInput === "late 3" ||
+        normalizedInput === "late 4" ||
+        normalizedInput === "late 3-4"
+      ) {
+        return true;
+      }
+    }
+
+    if (token === "late >2") {
+      if (
+        normalizedInput === "late >2" ||
+        normalizedInput === "late >1" ||
+        normalizedInput === "late >0" ||
+        normalizedInput.startsWith("belum ada") ||
+        normalizedInput === "tidak deliver"
+      ) {
+        return true;
+      }
+    }
+
+    if (token === "late >4") {
+      if (
+        normalizedInput === "late >4" ||
+        normalizedInput.startsWith("belum ada") ||
+        normalizedInput === "tidak deliver"
+      ) {
+        return true;
+      }
+    }
+
+    if (token === "late") {
+      if (
+        normalizedInput === "late" ||
+        normalizedInput.startsWith("late ") ||
+        normalizedInput === "terlambat" ||
+        normalizedInput.startsWith("belum ada")
+      ) {
+        return true;
+      }
+    }
+
+    if (token === ">= 1 shift off" || token === "tidak memenuhi") {
+      if (
+        normalizedInput.includes("shift off") ||
+        normalizedInput.includes("tidak memenuhi") ||
+        normalizedInput === "off"
+      ) {
+        return true;
+      }
+    }
+
+    if (token === ">= % design" || token === "> % design") {
+      if (
+        normalizedInput === ">= % design" ||
+        normalizedInput === "> % design" ||
+        normalizedInput.includes("sesuai design") ||
+        normalizedInput === "memenuhi"
+      ) {
+        return true;
+      }
+    }
+
+    if (token === "< % design") {
+      if (
+        normalizedInput === "< % design" ||
+        normalizedInput.includes("dibawah design") ||
+        normalizedInput.includes("tidak sesuai")
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 function matchesTier(
   tier: ScoringTierRule,
   rawText: string,
@@ -346,13 +562,14 @@ function matchesTier(
   const op = tier.operator.toUpperCase();
 
   if (op === "OPTION") {
-    const normalizedInput = rawText.trim().toLowerCase();
-    const expected = (tier.matchText ?? tier.label).trim().toLowerCase();
-    if (!expected) return false;
-    return (
-      normalizedInput === expected ||
-      normalizedInput === tier.label.trim().toLowerCase()
-    );
+    const normalizedInput = normalizeOptionToken(rawText);
+    const rawExpected = tier.matchText ?? tier.label;
+    const expectedTokens = [
+      ...rawExpected.split("|").map(normalizeOptionToken),
+      normalizeOptionToken(tier.label),
+    ].filter(Boolean);
+    if (expectedTokens.length === 0) return false;
+    return matchesOptionSemantic(normalizedInput, expectedTokens);
   }
 
   if (numericValue === null) return false;
@@ -386,7 +603,7 @@ export function evaluateScoring(
   weight: number
 ): ScoringEvaluationResult {
   const raw = (actualValue ?? "").trim();
-  if (!raw) {
+  if (!raw || raw === "-") {
     return {
       matched: false,
       tier: null,
@@ -397,7 +614,11 @@ export function evaluateScoring(
     };
   }
 
-  const numericValue = parseNumericActual(raw);
+  const numericValue = parseNumericActual(
+    raw,
+    scheme.valueType,
+    scheme.direction
+  );
   const orderedTiers = [...scheme.tiers].sort(
     (a, b) => a.sortOrder - b.sortOrder
   );

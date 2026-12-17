@@ -49,6 +49,7 @@ export interface PerformanceKpiRow {
 export interface PerformanceDataset {
   schemaWarning?: string | null;
   year: number;
+  availableYears: number[];
   periods: MonthlyPeriodItem[];
   latestPeriodKey: string;
   units: PerformanceUnitItem[];

@@ -655,7 +655,7 @@ export function KpiEntriesWorkspace({
 
                       <TableCell className="px-4 py-4 text-right align-top whitespace-nowrap">
                         <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
-                          {def.weight}%
+                          {def.weight}
                         </span>
                       </TableCell>
 
@@ -778,7 +778,7 @@ export function KpiEntriesWorkspace({
             <DialogDescription>
               {activeDef?.metric} · Target:{" "}
               <span className="font-mono">{activeDef?.target}</span> · Bobot:{" "}
-              <span className="font-mono">{activeDef?.weight}%</span>
+              <span className="font-mono">{activeDef?.weight} poin</span>
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveEntry} className="space-y-4">

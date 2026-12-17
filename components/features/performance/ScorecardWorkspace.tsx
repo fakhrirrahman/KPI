@@ -3,6 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Calendar,
@@ -224,6 +225,9 @@ export function ScorecardWorkspace({
   level,
   dataset,
 }: ScorecardWorkspaceProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+
   const levelKpis = React.useMemo(
     () => dataset.kpis.filter((k) => k.level === level),
     [dataset.kpis, level]
@@ -419,6 +423,31 @@ export function ScorecardWorkspace({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+          {dataset.availableYears.length > 1 && (
+            <Select
+              value={String(dataset.year)}
+              onValueChange={(v) => {
+                if (v && Number(v) !== dataset.year) {
+                  router.push(`${pathname}?year=${v}`);
+                }
+              }}
+            >
+              <SelectTrigger
+                aria-label="Pilih tahun pelaporan"
+                className="h-10 w-28 rounded-[10px] bg-card font-mono"
+              >
+                <SelectValue>{dataset.year}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end">
+                {dataset.availableYears.map((yr) => (
+                  <SelectItem key={yr} value={String(yr)}>
+                    {yr}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
           <Select
             value={selectedPeriodKey}
             onValueChange={(v) => {

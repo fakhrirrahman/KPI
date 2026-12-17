@@ -7,8 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 
-async function TrendHeatmapContent() {
-  const access = await getCurrentUserAccess();
+interface TrendHeatmapPageProps {
+  searchParams: Promise<{ year?: string }>;
+}
+
+async function TrendHeatmapContent({ searchParams }: TrendHeatmapPageProps) {
+  const [access, resolvedParams] = await Promise.all([
+    getCurrentUserAccess(),
+    searchParams,
+  ]);
   if (!access) {
     redirect("/");
   }
@@ -17,9 +24,18 @@ async function TrendHeatmapContent() {
     return <AccessDenied permission={PERMISSIONS.REPORTS_READ} />;
   }
 
-  const dataset = await performanceService.getMonthlyDataset(access);
+  const parsedYear = resolvedParams.year ? Number(resolvedParams.year) : undefined;
+  const requestedYear =
+    parsedYear !== undefined && Number.isInteger(parsedYear)
+      ? parsedYear
+      : undefined;
 
-  return <TrendHeatmapWorkspace dataset={dataset} />;
+  const dataset = await performanceService.getMonthlyDataset(
+    access,
+    requestedYear
+  );
+
+  return <TrendHeatmapWorkspace key={dataset.year} dataset={dataset} />;
 }
 
 function TrendHeatmapSkeleton() {
@@ -31,10 +47,12 @@ function TrendHeatmapSkeleton() {
   );
 }
 
-export default function PerformanceTrendsPage() {
+export default function PerformanceTrendsPage({
+  searchParams,
+}: TrendHeatmapPageProps) {
   return (
     <Suspense fallback={<TrendHeatmapSkeleton />}>
-      <TrendHeatmapContent />
+      <TrendHeatmapContent searchParams={searchParams} />
     </Suspense>
   );
 }
