@@ -197,7 +197,7 @@ export function CoachingWorkspace({
       {
         key: "ext",
         label: "Temuan Eksternal",
-        roles: ["admin", "supervisor", "tl", "qc"],
+        roles: ["admin", "supervisor", "tl", "qc", "stakeholder"],
         badge: data.canCreateCoaching && nTl > 0 ? nTl : undefined,
       },
       {
@@ -1934,8 +1934,8 @@ export function CoachingWorkspace({
                 Matriks Hak Akses Pembinaan SDM
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Privilege bertingkat dari Agent, Team Leader, Supervisor, hingga
-                Admin / HR.
+                Privilege bertingkat untuk Stakeholder (read-only), Leader,
+                Admin, hingga Super Admin.
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-[10px] border border-border bg-muted/40 px-3 py-1 text-xs font-semibold text-foreground">
@@ -1951,19 +1951,16 @@ export function CoachingWorkspace({
                     Fitur
                   </TableHead>
                   <TableHead className="px-4 py-3.5 text-xs font-semibold uppercase">
-                    Agent
+                    Stakeholder
                   </TableHead>
                   <TableHead className="px-4 py-3.5 text-xs font-semibold uppercase">
-                    Team Leader
+                    Leader
                   </TableHead>
                   <TableHead className="px-4 py-3.5 text-xs font-semibold uppercase">
-                    Supervisor
-                  </TableHead>
-                  <TableHead className="px-4 py-3.5 text-xs font-semibold uppercase">
-                    Admin / HR
+                    Admin
                   </TableHead>
                   <TableHead className="px-4 py-3.5 pr-5 text-xs font-semibold uppercase">
-                    QC / Eksternal
+                    Super Admin
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -1974,19 +1971,16 @@ export function CoachingWorkspace({
                       {row.feature}
                     </TableCell>
                     <TableCell className="px-4 py-3 text-xs text-muted-foreground">
-                      {row.personel}
+                      {row.stakeholder}
                     </TableCell>
                     <TableCell className="px-4 py-3 text-xs text-muted-foreground">
-                      {row.tl}
-                    </TableCell>
-                    <TableCell className="px-4 py-3 text-xs text-muted-foreground">
-                      {row.supervisor}
+                      {row.leader}
                     </TableCell>
                     <TableCell className="px-4 py-3 text-xs text-foreground">
                       {row.admin}
                     </TableCell>
-                    <TableCell className="px-4 py-3 pr-5 text-xs text-muted-foreground">
-                      {row.qc}
+                    <TableCell className="px-4 py-3 pr-5 text-xs text-foreground">
+                      {row.superadmin}
                     </TableCell>
                   </TableRow>
                 ))}

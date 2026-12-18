@@ -11,6 +11,7 @@ import { authRepository } from "@/app/api/auth/repository/auth.repository";
 import { signSessionToken } from "@/lib/auth/jwt";
 import { verifyPassword } from "@/lib/auth/password";
 import { getUserAccess, type UserAccess } from "@/lib/auth/rbac";
+import { invalidateCacheTags, userAccessTag } from "@/lib/cache/tags";
 
 export const authService = {
   async login(
@@ -30,6 +31,7 @@ export const authService = {
       throw new UnauthorizedError("Email atau password salah.");
     }
 
+    invalidateCacheTags(userAccessTag(user.id));
     const access = await getUserAccess(user.id);
     if (!access) {
       throw new UnauthorizedError("Akun tidak ditemukan.");
