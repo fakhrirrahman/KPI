@@ -133,8 +133,23 @@ export function KpiEntriesWorkspace({
   );
   const [entries, setEntries] = React.useState<KpiEntryDto[]>(initialEntries);
   const [search, setSearch] = React.useState("");
+  const deferredSearch = React.useDeferredValue(search);
   const [loading, setLoading] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const entriesCacheRef = React.useRef<Map<string, KpiEntryDto[]>>(
+    new Map(
+      initialPeriodId
+        ? [[`${initialPeriodId}:${initialUnitId ?? ""}`, initialEntries]]
+        : []
+    )
+  );
+  const abortRef = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   // Input / Edit Entry dialog
   const [entryDialogOpen, setEntryDialogOpen] = React.useState(false);
@@ -164,15 +179,36 @@ export function KpiEntriesWorkspace({
   const isPeriodOpen = selectedPeriod?.status === "OPEN";
   const isPeriodClosed = selectedPeriod?.status === "CLOSED";
 
-  async function fetchEntries(periodId: string, unitId: string) {
+  async function fetchEntries(
+    periodId: string,
+    unitId: string,
+    force = false
+  ) {
     if (!periodId) return;
+    const cacheKey = `${periodId}:${unitId}`;
+    if (!force) {
+      const cached = entriesCacheRef.current.get(cacheKey);
+      if (cached) {
+        abortRef.current?.abort();
+        setLoadError(null);
+        setEntries(cached);
+        return;
+      }
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     setLoadError(null);
     try {
       const qs = new URLSearchParams({ periodId, limit: "100" });
       if (unitId) qs.set("unitId", unitId);
 
-      const res = await fetch(`/api/kpi-entries?${qs.toString()}`);
+      const res = await fetch(`/api/kpi-entries?${qs.toString()}`, {
+        signal: controller.signal,
+      });
       const json = (await res.json()) as {
         ok: boolean;
         data?: KpiEntryDto[];
@@ -181,8 +217,12 @@ export function KpiEntriesWorkspace({
       if (!res.ok || !json.ok || !json.data) {
         throw new Error(json.error?.message || "Gagal memuat isian KPI.");
       }
+      entriesCacheRef.current.set(cacheKey, json.data);
       setEntries(json.data);
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       const msg =
         error instanceof Error ? error.message : "Gagal memuat isian KPI.";
       setLoadError(msg);
@@ -192,7 +232,9 @@ export function KpiEntriesWorkspace({
         type: "error",
       });
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }
 
@@ -220,7 +262,7 @@ export function KpiEntriesWorkspace({
   );
 
   const filteredDefinitions = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     if (!q) return unitDefinitions;
     return unitDefinitions.filter(
       (d) =>
@@ -230,7 +272,7 @@ export function KpiEntriesWorkspace({
         d.scope.toLowerCase().includes(q) ||
         d.target.toLowerCase().includes(q)
     );
-  }, [unitDefinitions, search]);
+  }, [unitDefinitions, deferredSearch]);
 
   const defPagination = usePagination(filteredDefinitions, 10);
 
@@ -335,7 +377,7 @@ export function KpiEntriesWorkspace({
         type: "success",
       });
       setEntryDialogOpen(false);
-      await fetchEntries(selectedPeriodId, selectedUnitId);
+      await fetchEntries(selectedPeriodId, selectedUnitId, true);
     } catch (error) {
       toast.add({
         title: "Gagal menyimpan isian KPI",
@@ -379,7 +421,7 @@ export function KpiEntriesWorkspace({
         type: "success",
       });
       setCheckDialogOpen(false);
-      await fetchEntries(selectedPeriodId, selectedUnitId);
+      await fetchEntries(selectedPeriodId, selectedUnitId, true);
     } catch (error) {
       toast.add({
         title: "Verifikasi gagal",

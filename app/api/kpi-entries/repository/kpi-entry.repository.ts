@@ -1,4 +1,8 @@
 import { db } from "@/lib/db/prisma";
+import {
+  getCachedKpiDefinitionsWithRelations,
+  getCachedPeriods,
+} from "@/lib/db/queries/master-cache";
 import type { JsonSafeValue } from "@/lib/kpi/scoring";
 
 export const kpiEntryRepository = {
@@ -8,7 +12,40 @@ export const kpiEntryRepository = {
         ? db.orm.public.KpiEntry.where({ periodId })
         : db.orm.public.KpiEntry;
 
-    return query.include("kpiDefinition").include("period").all();
+    const [rows, definitions, periods] = await Promise.all([
+      query
+        .select(
+          "id",
+          "kpiDefinitionId",
+          "periodId",
+          "actualValue",
+          "score",
+          "weightSnapshot",
+          "achievementStatus",
+          "remark",
+          "status",
+          "isChecked",
+          "reviewNote",
+          "checkedById",
+          "checkedAt",
+          "createdById",
+          "updatedById",
+          "createdAt",
+          "updatedAt"
+        )
+        .all(),
+      getCachedKpiDefinitionsWithRelations(),
+      getCachedPeriods(),
+    ]);
+
+    const defById = new Map(definitions.map((d) => [d.id, d] as const));
+    const periodById = new Map(periods.map((p) => [p.id, p] as const));
+
+    return rows.map((row) => ({
+      ...row,
+      kpiDefinition: defById.get(row.kpiDefinitionId) ?? null,
+      period: periodById.get(row.periodId) ?? null,
+    }));
   },
 
   async findById(id: number) {

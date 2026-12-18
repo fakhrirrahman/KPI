@@ -62,3 +62,69 @@ export async function getCachedKpiDefinitionsWithRelations() {
     (a, b) => a.unitId - b.unitId || a.sortOrder - b.sortOrder || a.id - b.id
   );
 }
+
+export interface SlimKpiEntryRow {
+  id: number;
+  kpiDefinitionId: number;
+  periodId: number;
+  actualValue: string | null;
+  score: number;
+  weightSnapshot: number;
+  achievementStatus: string;
+  remark: string | null;
+  status: string;
+  isChecked: boolean;
+}
+
+async function fetchSlimKpiEntriesByKey(
+  sortedIdsKey: string
+): Promise<SlimKpiEntryRow[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.KPI_ENTRIES);
+
+  if (!sortedIdsKey) return [];
+  const periodIds = sortedIdsKey.split(",").map(Number);
+
+  return db.orm.public.KpiEntry.where((e) => e.periodId.in(periodIds))
+    .select(
+      "id",
+      "kpiDefinitionId",
+      "periodId",
+      "actualValue",
+      "score",
+      "weightSnapshot",
+      "achievementStatus",
+      "remark",
+      "status",
+      "isChecked"
+    )
+    .all();
+}
+
+export async function getCachedSlimKpiEntriesByPeriodIds(
+  periodIds: number[]
+): Promise<SlimKpiEntryRow[]> {
+  if (periodIds.length === 0) return [];
+  const sortedUnique = Array.from(new Set(periodIds)).sort((a, b) => a - b);
+  return fetchSlimKpiEntriesByKey(sortedUnique.join(","));
+}
+
+export async function getCachedAllSlimKpiEntries(): Promise<SlimKpiEntryRow[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.KPI_ENTRIES);
+
+  return db.orm.public.KpiEntry.select(
+    "id",
+    "kpiDefinitionId",
+    "periodId",
+    "actualValue",
+    "score",
+    "weightSnapshot",
+    "achievementStatus",
+    "remark",
+    "status",
+    "isChecked"
+  ).all();
+}

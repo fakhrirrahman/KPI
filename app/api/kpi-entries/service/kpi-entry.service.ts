@@ -13,6 +13,7 @@ import {
   type AuditRequestMeta,
 } from "@/lib/audit/logger";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache/tags";
 import { buildScoringSnapshot } from "@/lib/kpi/scoring";
 
 function assertPeriodOpen(period: { status: string; label: string }) {
@@ -158,6 +159,7 @@ export const kpiEntryService = {
         meta,
       });
 
+      invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
       return { entry: toKpiEntryDto(updated), isCreated: false };
     }
 
@@ -199,6 +201,7 @@ export const kpiEntryService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
     return { entry: toKpiEntryDto(created), isCreated: true };
   },
 
@@ -259,6 +262,7 @@ export const kpiEntryService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
     return toKpiEntryDto(updated);
   },
 
@@ -314,6 +318,7 @@ export const kpiEntryService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
     return toKpiEntryDto(updated);
   },
 
@@ -329,6 +334,7 @@ export const kpiEntryService = {
 
     assertPeriodOpen(current.period);
     await kpiEntryRepository.remove(id);
+    invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
 
     await recordAuditLog({
       actor,

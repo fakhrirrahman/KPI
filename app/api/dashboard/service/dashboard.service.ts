@@ -185,7 +185,7 @@ export const dashboardService = {
     let endDate: string;
     let matchedPeriods = allPeriods;
     let allEntries: Awaited<
-      ReturnType<typeof dashboardRepository.findAllEntriesWithDefinition>
+      ReturnType<typeof dashboardRepository.findEntriesByPeriodIds>
     > = [];
 
     if (opts.startDate || opts.endDate) {
@@ -271,6 +271,7 @@ export const dashboardService = {
       matchedPeriods = [];
     }
 
+    const defById = new Map(definitions.map((d) => [d.id, d] as const));
     const kpiCountByUnit = new Map<number, number>();
     for (const def of definitions) {
       kpiCountByUnit.set(def.unitId, (kpiCountByUnit.get(def.unitId) ?? 0) + 1);
@@ -281,7 +282,8 @@ export const dashboardService = {
       Map<number, ScoreableKpiEntry[]>
     >();
     for (const entry of allEntries) {
-      const unitId = entry.kpiDefinition?.unitId;
+      const def = defById.get(entry.kpiDefinitionId);
+      const unitId = def?.unitId;
       if (unitId === undefined) continue;
 
       let periodMap = entriesByPeriod.get(entry.periodId);
@@ -293,8 +295,7 @@ export const dashboardService = {
       const list = periodMap.get(unitId) ?? [];
       list.push({
         score: entry.score,
-        weightSnapshot:
-          entry.weightSnapshot || entry.kpiDefinition?.weight || 0,
+        weightSnapshot: entry.weightSnapshot || def?.weight || 0,
         isChecked: entry.isChecked,
       });
       periodMap.set(unitId, list);
@@ -504,7 +505,7 @@ export const dashboardService = {
     const matchedPeriodIds = new Set(matchedPeriods.map((p) => p.id));
     const scopedMatchedEntries = allEntries.filter((entry) => {
       if (!matchedPeriodIds.has(entry.periodId)) return false;
-      const unitId = entry.kpiDefinition?.unitId;
+      const unitId = defById.get(entry.kpiDefinitionId)?.unitId;
       return unitId !== undefined && scopedUnitById.has(unitId);
     });
 
@@ -563,7 +564,8 @@ export const dashboardService = {
     const computeAchievementPct = (
       entry: (typeof scopedMatchedEntries)[number]
     ): number => {
-      const weight = entry.weightSnapshot || entry.kpiDefinition?.weight || 0;
+      const def = defById.get(entry.kpiDefinitionId);
+      const weight = entry.weightSnapshot || def?.weight || 0;
       if (weight > 0) {
         return roundScore(Math.min(100, (entry.score / weight) * 100), 1);
       }
@@ -588,7 +590,7 @@ export const dashboardService = {
       )
       .slice(0, 10)
       .map((entry) => {
-        const def = entry.kpiDefinition!;
+        const def = defById.get(entry.kpiDefinitionId)!;
         const unit = scopedUnitById.get(def.unitId);
         const periodInfo = periodById.get(entry.periodId);
         return {

@@ -1,7 +1,8 @@
-import { db } from "@/lib/db/prisma";
 import {
+  getCachedAllSlimKpiEntries,
   getCachedKpiDefinitionsWithRelations,
   getCachedPeriods,
+  getCachedSlimKpiEntriesByPeriodIds,
   getCachedUnitGroupsWithUnits,
 } from "@/lib/db/queries/master-cache";
 
@@ -36,19 +37,14 @@ export const dashboardRepository = {
   },
 
   async findEntriesByPeriod(periodId: number) {
-    return db.orm.public.KpiEntry.where({ periodId })
-      .include("kpiDefinition")
-      .all();
+    return getCachedSlimKpiEntriesByPeriodIds([periodId]);
   },
 
   async findEntriesByPeriodIds(periodIds: number[]) {
-    if (periodIds.length === 0) return [];
-    return db.orm.public.KpiEntry.where((e) => e.periodId.in(periodIds))
-      .include("kpiDefinition")
-      .all();
+    return getCachedSlimKpiEntriesByPeriodIds(periodIds);
   },
 
-  async findAllEntriesWithDefinition() {
-    return db.orm.public.KpiEntry.include("kpiDefinition").all();
+  async findAllEntries() {
+    return getCachedAllSlimKpiEntries();
   },
 };

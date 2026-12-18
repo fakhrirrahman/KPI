@@ -64,7 +64,7 @@ const statusChartConfig = {
   },
 } satisfies ChartConfig;
 
-export function DashboardCharts({
+export const DashboardCharts = React.memo(function DashboardCharts({
   rangeLabel,
   monthlyTrend,
   statusMix,
@@ -268,6 +268,7 @@ export function DashboardCharts({
                   strokeWidth={3}
                   dot={{ r: 3, fill: "var(--color-totalScore)" }}
                   activeDot={{ r: 5 }}
+                  isAnimationActive={false}
                 />
                 <Line
                   type="monotone"
@@ -277,6 +278,7 @@ export function DashboardCharts({
                   strokeWidth={2}
                   dot={{ r: 2.5 }}
                   activeDot={{ r: 4.5 }}
+                  isAnimationActive={false}
                 />
                 <Line
                   type="monotone"
@@ -286,6 +288,7 @@ export function DashboardCharts({
                   strokeWidth={2}
                   dot={{ r: 2.5 }}
                   activeDot={{ r: 4.5 }}
+                  isAnimationActive={false}
                 />
               </ComposedChart>
             </ChartContainer>
@@ -330,6 +333,7 @@ export function DashboardCharts({
                 outerRadius="92%"
                 paddingAngle={pieData.length > 1 ? 2 : 0}
                 stroke="none"
+                isAnimationActive={false}
               >
                 {pieData.map((entry) => (
                   <Cell key={entry.key} fill={entry.fill} />
@@ -364,4 +368,4 @@ export function DashboardCharts({
       </section>
     </div>
   );
-}
+});

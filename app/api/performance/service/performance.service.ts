@@ -7,10 +7,10 @@ import type {
   ScorecardStatus,
 } from "@/app/api/performance/service/performance.types";
 import type { UserAccess } from "@/lib/auth/rbac";
-import { db } from "@/lib/db/prisma";
 import {
   getCachedKpiDefinitionsWithRelations,
   getCachedPeriods,
+  getCachedSlimKpiEntriesByPeriodIds,
   getCachedUnitsWithRelations,
 } from "@/lib/db/queries/master-cache";
 import { parseNumericActual, roundScore } from "@/lib/kpi/scoring";
@@ -191,15 +191,9 @@ export const performanceService = {
     const yearPeriodIds = yearDbPeriods.map((p) => p.id);
     const entries: DbEntryRow[] =
       yearPeriodIds.length > 0
-        ? await (async () => {
-            try {
-              return await db.orm.public.KpiEntry.where((e) =>
-                e.periodId.in(yearPeriodIds)
-              ).all();
-            } catch {
-              return [];
-            }
-          })()
+        ? await getCachedSlimKpiEntriesByPeriodIds(yearPeriodIds).catch(
+            () => []
+          )
         : [];
 
     const entryMap = new Map<string, DbEntryRow>();

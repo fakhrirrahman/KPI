@@ -1,4 +1,10 @@
 import { db } from "@/lib/db/prisma";
+import {
+  getCachedAllSlimKpiEntries,
+  getCachedKpiDefinitionsWithRelations,
+  getCachedPeriods,
+  getCachedUnitsWithRelations,
+} from "@/lib/db/queries/master-cache";
 
 export const coachingRepository = {
   async findAllCasesWithRelations() {
@@ -44,25 +50,30 @@ export const coachingRepository = {
   },
 
   async findAllEntries() {
-    return db.orm.public.KpiEntry.include("kpiDefinition", (k) =>
-      k.include("unit")
-    ).all();
+    const [entries, definitions] = await Promise.all([
+      getCachedAllSlimKpiEntries(),
+      getCachedKpiDefinitionsWithRelations(),
+    ]);
+    const defById = new Map(definitions.map((d) => [d.id, d] as const));
+    return entries.map((e) => ({
+      ...e,
+      kpiDefinition: defById.get(e.kpiDefinitionId) ?? null,
+    }));
   },
 
   async findActiveKpiDefinitions() {
-    const rows = await db.orm.public.KpiDefinition.include("unit").all();
+    const rows = await getCachedKpiDefinitionsWithRelations();
     return rows
       .filter((d) => d.isActive)
       .sort((a, b) => a.unitId - b.unitId || a.sortOrder - b.sortOrder);
   },
 
   async findAllPeriods() {
-    const rows = await db.orm.public.Period.all();
-    return rows.sort((a, b) => a.year - b.year || a.month - b.month);
+    return getCachedPeriods();
   },
 
   async findActiveUnits() {
-    const rows = await db.orm.public.Unit.all();
+    const rows = await getCachedUnitsWithRelations();
     return rows
       .filter((u) => u.isActive)
       .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);

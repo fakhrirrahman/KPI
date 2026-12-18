@@ -144,6 +144,7 @@ export const kpiDefinitionService = {
 
     invalidateCacheTags(
       CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.KPI_ENTRIES,
       CACHE_TAGS.SCORING_SCHEMES,
       CACHE_TAGS.UNITS
     );
@@ -249,6 +250,7 @@ export const kpiDefinitionService = {
 
     invalidateCacheTags(
       CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.KPI_ENTRIES,
       CACHE_TAGS.SCORING_SCHEMES,
       CACHE_TAGS.UNITS
     );
@@ -371,6 +373,7 @@ export const kpiDefinitionService = {
 
     invalidateCacheTags(
       CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.KPI_ENTRIES,
       CACHE_TAGS.SCORING_SCHEMES,
       CACHE_TAGS.UNITS
     );
@@ -410,6 +413,7 @@ export const kpiDefinitionService = {
 
     invalidateCacheTags(
       CACHE_TAGS.KPI_DEFINITIONS,
+      CACHE_TAGS.KPI_ENTRIES,
       CACHE_TAGS.SCORING_SCHEMES,
       CACHE_TAGS.UNITS
     );

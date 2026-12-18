@@ -81,6 +81,79 @@ function heatCellClass(status: ScorecardStatus): string {
   }
 }
 
+interface DepartmentTrendChartProps {
+  chartData: Array<Record<string, string | number | null>>;
+  deptSeriesMeta: Array<{ key: string; label: string }>;
+}
+
+const DepartmentTrendChart = React.memo(function DepartmentTrendChart({
+  chartData,
+  deptSeriesMeta,
+}: DepartmentTrendChartProps) {
+  return (
+    <div className="h-[310px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart
+          data={chartData}
+          margin={{ top: 8, right: 16, left: -10, bottom: 4 }}
+        >
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke="var(--border)"
+          />
+          <XAxis
+            dataKey="month"
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            domain={[70, 100]}
+            tickFormatter={(v) => `${v}%`}
+            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <Tooltip
+            formatter={(value) =>
+              typeof value === "number" ? `${value.toFixed(2)}%` : "-"
+            }
+            contentStyle={{
+              backgroundColor: "var(--popover)",
+              borderColor: "var(--border)",
+              borderRadius: "10px",
+              fontSize: "12px",
+              color: "var(--popover-foreground)",
+            }}
+            labelStyle={{
+              color: "var(--popover-foreground)",
+              fontWeight: 600,
+              marginBottom: "4px",
+            }}
+            itemStyle={{ fontSize: "12px" }}
+          />
+          <Legend wrapperStyle={{ fontSize: "11.5px", paddingTop: "8px" }} />
+          {deptSeriesMeta.map((group, idx) => (
+            <Line
+              key={group.key}
+              type="monotone"
+              dataKey={group.key}
+              name={group.label}
+              stroke={DEPT_PALETTE[idx % DEPT_PALETTE.length]}
+              strokeWidth={2.2}
+              dot={{ r: 2.5 }}
+              activeDot={{ r: 4.5 }}
+              connectNulls
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+});
+
 export function TrendHeatmapWorkspace({
   dataset,
   canManageKpi = false,
@@ -88,6 +161,7 @@ export function TrendHeatmapWorkspace({
 }: TrendHeatmapWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const [isYearPending, startYearTransition] = React.useTransition();
 
   const [levelFilter, setLevelFilter] = React.useState<
     "ALL" | "L1" | "L2" | "SUPPORTING"
@@ -96,6 +170,7 @@ export function TrendHeatmapWorkspace({
     dataset.latestPeriodKey
   );
   const [search, setSearch] = React.useState("");
+  const deferredSearch = React.useDeferredValue(search);
   const [activeKpi, setActiveKpi] = React.useState<PerformanceKpiRow | null>(
     null
   );
@@ -161,7 +236,7 @@ export function TrendHeatmapWorkspace({
   }, [visiblePeriods, deptSeriesMeta]);
 
   const filteredHeatmapKpis = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return levelKpis.filter((k) => {
       if (!q) return true;
       return (
@@ -171,7 +246,7 @@ export function TrendHeatmapWorkspace({
         k.scope.toLowerCase().includes(q)
       );
     });
-  }, [levelKpis, search]);
+  }, [levelKpis, deferredSearch]);
 
   const heatmapPagination = usePagination(filteredHeatmapKpis, 10);
 
@@ -220,9 +295,12 @@ export function TrendHeatmapWorkspace({
           {dataset.availableYears.length > 1 && (
             <Select
               value={String(dataset.year)}
+              disabled={isYearPending}
               onValueChange={(v) => {
                 if (v && Number(v) !== dataset.year) {
-                  router.push(`${pathname}?year=${v}`);
+                  startYearTransition(() => {
+                    router.push(`${pathname}?year=${v}`);
+                  });
                 }
               }}
             >
@@ -349,67 +427,10 @@ export function TrendHeatmapWorkspace({
             )}
           </div>
         ) : (
-          <div className="h-[310px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={chartData}
-                margin={{ top: 8, right: 16, left: -10, bottom: 4 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="var(--border)"
-                />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  domain={[70, 100]}
-                  tickFormatter={(v) => `${v}%`}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  formatter={(value) =>
-                    typeof value === "number" ? `${value.toFixed(2)}%` : "-"
-                  }
-                  contentStyle={{
-                    backgroundColor: "var(--popover)",
-                    borderColor: "var(--border)",
-                    borderRadius: "10px",
-                    fontSize: "12px",
-                    color: "var(--popover-foreground)",
-                  }}
-                  labelStyle={{
-                    color: "var(--popover-foreground)",
-                    fontWeight: 600,
-                    marginBottom: "4px",
-                  }}
-                  itemStyle={{ fontSize: "12px" }}
-                />
-                <Legend
-                  wrapperStyle={{ fontSize: "11.5px", paddingTop: "8px" }}
-                />
-                {deptSeriesMeta.map((group, idx) => (
-                  <Line
-                    key={group.key}
-                    type="monotone"
-                    dataKey={group.key}
-                    name={group.label}
-                    stroke={DEPT_PALETTE[idx % DEPT_PALETTE.length]}
-                    strokeWidth={2.2}
-                    dot={{ r: 2.5 }}
-                    activeDot={{ r: 4.5 }}
-                    connectNulls
-                  />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <DepartmentTrendChart
+            chartData={chartData}
+            deptSeriesMeta={deptSeriesMeta}
+          />
         )}
       </div>
 

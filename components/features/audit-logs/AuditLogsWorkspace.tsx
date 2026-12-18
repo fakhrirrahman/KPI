@@ -89,24 +89,61 @@ export function AuditLogsWorkspace({
   const [action, setAction] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [selectedLog, setSelectedLog] = React.useState<AuditLogDto | null>(null);
+  const abortRef = React.useRef<AbortController | null>(null);
+  const cacheRef = React.useRef<
+    Map<string, { items: AuditLogDto[]; pagination: PaginationMeta }>
+  >(
+    new Map([
+      [
+        `page=${initialPagination.page}&pageSize=${initialPagination.pageSize}`,
+        { items: initialLogs, pagination: initialPagination },
+      ],
+    ])
+  );
 
-  async function loadLogs(next: {
-    periodId: string;
-    entityType: string;
-    action: string;
-    page: number;
-    pageSize: number;
-  }) {
+  React.useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  async function loadLogs(
+    next: {
+      periodId: string;
+      entityType: string;
+      action: string;
+      page: number;
+      pageSize: number;
+    },
+    force = false
+  ) {
+    const qs = new URLSearchParams();
+    qs.set("page", String(next.page));
+    qs.set("pageSize", String(next.pageSize));
+    if (next.periodId) qs.set("periodId", next.periodId);
+    if (next.entityType) qs.set("entityType", next.entityType);
+    if (next.action) qs.set("action", next.action);
+
+    const cacheKey = qs.toString();
+    if (!force) {
+      const cached = cacheRef.current.get(cacheKey);
+      if (cached) {
+        abortRef.current?.abort();
+        setLogs(cached.items);
+        setPagination(cached.pagination);
+        return;
+      }
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
-      const qs = new URLSearchParams();
-      qs.set("page", String(next.page));
-      qs.set("pageSize", String(next.pageSize));
-      if (next.periodId) qs.set("periodId", next.periodId);
-      if (next.entityType) qs.set("entityType", next.entityType);
-      if (next.action) qs.set("action", next.action);
-
-      const res = await fetch(`/api/audit-logs?${qs.toString()}`);
+      const res = await fetch(`/api/audit-logs?${cacheKey}`, {
+        signal: controller.signal,
+      });
       const json = (await res.json()) as {
         ok: boolean;
         data?: AuditLogDto[];
@@ -116,11 +153,19 @@ export function AuditLogsWorkspace({
       if (!res.ok || !json.ok || !json.data) {
         throw new Error(json.error?.message || "Gagal memuat audit log.");
       }
+      const nextPagination = json.meta?.pagination ?? pagination;
+      cacheRef.current.set(cacheKey, {
+        items: json.data,
+        pagination: nextPagination,
+      });
       setLogs(json.data);
       if (json.meta?.pagination) {
         setPagination(json.meta.pagination);
       }
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       toast.add({
         title: "Gagal memuat audit log",
         description:
@@ -128,7 +173,9 @@ export function AuditLogsWorkspace({
         type: "error",
       });
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }
 
@@ -171,15 +218,19 @@ export function AuditLogsWorkspace({
         <Button
           variant="outline"
           size="sm"
-          onClick={() =>
-            void loadLogs({
-              periodId,
-              entityType,
-              action,
-              page: pagination.page,
-              pageSize: pagination.pageSize,
-            })
-          }
+          onClick={() => {
+            cacheRef.current.clear();
+            void loadLogs(
+              {
+                periodId,
+                entityType,
+                action,
+                page: pagination.page,
+                pageSize: pagination.pageSize,
+              },
+              true
+            );
+          }}
           disabled={loading}
         >
           <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />

@@ -7,6 +7,7 @@ export const CACHE_TAGS = {
   PERIODS: "periods",
   SCORING_SCHEMES: "scoring-schemes",
   KPI_DEFINITIONS: "kpi-definitions",
+  KPI_ENTRIES: "kpi-entries",
   PERSONNEL: "personnel",
 } as const;
 

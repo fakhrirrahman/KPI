@@ -10,6 +10,7 @@ import {
   type ScoringSchemeRule,
 } from "@/lib/kpi/scoring";
 import { seedRoleAccounts } from "./seed-accounts-lib";
+import { seedY2KpiEntries } from "./seed-y2-entries-lib";
 import {
   Y2_KPI_DEFINITIONS,
   Y2_SCORING_SCHEMES,
@@ -566,7 +567,7 @@ async function seedKpiDefinitions(
   }
 
   console.log(
-    `KpiDefinitions ready: ${Y2_KPI_DEFINITIONS.length} total (${createdDefs} created, ${updatedDefs} synced). KpiEntry tetap kosong untuk input aktual.`
+    `KpiDefinitions ready: ${Y2_KPI_DEFINITIONS.length} total (${createdDefs} created, ${updatedDefs} synced).`
   );
 }
 
@@ -589,7 +590,14 @@ async function main() {
     const schemeByCode = await seedScoringSchemes();
     await seedKpiDefinitions(unitIdByCode, schemeByCode);
 
-    console.log("Database seeding (Y2 NSOC Master Data) completed successfully.");
+    const entriesResult = await seedY2KpiEntries();
+    console.log(
+      `Y2 KPI Entries ready (Aug 2025 - Jul 2026): ${entriesResult.total} total (${entriesResult.created} created, ${entriesResult.updated} updated, ${entriesResult.unchanged} unchanged, ${entriesResult.skipped} skipped).`
+    );
+
+    console.log(
+      "Database seeding (Y2 NSOC Master Data + Actual Realizations) completed successfully."
+    );
   } finally {
     await db.close();
   }

@@ -37,7 +37,7 @@ Aplikasi full-stack berbasis **Next.js 16 (App Router)**, **React 19**, **TypeSc
 
    ```bash
    bun run db:migrate         # Terapkan seluruh migration di migrations/ ke PostgreSQL
-   bun run db:seed            # Seed Master Data (Roles, Permissions, Users, Units, Periods, Master Scoring & KPI)
+   bun run db:seed            # Seed Master Data + 1.110 realisasi KPI Y2 (Agu 2025 - Jul 2026)
    bun dev                    # Jalankan development server di http://localhost:3000
    ```
 
@@ -53,8 +53,9 @@ bun run db:migrate:plan -- --name <nama-perubahan>   # Buat paket migration baru
 bun run db:migrate                                   # Terapkan migration pending ke PostgreSQL
 bun run db:migrate:status                            # Cek status migration terhadap database
 bun run db:migrate:log                               # Lihat riwayat migration yang sudah dijalankan
-bun run db:seed                                      # Jalankan seeder Master Data (idempotent, tanpa KpiEntry buatan)
+bun run db:seed                                      # Jalankan seeder lengkap (Master Data + 4 akun + 1.110 realisasi KPI Y2, idempotent)
 bun run db:seed:accounts                             # Sinkronkan 4 akun default (1 per role: superadmin, admin, leader, stakeholder)
+bun run db:seed:entries                              # Sinkronkan 1.110 realisasi KPI Y2 (Agu 2025 - Jul 2026) secara terpisah
 bunx --bun shadcn@latest add <component>             # Tambah komponen shadcn/ui ke components/ui/
 ```
 

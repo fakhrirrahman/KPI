@@ -218,11 +218,21 @@ export function DashboardWorkspace({
   );
   const [activeGroupTab, setActiveGroupTab] = React.useState<string>("all");
   const [unitSearch, setUnitSearch] = React.useState<string>("");
+  const deferredUnitSearch = React.useDeferredValue(unitSearch);
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [selectedWatchItem, setSelectedWatchItem] =
     React.useState<DashboardWatchlistItem | null>(null);
   const [wallboardOpen, setWallboardOpen] = React.useState(false);
+  const summaryCacheRef = React.useRef<Map<string, DashboardSummaryResponse>>(
+    new Map([
+      [
+        `startDate=${initialData.range.startDate}&endDate=${initialData.range.endDate}`,
+        initialData,
+      ],
+    ])
+  );
+  const abortRef = React.useRef<AbortController | null>(null);
   const isWallboardOpen =
     canOpenWallboard &&
     (wallboardOpen || searchParams.get("wallboard") === "1");
@@ -242,11 +252,36 @@ export function DashboardWorkspace({
     }
   }
 
-  async function fetchSummary(params: URLSearchParams) {
+  React.useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  async function fetchSummary(params: URLSearchParams, force = false) {
+    const cacheKey = params.toString();
+    if (!force) {
+      const cached = summaryCacheRef.current.get(cacheKey);
+      if (cached) {
+        abortRef.current?.abort();
+        setErrorMessage(null);
+        setData(cached);
+        setStartDate(cached.range.startDate);
+        setEndDate(cached.range.endDate);
+        return;
+      }
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const res = await fetch(`/api/dashboard/summary?${params.toString()}`);
+      const res = await fetch(`/api/dashboard/summary?${cacheKey}`, {
+        signal: controller.signal,
+      });
       const json = (await res.json()) as {
         ok: boolean;
         data?: DashboardSummaryResponse;
@@ -255,10 +290,18 @@ export function DashboardWorkspace({
       if (!res.ok || !json.ok || !json.data) {
         throw new Error(json.error?.message || "Gagal memuat ringkasan KPI.");
       }
+      summaryCacheRef.current.set(cacheKey, json.data);
+      summaryCacheRef.current.set(
+        `startDate=${json.data.range.startDate}&endDate=${json.data.range.endDate}`,
+        json.data
+      );
       setData(json.data);
       setStartDate(json.data.range.startDate);
       setEndDate(json.data.range.endDate);
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       const msg =
         error instanceof Error ? error.message : "Gagal memuat ringkasan KPI.";
       setErrorMessage(msg);
@@ -268,7 +311,9 @@ export function DashboardWorkspace({
         type: "error",
       });
     } finally {
-      setIsLoading(false);
+      if (abortRef.current === controller) {
+        setIsLoading(false);
+      }
     }
   }
 
@@ -283,9 +328,24 @@ export function DashboardWorkspace({
     void fetchSummary(params);
   }
 
-  function handlePeriodSelect(value: string) {
+  function handlePeriodSelect(value: string, targetYear?: number) {
     setSelectedPeriodId(value);
     if (value === "range") {
+      const yr = targetYear ?? selectedYear;
+      const yearPeriods = data.availablePeriods
+        .filter((p) => p.year === yr)
+        .sort((a, b) => a.month - b.month);
+      if (yearPeriods.length > 0) {
+        const first = yearPeriods[0]!;
+        const last = yearPeriods[yearPeriods.length - 1]!;
+        const nextStart = `${first.year}-${String(first.month).padStart(2, "0")}-01`;
+        const lastDay = new Date(
+          Date.UTC(last.year, last.month, 0)
+        ).getUTCDate();
+        const nextEnd = `${last.year}-${String(last.month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+        handleRangeChange(nextStart, nextEnd);
+        return;
+      }
       void fetchSummary(new URLSearchParams());
       return;
     }
@@ -294,10 +354,14 @@ export function DashboardWorkspace({
   }
 
   function handleRefresh() {
+    summaryCacheRef.current.clear();
     if (selectedPeriodId !== "range") {
-      void fetchSummary(new URLSearchParams({ periodId: selectedPeriodId }));
+      void fetchSummary(
+        new URLSearchParams({ periodId: selectedPeriodId }),
+        true
+      );
     } else {
-      void fetchSummary(new URLSearchParams({ startDate, endDate }));
+      void fetchSummary(new URLSearchParams({ startDate, endDate }), true);
     }
   }
 
@@ -333,7 +397,7 @@ export function DashboardWorkspace({
   );
 
   const visibleUnits = React.useMemo(() => {
-    const q = unitSearch.trim().toLowerCase();
+    const q = deferredUnitSearch.trim().toLowerCase();
     return allUnits.filter((u) => {
       if (
         activeGroupTab !== "all" &&
@@ -349,7 +413,7 @@ export function DashboardWorkspace({
         u.unitLevel.toLowerCase().includes(q)
       );
     });
-  }, [allUnits, activeGroupTab, unitSearch]);
+  }, [allUnits, activeGroupTab, deferredUnitSearch]);
 
   const unitTablePagination = usePagination(visibleUnits, 10);
 
@@ -491,6 +555,60 @@ export function DashboardWorkspace({
     }
   };
 
+  const availableYears = React.useMemo(
+    () =>
+      Array.from(new Set(availablePeriods.map((p) => p.year))).sort(
+        (a, b) => b - a
+      ),
+    [availablePeriods]
+  );
+
+  const activeYear = availableYears.includes(selectedYear)
+    ? selectedYear
+    : (availableYears[0] ?? selectedYear);
+
+  const yearPeriods = React.useMemo(
+    () =>
+      availablePeriods
+        .filter((p) => p.year === activeYear)
+        .sort((a, b) => a.month - b.month),
+    [availablePeriods, activeYear]
+  );
+
+  const activeMonthObj = React.useMemo(
+    () => availablePeriods.find((p) => String(p.id) === selectedPeriodId),
+    [availablePeriods, selectedPeriodId]
+  );
+
+  function handleYearSelect(yrStr: string | null) {
+    if (!yrStr) return;
+    const nextYr = Number(yrStr);
+    setSelectedYear(nextYr);
+    const nextYearPeriods = availablePeriods
+      .filter((p) => p.year === nextYr)
+      .sort((a, b) => a.month - b.month);
+    if (nextYearPeriods.length === 0) return;
+
+    if (selectedPeriodId === "range") {
+      const first = nextYearPeriods[0]!;
+      const last = nextYearPeriods[nextYearPeriods.length - 1]!;
+      const nextStart = `${first.year}-${String(first.month).padStart(2, "0")}-01`;
+      const lastDay = new Date(
+        Date.UTC(last.year, last.month, 0)
+      ).getUTCDate();
+      const nextEnd = `${last.year}-${String(last.month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+      handleRangeChange(nextStart, nextEnd);
+    } else {
+      const cur = availablePeriods.find(
+        (p) => String(p.id) === selectedPeriodId
+      );
+      const matched =
+        nextYearPeriods.find((p) => p.month === cur?.month) ??
+        nextYearPeriods[0]!;
+      handlePeriodSelect(String(matched.id));
+    }
+  }
+
   return (
     <div className="flex flex-col gap-[18px]">
       {/* Period & Filter Control Strip */}
@@ -526,107 +644,62 @@ export function DashboardWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {availablePeriods.length > 0 && (() => {
-            const years = Array.from(
-              new Set(availablePeriods.map((p) => p.year))
-            ).sort((a, b) => b - a);
-            const activeYear = years.includes(selectedYear)
-              ? selectedYear
-              : (years[0] ?? selectedYear);
-            const yearPeriods = availablePeriods
-              .filter((p) => p.year === activeYear)
-              .sort((a, b) => a.month - b.month);
-
-            const handleYearSelect = (yrStr: string | null) => {
-              if (!yrStr) return;
-              const nextYr = Number(yrStr);
-              setSelectedYear(nextYr);
-              const nextYearPeriods = availablePeriods
-                .filter((p) => p.year === nextYr)
-                .sort((a, b) => a.month - b.month);
-              if (nextYearPeriods.length === 0) return;
-
-              if (selectedPeriodId === "range") {
-                const first = nextYearPeriods[0]!;
-                const last = nextYearPeriods[nextYearPeriods.length - 1]!;
-                const nextStart = `${first.year}-${String(first.month).padStart(2, "0")}-01`;
-                const lastDay = new Date(
-                  Date.UTC(last.year, last.month, 0)
-                ).getUTCDate();
-                const nextEnd = `${last.year}-${String(last.month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-                void handleRangeChange(nextStart, nextEnd);
-              } else {
-                const cur = availablePeriods.find(
-                  (p) => String(p.id) === selectedPeriodId
-                );
-                const matched =
-                  nextYearPeriods.find((p) => p.month === cur?.month) ??
-                  nextYearPeriods[0]!;
-                handlePeriodSelect(String(matched.id));
-              }
-            };
-
-            const activeMonthObj = availablePeriods.find(
-              (p) => String(p.id) === selectedPeriodId
-            );
-
-            return (
-              <>
-                <Select
-                  value={String(activeYear)}
-                  onValueChange={handleYearSelect}
-                  disabled={isLoading}
+          {availablePeriods.length > 0 && (
+            <>
+              <Select
+                value={String(activeYear)}
+                onValueChange={handleYearSelect}
+                disabled={isLoading}
+              >
+                <SelectTrigger
+                  aria-label="Pilih tahun dashboard"
+                  className="h-10 w-24 rounded-[10px] border-border bg-card font-mono text-xs font-medium hover:border-primary"
                 >
-                  <SelectTrigger
-                    aria-label="Pilih tahun dashboard"
-                    className="h-10 w-24 rounded-[10px] border-border bg-card font-mono text-xs font-medium hover:border-primary"
-                  >
-                    <SelectValue>{activeYear}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    {years.map((yr) => (
-                      <SelectItem key={yr} value={String(yr)}>
-                        {yr}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Select
-                  value={selectedPeriodId}
-                  onValueChange={(v) => {
-                    if (v) handlePeriodSelect(v);
-                  }}
-                  disabled={isLoading}
-                >
-                  <SelectTrigger
-                    id="dashboard-period-select"
-                    aria-label="Pilih bulan atau rentang"
-                    className="h-10 min-w-[160px] rounded-[10px] border-border bg-card text-xs font-medium hover:border-primary"
-                  >
-                    <SelectValue>
-                      {selectedPeriodId === "range"
-                        ? `Setahun (${activeYear})`
-                        : activeMonthObj
-                          ? (MONTH_NAMES_ID[activeMonthObj.month - 1] ??
-                            activeMonthObj.label)
-                          : `Setahun (${activeYear})`}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    <SelectItem value="range">
-                      Setahun ({activeYear})
+                  <SelectValue>{activeYear}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {availableYears.map((yr) => (
+                    <SelectItem key={yr} value={String(yr)}>
+                      {yr}
                     </SelectItem>
-                    {yearPeriods.map((p) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {MONTH_NAMES_ID[p.month - 1] ?? p.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </>
-            );
-          })()}
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={selectedPeriodId}
+                onValueChange={(v) => {
+                  if (v) handlePeriodSelect(v, activeYear);
+                }}
+                disabled={isLoading}
+              >
+                <SelectTrigger
+                  id="dashboard-period-select"
+                  aria-label="Pilih bulan atau rentang"
+                  className="h-10 min-w-[160px] rounded-[10px] border-border bg-card text-xs font-medium hover:border-primary"
+                >
+                  <SelectValue>
+                    {selectedPeriodId === "range"
+                      ? `Setahun (${activeYear})`
+                      : activeMonthObj
+                        ? (MONTH_NAMES_ID[activeMonthObj.month - 1] ??
+                          activeMonthObj.label)
+                        : `Setahun (${activeYear})`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="range">
+                    Setahun ({activeYear})
+                  </SelectItem>
+                  {yearPeriods.map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)}>
+                      {MONTH_NAMES_ID[p.month - 1] ?? p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
 
           <DashboardDateRangeFilter
             startDate={startDate}

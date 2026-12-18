@@ -1,7 +1,7 @@
 # PRD — NSOC PULSE (KPI, SLA & People Coaching Control Center)
 
 > **Dokumen Sumber Kebenaran Produk (Single Source of Truth)**  
-> Versi: `2.0` · Terakhir diperbarui: `2026-12-17`  
+> Versi: `2.1` · Terakhir diperbarui: `2026-12-18`  
 > Notion Project Home: https://app.notion.com/p/439b89b80ab781aa8debffdaaa1a672a?pvs=204  
 > Target: Referensi permanen untuk tim produk, developer, dan AI coding agent agar tidak perlu memindai ulang seluruh codebase pada setiap sesi.
 
@@ -33,7 +33,7 @@
 
 ## 3. Struktur Organisasi & Master Data Resmi (Sheet Excel Y2)
 
-Seluruh master data di-seed secara idempoten melalui `prisma/seed.ts` & `prisma/seed-y2-data.ts` (mengacu 100% pada sheet `Y2 (Agustus 2025 - July 2026)`). Tabel `KpiEntry`, `Personnel`, dan `CoachingCase` sengaja dibiarkan kosong saat seed agar diisi data riil.
+Seluruh master data **dan** realisasi bulanan resmi periode Y2 di-seed secara idempoten melalui `prisma/seed.ts`, `prisma/seed-y2-data.ts`, `prisma/seed-y2-entries-data.ts`, dan `prisma/seed-y2-entries-lib.ts` (mengacu 100% pada sheet `Y2 (Agustus 2025 - July 2026)` — **1.110 entri `KpiEntry`** terverifikasi untuk seluruh unit standar Agu 2025–Jul 2026 dan unit FBB Mei–Jul 2026; dapat dijalankan ulang terpisah via `bun run db:seed:entries`). Tabel `Personnel` dan `CoachingCase` sengaja dibiarkan kosong saat seed agar diisi data SDM riil.
 
 ### 3.1 Grup Unit (5 Grup)
 | Kode | Nama | Masuk Total Skor NSOC (`inTotalScore`) |

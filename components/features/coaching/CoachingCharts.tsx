@@ -18,7 +18,9 @@ interface CoachingChartsProps {
   data: CoachingTrendPoint[];
 }
 
-export function CoachingCharts({ data }: CoachingChartsProps) {
+export const CoachingCharts = React.memo(function CoachingCharts({
+  data,
+}: CoachingChartsProps) {
   if (data.length === 0) {
     return (
       <div className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">
@@ -90,6 +92,7 @@ export function CoachingCharts({ data }: CoachingChartsProps) {
             fill="#3B82F6"
             radius={[0, 0, 0, 0]}
             maxBarSize={26}
+            isAnimationActive={false}
           />
           <Bar
             yAxisId="left"
@@ -98,6 +101,7 @@ export function CoachingCharts({ data }: CoachingChartsProps) {
             stackId="cases"
             fill="#8B5CF6"
             maxBarSize={26}
+            isAnimationActive={false}
           />
           <Bar
             yAxisId="left"
@@ -106,6 +110,7 @@ export function CoachingCharts({ data }: CoachingChartsProps) {
             stackId="cases"
             fill="#F59E0B"
             maxBarSize={26}
+            isAnimationActive={false}
           />
           <Bar
             yAxisId="left"
@@ -115,6 +120,7 @@ export function CoachingCharts({ data }: CoachingChartsProps) {
             fill="#E4002B"
             radius={[4, 4, 0, 0]}
             maxBarSize={26}
+            isAnimationActive={false}
           />
           <Line
             yAxisId="right"
@@ -125,9 +131,10 @@ export function CoachingCharts({ data }: CoachingChartsProps) {
             strokeWidth={2.5}
             dot={{ r: 3.5, fill: "#10B981" }}
             connectNulls
+            isAnimationActive={false}
           />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
-}
+});

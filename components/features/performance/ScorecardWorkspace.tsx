@@ -234,6 +234,7 @@ export function ScorecardWorkspace({
 }: ScorecardWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const [isYearPending, startYearTransition] = React.useTransition();
 
   const levelKpis = React.useMemo(
     () =>
@@ -255,6 +256,7 @@ export function ScorecardWorkspace({
     dataset.latestPeriodKey
   );
   const [search, setSearch] = React.useState("");
+  const deferredSearch = React.useDeferredValue(search);
   const [deptFilter, setDeptFilter] = React.useState("all");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [activeKpi, setActiveKpi] = React.useState<PerformanceKpiRow | null>(
@@ -317,7 +319,7 @@ export function ScorecardWorkspace({
   }, [levelKpis, selectedPeriodKey, periodKeys]);
 
   const filteredRows = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return levelKpis
       .map((kpi) => {
         const state = computeRowState(kpi, selectedPeriodKey, periodKeys);
@@ -339,7 +341,14 @@ export function ScorecardWorkspace({
         }
         return true;
       });
-  }, [levelKpis, selectedPeriodKey, periodKeys, deptFilter, statusFilter, search]);
+  }, [
+    levelKpis,
+    selectedPeriodKey,
+    periodKeys,
+    deptFilter,
+    statusFilter,
+    deferredSearch,
+  ]);
 
   const rowPagination = usePagination(filteredRows, 10);
 
@@ -455,9 +464,12 @@ export function ScorecardWorkspace({
           {dataset.availableYears.length > 1 && (
             <Select
               value={String(dataset.year)}
+              disabled={isYearPending}
               onValueChange={(v) => {
                 if (v && Number(v) !== dataset.year) {
-                  router.push(`${pathname}?year=${v}`);
+                  startYearTransition(() => {
+                    router.push(`${pathname}?year=${v}`);
+                  });
                 }
               }}
             >
