@@ -93,10 +93,10 @@ Terdapat **31 permissions** dan **4 system roles** (`lib/auth/permissions.ts`):
 |---|---|---|---|
 | **Super Admin** (`superadmin`) | Semua unit & seluruh sistem | Semua 31 permission | Semua menu |
 | **Admin** (`admin`) | Semua unit | Users (read/create/update), Roles (read), Units (read/manage), Periods (read/manage), Master KPI & Scoring (read/manage), KPI Entry (read/create/update/check/delete), Audit Log (read), Reports (read/export), Settings (read/update), Personnel & Coaching (read/manage/create/nc_create/approve/commit) | Semua menu (tanpa hapus user & kelola role) |
-| **Leader** (`leader`) | Hanya unit yang ditetapkan (`allowedUnitIds`) | KPI Entry (read/create/update), Personnel (read/manage), Coaching (read/create/nc_create/approve/commit) | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
+| **Leader** (`leader`) | Hanya unit yang ditetapkan (`allowedUnitIds`) | KPI Entry (read/create/update), Personnel (read/manage), Coaching (read/create/nc_create/approve/commit) | Ringkasan Eksekutif, KPI Scorecard L1/L2 (sesuai level unitnya), Trend & Heatmap, Input KPI, Pembinaan SDM |
 | **Stakeholder** (`stakeholder`) | Semua unit (`hasAllUnitsAccess`) | `reports:read`, `personnel:read`, `coaching:read` (read-only) | Ringkasan Eksekutif, Wallboard, KPI Scorecard L1, KPI Scorecard L2, Trend & Heatmap, Pembinaan SDM (tanpa export/input/ubah) |
 
-- **Kredensial Seed Default**: `superadmin`, `admin`, `stakeholder`, serta 17 akun `leader` (`unit.<kode_unit_kecil>` untuk tiap unit Y2) dengan password dari `SEED_SUPERADMIN_PASSWORD` di `.env` (fallback `ChangeMe123!`).
+- **Kredensial Seed Default (4 akun, 1 per role)**: `superadmin@kpi.local` (`superadmin`), `admin@kpi.local` (`admin`), `leader@kpi.local` (`leader`, default unit `L1_NIM`, grup/unit dapat diatur oleh Admin di `/users`), dan `stakeholder@kpi.local` (`stakeholder`) dengan password dari `SEED_ACCOUNT_PASSWORD` / `SEED_SUPERADMIN_PASSWORD` di `.env` (fallback `ChangeMe123!`).
 
 ---
 

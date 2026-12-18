@@ -109,7 +109,7 @@ interface DbDefinitionRow {
   scoringCriteria: string | null;
   sortOrder: number;
   isActive: boolean;
-  unit?: { id: number; name: string; level: string } | null;
+  unit?: { id: number; code: string; name: string; level: string } | null;
   scoringScheme?: {
     valueType: string;
     direction: string;
@@ -209,6 +209,7 @@ export const performanceService = {
       entryMap.set(`${e.kpiDefinitionId}:${pItem.key}`, e);
     }
 
+    const unitCodeById = new Map(rawUnits.map((u) => [u.id, u.code]));
     const scopedDefs = definitions
       .filter((d) => d.isActive)
       .filter((d) =>
@@ -293,6 +294,7 @@ export const performanceService = {
             : def.unit?.level === "SUPPORTING"
               ? "SUPPORTING"
               : "L2",
+        unitCode: def.unit?.code ?? unitCodeById.get(def.unitId) ?? "",
         dept: def.unit?.name ?? `Unit #${def.unitId}`,
         service: def.service,
         scope: def.scope,

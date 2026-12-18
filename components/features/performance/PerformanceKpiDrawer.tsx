@@ -1,11 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  Activity,
-  Lightbulb,
-  X,
-} from "lucide-react";
+import { X } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -153,31 +149,6 @@ export function PerformanceKpiDrawer({
     if (kpi.unitType === "hr") return `${next.toFixed(2)} jam`;
     return `${Math.round(next)} item`;
   })();
-
-  const analysisText =
-    activeStatus === "ok"
-      ? `Pada periode ${activePeriodLabel}, KPI ${kpi.id} mencapai target dengan realisasi ${activeActualDisplay} (target ${kpi.target}). Tingkat konsistensi tahunan (hit rate) berada di ${hitRate ?? 0}% dari ${measured.length} bulan terukur.`
-      : activeStatus === "warn"
-        ? `Pada periode ${activePeriodLabel}, KPI ${kpi.id} berada di bawah target dengan realisasi ${activeActualDisplay} dibanding target ${kpi.target}. Perlu evaluasi operasional pada unit ${kpi.dept} agar kembali ke zona tercapai bulan berikutnya.`
-        : activeStatus === "bad"
-          ? `Pada periode ${activePeriodLabel}, KPI ${kpi.id} belum mencapai target (${activeActualDisplay} vs ${kpi.target}). Diperlukan tindakan perbaikan prioritas tinggi dan pemantauan harian oleh koordinator ${kpi.dept}.`
-          : `Belum tersedia data realisasi untuk ${kpi.id} pada periode ${activePeriodLabel}. Pastikan tim ${kpi.dept} melengkapi pengisian di menu Input KPI.`;
-
-  const recommendations =
-    activeStatus === "ok"
-      ? [
-          `Pertahankan SOP pemantauan dan handover shift pada unit ${kpi.dept}.`,
-          `Dokumentasikan praktik terbaik ke knowledge base tim untuk menjaga hit rate >= 95%.`,
-        ]
-      : activeStatus === "na"
-        ? [
-            `Konfirmasi ketersediaan sumber data (${kpi.sourceData}) pada tim ${kpi.dept}.`,
-            `Lengkapi input realisasi bulanan sebelum periode pelaporan dikunci.`,
-          ]
-        : [
-            `Lakukan tinjauan akar masalah (RCA) atas deviasi realisasi pada sumber data ${kpi.sourceData}.`,
-            `Tetapkan rencana perbaikan bersama supervisor ${kpi.dept} dan pantau tren harian menuju target ${kpi.target}.`,
-          ];
 
   return (
     <div
@@ -408,30 +379,6 @@ export function PerformanceKpiDrawer({
                 )}
               </ResponsiveContainer>
             </div>
-          </div>
-
-          {/* Analysis */}
-          <div className="pulse-card p-4">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <Activity aria-hidden="true" className="size-4 text-[var(--pulse-red-text)]" />
-              Analisis Kinerja
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {analysisText}
-            </p>
-          </div>
-
-          {/* Recommendation */}
-          <div className="pulse-card p-4">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <Lightbulb aria-hidden="true" className="size-4 text-[var(--pulse-warn-text)]" />
-              Rekomendasi Tindak Lanjut
-            </h3>
-            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-muted-foreground">
-              {recommendations.map((rec, idx) => (
-                <li key={idx}>{rec}</li>
-              ))}
-            </ul>
           </div>
 
           {/* Definition meta */}

@@ -1,3 +1,14 @@
+export type ScorecardLevel = "L1" | "L2";
+
+export function resolveUnitScorecardLevel(unit: {
+  level: string;
+  code: string;
+}): ScorecardLevel {
+  if (unit.level === "L1") return "L1";
+  if (unit.level === "L2") return "L2";
+  return unit.code.toUpperCase().startsWith("L2") ? "L2" : "L1";
+}
+
 export const SUPERADMIN_ROLE_CODE = "superadmin" as const;
 
 export const DEFAULT_ROLE_CODES = {

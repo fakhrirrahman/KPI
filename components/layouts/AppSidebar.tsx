@@ -22,7 +22,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layouts/BrandLogo";
-import { PERMISSIONS, type PermissionCode } from "@/lib/auth/permissions";
+import {
+  PERMISSIONS,
+  type PermissionCode,
+  type ScorecardLevel,
+} from "@/lib/auth/permissions";
 import {
   Sidebar,
   SidebarContent,
@@ -45,6 +49,7 @@ interface NavItem {
   icon: LucideIcon;
   permission?: PermissionCode;
   anyPermissions?: readonly PermissionCode[];
+  scorecardLevel?: ScorecardLevel;
   action?: "wallboard";
 }
 
@@ -78,13 +83,13 @@ const navGroups: NavGroup[] = [
         title: "KPI Scorecard L1",
         href: "/performance/l1",
         icon: Layers,
-        permission: PERMISSIONS.REPORTS_READ,
+        scorecardLevel: "L1",
       },
       {
         title: "KPI Scorecard L2",
         href: "/performance/l2",
         icon: Layers2,
-        permission: PERMISSIONS.REPORTS_READ,
+        scorecardLevel: "L2",
       },
       {
         title: "Trend & Heatmap",
@@ -179,6 +184,7 @@ const navGroups: NavGroup[] = [
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   permissions?: readonly string[];
   isSuperadmin?: boolean;
+  scorecardLevels?: readonly ScorecardLevel[];
   userName?: string;
   userRoleLabel?: string;
 }
@@ -196,6 +202,7 @@ function getInitials(name: string): string {
 export function AppSidebar({
   permissions = [],
   isSuperadmin = false,
+  scorecardLevels = [],
   userName = "Pengguna",
   userRoleLabel = "Operator",
   ...props
@@ -210,6 +217,9 @@ export function AppSidebar({
       ...group,
       items: group.items.filter((item) => {
         if (isSuperadmin) return true;
+        if (item.scorecardLevel) {
+          return scorecardLevels.includes(item.scorecardLevel);
+        }
         if (item.anyPermissions && item.anyPermissions.length > 0) {
           return item.anyPermissions.some((code) => permissions.includes(code));
         }

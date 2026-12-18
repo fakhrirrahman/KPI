@@ -30,6 +30,7 @@ export interface KpiMonthlyPoint {
 export interface PerformanceKpiRow {
   id: string;
   level: "L1" | "L2" | "SUPPORTING";
+  unitCode: string;
   dept: string;
   service: string;
   scope: string;

@@ -208,7 +208,7 @@ export function EditUserDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Edit User, Role &amp; Unit Kerja</DialogTitle>
           <DialogDescription>
@@ -327,12 +327,12 @@ export function EditUserDialog({
             {showUnitPicker ? (
               <Field>
                 <FieldLabel>
-                  Unit Kerja yang Dipegang{" "}
+                  Grup &amp; Unit Kerja yang Dipegang{" "}
                   {hasUnitRole && !hasGlobalRole ? "(Wajib)" : "(Opsional)"}
                 </FieldLabel>
                 <p className="text-xs text-muted-foreground">
-                  Menentukan unit mana saja yang dapat dilihat dan diisi
-                  KPI-nya oleh pengguna ini.
+                  Centang nama grup untuk memilih seluruh unit di dalam grup
+                  tersebut sekaligus, atau pilih unit satu per satu.
                 </p>
                 <UnitCheckboxList
                   units={units}

@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { resolveUnitScorecardLevel } from "@/lib/auth/permissions";
 import { usePagination } from "@/hooks/use-pagination";
 
 interface ScorecardWorkspaceProps {
@@ -235,8 +236,14 @@ export function ScorecardWorkspace({
   const pathname = usePathname();
 
   const levelKpis = React.useMemo(
-    () => dataset.kpis.filter((k) => k.level === level),
-    [dataset.kpis, level]
+    () =>
+      dataset.kpis.filter((k) =>
+        dataset.canViewAllUnits
+          ? k.level === level
+          : resolveUnitScorecardLevel({ level: k.level, code: k.unitCode }) ===
+            level
+      ),
+    [dataset.canViewAllUnits, dataset.kpis, level]
   );
 
   const periodKeys = React.useMemo(
@@ -255,8 +262,14 @@ export function ScorecardWorkspace({
   );
 
   const levelUnits = React.useMemo(
-    () => dataset.units.filter((u) => u.level === level),
-    [dataset.units, level]
+    () =>
+      dataset.units.filter((u) =>
+        dataset.canViewAllUnits
+          ? u.level === level
+          : resolveUnitScorecardLevel({ level: u.level, code: u.code }) ===
+            level
+      ),
+    [dataset.canViewAllUnits, dataset.units, level]
   );
 
   const departments = React.useMemo(
@@ -425,6 +438,16 @@ export function ScorecardWorkspace({
               className="size-3.5 text-[var(--pulse-red-text)]"
             />
             Periode Bulanan: {selectedPeriodLabel}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+            Cakupan:{" "}
+            <strong className="text-foreground">
+              {dataset.canViewAllUnits
+                ? `Semua Unit ${level} (${levelUnits.length})`
+                : levelUnits.length > 0
+                  ? levelUnits.map((u) => u.name).join(", ")
+                  : "Unit Saya"}
+            </strong>
           </span>
         </div>
 

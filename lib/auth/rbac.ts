@@ -2,8 +2,11 @@ import { cache } from "react";
 import { cacheLife, cacheTag } from "next/cache";
 import {
   DEFAULT_ROLE_CODES,
+  PERMISSIONS,
+  resolveUnitScorecardLevel,
   SUPERADMIN_ROLE_CODE,
   type PermissionCode,
+  type ScorecardLevel,
 } from "@/lib/auth/permissions";
 import { getSession } from "@/lib/auth/session";
 import { CACHE_TAGS, userAccessTag } from "@/lib/cache/tags";
@@ -195,4 +198,25 @@ export function canAccessUnit(
 ): boolean {
   if (access.isSuperadmin || access.hasAllUnitsAccess) return true;
   return access.allowedUnitIds.includes(unitId);
+}
+
+export function getAccessibleScorecardLevels(
+  access: Pick<
+    UserAccess,
+    "isSuperadmin" | "permissions" | "unitAssignments"
+  >
+): ScorecardLevel[] {
+  if (access.isSuperadmin || hasPermission(access, PERMISSIONS.REPORTS_READ)) {
+    return ["L1", "L2"];
+  }
+  if (!hasPermission(access, PERMISSIONS.KPI_ENTRY_READ)) {
+    return [];
+  }
+
+  const levels = new Set<ScorecardLevel>();
+  for (const assignment of access.unitAssignments) {
+    if (!assignment.unit) continue;
+    levels.add(resolveUnitScorecardLevel(assignment.unit));
+  }
+  return (["L1", "L2"] as const).filter((lv) => levels.has(lv));
 }

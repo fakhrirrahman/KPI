@@ -21,6 +21,7 @@ export interface SeedAccountResult {
   total: number;
   created: number;
   updated: number;
+  removed: number;
   accounts: SeedAccountDef[];
 }
 
@@ -47,6 +48,8 @@ export function buildSeedAccountDefs(
     process.env.SEED_SUPERADMIN_NAME || "Super Admin"
   ).trim();
 
+  const defaultLeaderUnit = units[0] ?? null;
+
   return [
     {
       email: superadminEmail,
@@ -63,22 +66,19 @@ export function buildSeedAccountDefs(
       unitCode: null,
     },
     {
+      email: "leader@kpi.local",
+      username: "leader",
+      name: "Leader NSOC",
+      roleCode: DEFAULT_ROLE_CODES.LEADER,
+      unitCode: defaultLeaderUnit?.code ?? null,
+    },
+    {
       email: "stakeholder@kpi.local",
       username: "stakeholder",
       name: "Stakeholder NSOC",
       roleCode: DEFAULT_ROLE_CODES.STAKEHOLDER,
       unitCode: null,
     },
-    ...units.map((unit) => {
-      const slug = unit.code.toLowerCase();
-      return {
-        email: `unit.${slug}@kpi.local`,
-        username: `unit.${slug}`,
-        name: `Leader ${unit.name}`,
-        roleCode: DEFAULT_ROLE_CODES.LEADER,
-        unitCode: unit.code,
-      };
-    }),
   ];
 }
 
@@ -101,6 +101,8 @@ export async function seedRoleAccounts(
 
   let created = 0;
   let updated = 0;
+  let fallbackOwnerId: number | null = null;
+  let leaderUserId: number | null = null;
 
   for (const def of accounts) {
     const roleId = roleIdByCode.get(def.roleCode);
@@ -132,6 +134,7 @@ export async function seedRoleAccounts(
     }
 
     const existing = existingByEmail ?? existingByUsername;
+    let userId: number;
 
     if (existing) {
       await db.orm.public.User.where({ id: existing.id }).update({
@@ -141,35 +144,75 @@ export async function seedRoleAccounts(
         passwordHash,
         isActive: true,
       });
-      await db.orm.public.UserRole.where({ userId: existing.id }).delete();
-      await db.orm.public.UserRole.create({
+      // Pertahankan unit yang sudah diatur Admin untuk Leader jika sudah punya role assignment
+      const existingRoles = await db.orm.public.UserRole.where({
         userId: existing.id,
+      }).all();
+      const hasMatchingRole = existingRoles.some((ur) => ur.roleId === roleId);
+      if (def.roleCode !== DEFAULT_ROLE_CODES.LEADER || !hasMatchingRole) {
+        await db.orm.public.UserRole.where({ userId: existing.id }).delete();
+        await db.orm.public.UserRole.create({
+          userId: existing.id,
+          roleId,
+          unitId,
+        });
+      }
+      userId = existing.id;
+      updated++;
+    } else {
+      const createdUser = await db.orm.public.User.create({
+        email,
+        username: def.username,
+        name: def.name,
+        passwordHash,
+        isActive: true,
+      });
+      await db.orm.public.UserRole.create({
+        userId: createdUser.id,
         roleId,
         unitId,
       });
-      updated++;
+      userId = createdUser.id;
+      created++;
+    }
+
+    if (def.roleCode === DEFAULT_ROLE_CODES.SUPERADMIN) {
+      fallbackOwnerId = userId;
+    }
+    if (def.roleCode === DEFAULT_ROLE_CODES.LEADER) {
+      leaderUserId = userId;
+    }
+  }
+
+  // Bersihkan akun massal legacy (unit.*@kpi.local) agar tersisa tepat 4 akun default (1 per role)
+  const reassignToId = leaderUserId ?? fallbackOwnerId;
+  const allUsers = await db.orm.public.User.all();
+  let removed = 0;
+
+  for (const user of allUsers) {
+    const emailLower = user.email.toLowerCase();
+    if (!emailLower.startsWith("unit.") || !emailLower.endsWith("@kpi.local")) {
       continue;
     }
 
-    const createdUser = await db.orm.public.User.create({
-      email,
-      username: def.username,
-      name: def.name,
-      passwordHash,
-      isActive: true,
-    });
-    await db.orm.public.UserRole.create({
-      userId: createdUser.id,
-      roleId,
-      unitId,
-    });
-    created++;
+    if (reassignToId !== null) {
+      await db.orm.public.KpiEntry.where({ createdById: user.id }).update({
+        createdById: reassignToId,
+      });
+      await db.orm.public.CoachingCase.where({ createdById: user.id }).update({
+        createdById: reassignToId,
+      });
+    }
+
+    await db.orm.public.User.where({ id: user.id }).delete();
+    removed++;
   }
 
   return {
     total: accounts.length,
     created,
     updated,
+    removed,
     accounts,
   };
 }

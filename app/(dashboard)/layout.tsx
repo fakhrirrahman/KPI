@@ -5,7 +5,11 @@ import { AppSidebar } from "@/components/layouts/AppSidebar";
 import { DashboardTopbar } from "@/components/layouts/DashboardTopbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
+import {
+  getAccessibleScorecardLevels,
+  getCurrentUserAccess,
+  hasPermission,
+} from "@/lib/auth/rbac";
 
 async function AuthenticatedShell({
   children,
@@ -34,6 +38,7 @@ async function AuthenticatedShell({
       <AppSidebar
         permissions={access.permissions}
         isSuperadmin={access.isSuperadmin}
+        scorecardLevels={getAccessibleScorecardLevels(access)}
         userName={access.name ?? access.email}
         userRoleLabel={roleLabels}
       />

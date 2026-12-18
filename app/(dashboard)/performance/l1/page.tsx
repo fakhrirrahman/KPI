@@ -5,7 +5,11 @@ import { AccessDenied } from "@/components/features/auth/AccessDenied";
 import { ScorecardWorkspace } from "@/components/features/performance/ScorecardWorkspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
+import {
+  getAccessibleScorecardLevels,
+  getCurrentUserAccess,
+  hasPermission,
+} from "@/lib/auth/rbac";
 
 interface ScorecardPageProps {
   searchParams: Promise<{ year?: string }>;
@@ -20,7 +24,7 @@ async function ScorecardL1Content({ searchParams }: ScorecardPageProps) {
     redirect("/");
   }
 
-  if (!hasPermission(access, PERMISSIONS.REPORTS_READ)) {
+  if (!getAccessibleScorecardLevels(access).includes("L1")) {
     return <AccessDenied permission={PERMISSIONS.REPORTS_READ} />;
   }
 

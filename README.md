@@ -54,7 +54,7 @@ bun run db:migrate                                   # Terapkan migration pendin
 bun run db:migrate:status                            # Cek status migration terhadap database
 bun run db:migrate:log                               # Lihat riwayat migration yang sudah dijalankan
 bun run db:seed                                      # Jalankan seeder Master Data (idempotent, tanpa KpiEntry buatan)
-bun run db:seed:accounts                             # Sinkronkan akun 4 role (superadmin, admin, leader per unit, stakeholder)
+bun run db:seed:accounts                             # Sinkronkan 4 akun default (1 per role: superadmin, admin, leader, stakeholder)
 bunx --bun shadcn@latest add <component>             # Tambah komponen shadcn/ui ke components/ui/
 ```
 

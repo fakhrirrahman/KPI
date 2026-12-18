@@ -196,7 +196,7 @@ export function CreateUserDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Tambah User Baru</DialogTitle>
           <DialogDescription>
@@ -304,12 +304,12 @@ export function CreateUserDialog({
             {showUnitPicker ? (
               <Field>
                 <FieldLabel>
-                  Unit Kerja yang Dipegang{" "}
+                  Grup &amp; Unit Kerja yang Dipegang{" "}
                   {hasUnitRole && !hasGlobalRole ? "(Wajib)" : "(Opsional)"}
                 </FieldLabel>
                 <p className="text-xs text-muted-foreground">
-                  Saat user login, menu Input KPI, Scorecard, dan Dashboard akan
-                  otomatis menampilkan unit yang dicentang di bawah ini.
+                  Centang nama grup untuk memilih seluruh unit di dalam grup
+                  tersebut sekaligus, atau pilih unit satu per satu.
                 </p>
                 <UnitCheckboxList
                   units={units}

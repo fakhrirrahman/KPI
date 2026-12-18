@@ -583,7 +583,7 @@ async function main() {
       Y2_UNITS
     );
     console.log(
-      `Role accounts ready: ${accountResult.total} total (${accountResult.created} created, ${accountResult.updated} synced).`
+      `Role accounts ready: ${accountResult.total} total (${accountResult.created} created, ${accountResult.updated} synced, ${accountResult.removed} legacy removed).`
     );
     await seedPeriods();
     const schemeByCode = await seedScoringSchemes();

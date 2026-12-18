@@ -50,7 +50,7 @@ async function main() {
     );
 
     console.log(
-      `Akun role siap: ${result.total} total (${result.created} dibuat, ${result.updated} disinkronkan).`
+      `Akun role siap: ${result.total} total (${result.created} dibuat, ${result.updated} disinkronkan, ${result.removed} akun legacy dibersihkan).`
     );
     for (const account of result.accounts) {
       const unitLabel = account.unitCode
