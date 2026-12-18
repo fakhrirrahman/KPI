@@ -33,7 +33,7 @@ function filterPersonnelForActor<
   },
 >(rows: readonly T[], actor: UserAccess): T[] {
   const role = resolveCoachingRole(actor);
-  if (role === "admin" || role === "qc") {
+  if (role === "admin" || role === "qc" || role === "stakeholder") {
     return [...rows];
   }
   const actorNik = actor.nik?.trim();
@@ -42,7 +42,8 @@ function filterPersonnelForActor<
   if (role === "supervisor") {
     return rows.filter(
       (p) =>
-        (actorNik && p.supervisorNik === actorNik) ||
+        (actorNik &&
+          (p.supervisorNik === actorNik || p.teamLeaderNik === actorNik)) ||
         (hasScopedUnits && actor.allowedUnitIds.includes(p.unitId))
     );
   }
@@ -209,10 +210,11 @@ export const personnelService = {
     if (
       role === "supervisor" &&
       current.supervisorNik !== actor.nik &&
+      current.teamLeaderNik !== actor.nik &&
       !inUnitScope
     ) {
       throw new ForbiddenError(
-        "Supervisor hanya dapat mengubah anggota dalam area atau unit kerjanya."
+        "Leader hanya dapat mengubah anggota dalam unit kerja atau timnya."
       );
     }
     if (

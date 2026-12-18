@@ -1,10 +1,7 @@
 import { requireApiAuth } from "@/app/api/_http/auth";
-import { created, ok, parseJsonBody } from "@/app/api/_http/response";
+import { ok, parseJsonBody } from "@/app/api/_http/response";
 import type { ApiContext } from "@/app/api/_http/router";
-import {
-  loginPayloadSchema,
-  registerPayloadSchema,
-} from "@/app/api/auth/payload/auth.payload";
+import { loginPayloadSchema } from "@/app/api/auth/payload/auth.payload";
 import { authService } from "@/app/api/auth/service/auth.service";
 import {
   clearAuthCookieOnResponse,
@@ -16,13 +13,6 @@ export const authController = {
     const payload = await parseJsonBody(request, loginPayloadSchema);
     const result = await authService.login(payload);
     const response = ok(result, "Login berhasil.");
-    return setAuthCookieOnResponse(response, result.token);
-  },
-
-  async register({ request }: ApiContext) {
-    const payload = await parseJsonBody(request, registerPayloadSchema);
-    const result = await authService.register(payload);
-    const response = created(result, "Registrasi berhasil.");
     return setAuthCookieOnResponse(response, result.token);
   },
 

@@ -87,6 +87,7 @@ type CoachingTabKey =
 
 interface CoachingWorkspaceProps {
   initialData: CoachingWorkspaceData;
+  canExport?: boolean;
 }
 
 function statusChip(status: string) {
@@ -154,7 +155,10 @@ function parseCsvLine(line: string, delimiter: string): string[] {
   return result;
 }
 
-export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
+export function CoachingWorkspace({
+  initialData,
+  canExport = false,
+}: CoachingWorkspaceProps) {
   const [data, setData] = React.useState<CoachingWorkspaceData>(initialData);
 
   const availableTabs = React.useMemo<
@@ -180,8 +184,16 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
       roles: string[] | null;
       badge?: number;
     }> = [
-      { key: "people", label: "Data Anggota", roles: ["admin", "supervisor", "tl"] },
-      { key: "dash", label: "Dashboard SDM", roles: ["admin", "supervisor", "tl"] },
+      {
+        key: "people",
+        label: "Data Anggota",
+        roles: ["admin", "supervisor", "tl", "stakeholder"],
+      },
+      {
+        key: "dash",
+        label: "Dashboard SDM",
+        roles: ["admin", "supervisor", "tl", "stakeholder"],
+      },
       {
         key: "ext",
         label: "Temuan Eksternal",
@@ -194,7 +206,11 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
         roles: ["admin", "supervisor"],
         badge: nAppr > 0 ? nAppr : undefined,
       },
-      { key: "hist", label: "History Pembinaan", roles: ["admin", "supervisor", "tl"] },
+      {
+        key: "hist",
+        label: "History Pembinaan",
+        roles: ["admin", "supervisor", "tl", "stakeholder"],
+      },
       {
         key: "mine",
         label: "Pembinaan Saya",
@@ -222,6 +238,7 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
   const [activeTab, setActiveTab] = React.useState<CoachingTabKey>(() => {
     if (initialData.actorRole === "personel") return "mine";
     if (initialData.actorRole === "qc") return "ext";
+    if (initialData.actorRole === "stakeholder") return "dash";
     return initialData.personnel.length === 0 ? "people" : "dash";
   });
 
@@ -822,7 +839,9 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                 </p>
                 <p className="max-w-md text-xs text-muted-foreground">
                   {data.personnel.length === 0
-                    ? "Klik tombol Tambah Anggota di atas untuk memasukkan personel satu per satu, atau gunakan Template CSV dan Import CSV untuk input banyak anggota sekaligus."
+                    ? data.canManagePersonnel
+                      ? "Klik tombol Tambah Anggota di atas untuk memasukkan personel satu per satu, atau gunakan Template CSV dan Import CSV untuk input banyak anggota sekaligus."
+                      : "Belum ada data anggota yang terdaftar oleh Admin atau Leader unit."
                     : "Coba ubah kata kunci pencarian atau filter unit."}
                 </p>
               </div>
@@ -854,9 +873,11 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                       <TableHead className="px-4 py-3.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                         Terakhir Pembinaan
                       </TableHead>
-                      <TableHead className="w-16 px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                        Aksi
-                      </TableHead>
+                      {(data.canCreateCoaching || data.canManagePersonnel) && (
+                        <TableHead className="w-16 px-4 py-3.5 pr-5 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          Aksi
+                        </TableHead>
+                      )}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -916,52 +937,54 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                         <TableCell className="px-4 py-3.5 font-mono text-xs text-muted-foreground whitespace-nowrap">
                           {formatDateId(person.lastCoachingDate)}
                         </TableCell>
-                        <TableCell className="px-4 py-3.5 pr-5 text-right whitespace-nowrap">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={`Aksi anggota ${person.name}`}
+                        {(data.canCreateCoaching || data.canManagePersonnel) && (
+                          <TableCell className="px-4 py-3.5 pr-5 text-right whitespace-nowrap">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={`Aksi anggota ${person.name}`}
+                                  />
+                                }
+                              >
+                                <MoreHorizontal
+                                  aria-hidden="true"
+                                  className="size-4"
                                 />
-                              }
-                            >
-                              <MoreHorizontal
-                                aria-hidden="true"
-                                className="size-4"
-                              />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-44">
-                              {data.canCreateCoaching &&
-                                person.isActive &&
-                                person.nik !== data.actorNik && (
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-44">
+                                {data.canCreateCoaching &&
+                                  person.isActive &&
+                                  person.nik !== data.actorNik && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        openCaseModal({
+                                          mode: "create",
+                                          presetPersonnelId: person.id,
+                                        })
+                                      }
+                                    >
+                                      <Plus aria-hidden="true" />
+                                      Buat Pembinaan
+                                    </DropdownMenuItem>
+                                  )}
+                                {data.canManagePersonnel && (
                                   <DropdownMenuItem
-                                    onClick={() =>
-                                      openCaseModal({
-                                        mode: "create",
-                                        presetPersonnelId: person.id,
-                                      })
-                                    }
+                                    onClick={() => {
+                                      setEditingPerson(person);
+                                      setPersonDialogOpen(true);
+                                    }}
                                   >
-                                    <Plus aria-hidden="true" />
-                                    Buat Pembinaan
+                                    <Pencil aria-hidden="true" />
+                                    Edit Anggota
                                   </DropdownMenuItem>
                                 )}
-                              {data.canManagePersonnel && (
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    setEditingPerson(person);
-                                    setPersonDialogOpen(true);
-                                  }}
-                                >
-                                  <Pencil aria-hidden="true" />
-                                  Edit Anggota
-                                </DropdownMenuItem>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -1539,16 +1562,18 @@ export function CoachingWorkspace({ initialData }: CoachingWorkspaceProps) {
                 </SelectContent>
               </Select>
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleExportHistoryCsv}
-                disabled={filteredHistory.length === 0}
-                className="h-10 rounded-[10px] px-3.5 whitespace-nowrap"
-              >
-                <Download aria-hidden="true" className="size-4" />
-                <span>Export CSV</span>
-              </Button>
+              {canExport && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleExportHistoryCsv}
+                  disabled={filteredHistory.length === 0}
+                  className="h-10 rounded-[10px] px-3.5 whitespace-nowrap"
+                >
+                  <Download aria-hidden="true" className="size-4" />
+                  <span>Export CSV</span>
+                </Button>
+              )}
             </div>
           </div>
 

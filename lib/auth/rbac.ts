@@ -122,7 +122,9 @@ async function fetchUserAccessCached(
   const roleCodes = roles.map((r) => r.code);
   const isSuperadmin = roleCodes.includes(SUPERADMIN_ROLE_CODE);
   const hasAllUnitsAccess =
-    isSuperadmin || roleCodes.includes(DEFAULT_ROLE_CODES.ADMIN);
+    isSuperadmin ||
+    roleCodes.includes(DEFAULT_ROLE_CODES.ADMIN) ||
+    roleCodes.includes(DEFAULT_ROLE_CODES.STAKEHOLDER);
 
   return {
     userId: user.id,

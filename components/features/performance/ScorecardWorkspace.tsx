@@ -52,6 +52,9 @@ import { usePagination } from "@/hooks/use-pagination";
 interface ScorecardWorkspaceProps {
   level: "L1" | "L2";
   dataset: PerformanceDataset;
+  canExport?: boolean;
+  canManageKpi?: boolean;
+  canInputKpi?: boolean;
 }
 
 const STATUS_LABELS: Record<ScorecardStatus, string> = {
@@ -224,6 +227,9 @@ function Sparkline({
 export function ScorecardWorkspace({
   level,
   dataset,
+  canExport = false,
+  canManageKpi = false,
+  canInputKpi = false,
 }: ScorecardWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -470,15 +476,17 @@ export function ScorecardWorkspace({
             </SelectContent>
           </Select>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleExportCsv}
-            className="h-10 rounded-[10px] px-3.5 whitespace-nowrap"
-          >
-            <Download aria-hidden="true" className="size-4" />
-            <span>Export CSV</span>
-          </Button>
+          {canExport && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportCsv}
+              className="h-10 rounded-[10px] px-3.5 whitespace-nowrap"
+            >
+              <Download aria-hidden="true" className="size-4" />
+              <span>Export CSV</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -696,23 +704,27 @@ export function ScorecardWorkspace({
                             : `Tambahkan unit berlevel ${level} di menu Unit & Grup, lalu buat Master KPI.`
                           : "Ubah kata kunci pencarian, departemen, atau filter status."}
                       </p>
-                      {levelKpis.length === 0 && (
+                      {levelKpis.length === 0 && (canManageKpi || canInputKpi) && (
                         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                          <Button
-                            nativeButton={false}
-                            render={<Link href="/kpi/master" />}
-                            className="pulse-btn-primary h-9 rounded-lg border-0 px-3.5 text-xs"
-                          >
-                            Buka Master KPI
-                          </Button>
-                          <Button
-                            variant="outline"
-                            nativeButton={false}
-                            render={<Link href="/kpi/entries" />}
-                            className="h-9 rounded-lg px-3.5 text-xs"
-                          >
-                            Buka Input KPI
-                          </Button>
+                          {canManageKpi && (
+                            <Button
+                              nativeButton={false}
+                              render={<Link href="/kpi/master" />}
+                              className="pulse-btn-primary h-9 rounded-lg border-0 px-3.5 text-xs"
+                            >
+                              Buka Master KPI
+                            </Button>
+                          )}
+                          {canInputKpi && (
+                            <Button
+                              variant="outline"
+                              nativeButton={false}
+                              render={<Link href="/kpi/entries" />}
+                              className="h-9 rounded-lg px-3.5 text-xs"
+                            >
+                              Buka Input KPI
+                            </Button>
+                          )}
                         </div>
                       )}
                     </div>

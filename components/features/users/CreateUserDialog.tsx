@@ -54,7 +54,8 @@ function buildRoleAssignments(
     const role = roleById.get(roleId);
     const isGlobalRole =
       role?.code === SUPERADMIN_ROLE_CODE ||
-      role?.code === DEFAULT_ROLE_CODES.ADMIN;
+      role?.code === DEFAULT_ROLE_CODES.ADMIN ||
+      role?.code === DEFAULT_ROLE_CODES.STAKEHOLDER;
 
     if (isGlobalRole || unitIds.length === 0) {
       assignments.push({ roleId, unitId: null });
@@ -77,7 +78,7 @@ export function CreateUserDialog({
   onCreated,
 }: CreateUserDialogProps) {
   const defaultRoleId =
-    roles.find((r) => r.code === DEFAULT_ROLE_CODES.UNIT)?.id ?? null;
+    roles.find((r) => r.code === DEFAULT_ROLE_CODES.LEADER)?.id ?? null;
 
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -98,10 +99,12 @@ export function CreateUserDialog({
   const selectedRoles = roles.filter((r) => roleIds.includes(r.id));
   const hasGlobalRole = selectedRoles.some(
     (r) =>
-      r.code === SUPERADMIN_ROLE_CODE || r.code === DEFAULT_ROLE_CODES.ADMIN
+      r.code === SUPERADMIN_ROLE_CODE ||
+      r.code === DEFAULT_ROLE_CODES.ADMIN ||
+      r.code === DEFAULT_ROLE_CODES.STAKEHOLDER
   );
   const hasUnitRole = selectedRoles.some(
-    (r) => r.code === DEFAULT_ROLE_CODES.UNIT
+    (r) => r.code === DEFAULT_ROLE_CODES.LEADER
   );
   const showUnitPicker = !hasGlobalRole || hasUnitRole;
 
@@ -123,7 +126,7 @@ export function CreateUserDialog({
       toast.add({
         title: "Unit kerja wajib dipilih",
         description:
-          "Pilih minimal 1 unit kerja agar akun role Unit dapat melihat dan mengisi KPI unitnya.",
+          "Pilih minimal 1 unit kerja agar akun role Leader dapat melihat dan mengisi KPI unitnya.",
         type: "error",
       });
       return;
@@ -317,8 +320,11 @@ export function CreateUserDialog({
               </Field>
             ) : (
               <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-                Role <strong className="text-foreground">Admin / Super Admin</strong>{" "}
-                otomatis memiliki akses penuh ke seluruh unit kerja.
+                Role{" "}
+                <strong className="text-foreground">
+                  Super Admin / Admin / Stakeholder
+                </strong>{" "}
+                otomatis memiliki cakupan seluruh unit kerja.
               </div>
             )}
           </FieldGroup>

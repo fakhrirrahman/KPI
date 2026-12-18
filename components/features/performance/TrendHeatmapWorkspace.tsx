@@ -50,6 +50,8 @@ import { usePagination } from "@/hooks/use-pagination";
 
 interface TrendHeatmapWorkspaceProps {
   dataset: PerformanceDataset;
+  canManageKpi?: boolean;
+  canInputKpi?: boolean;
 }
 
 const DEPT_PALETTE = [
@@ -81,6 +83,8 @@ function heatCellClass(status: ScorecardStatus): string {
 
 export function TrendHeatmapWorkspace({
   dataset,
+  canManageKpi = false,
+  canInputKpi = false,
 }: TrendHeatmapWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -320,23 +324,29 @@ export function TrendHeatmapWorkspace({
               . Tambahkan Master KPI dan isi realisasi bulanan agar grafik tren
               tampil otomatis.
             </p>
-            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-              <Button
-                nativeButton={false}
-                render={<Link href="/kpi/master" />}
-                className="pulse-btn-primary h-9 rounded-lg border-0 px-3.5 text-xs"
-              >
-                Buka Master KPI
-              </Button>
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<Link href="/kpi/entries" />}
-                className="h-9 rounded-lg px-3.5 text-xs"
-              >
-                Buka Input KPI
-              </Button>
-            </div>
+            {(canManageKpi || canInputKpi) && (
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                {canManageKpi && (
+                  <Button
+                    nativeButton={false}
+                    render={<Link href="/kpi/master" />}
+                    className="pulse-btn-primary h-9 rounded-lg border-0 px-3.5 text-xs"
+                  >
+                    Buka Master KPI
+                  </Button>
+                )}
+                {canInputKpi && (
+                  <Button
+                    variant="outline"
+                    nativeButton={false}
+                    render={<Link href="/kpi/entries" />}
+                    className="h-9 rounded-lg px-3.5 text-xs"
+                  >
+                    Buka Input KPI
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="h-[310px] w-full">

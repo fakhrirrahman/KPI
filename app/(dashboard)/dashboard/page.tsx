@@ -1,15 +1,29 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { dashboardService } from "@/app/api/dashboard/service/dashboard.service";
+import { AccessDenied } from "@/components/features/auth/AccessDenied";
 import { DashboardWorkspace } from "@/components/features/dashboard/DashboardWorkspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
+import {
+  getCurrentUserAccess,
+  hasAnyPermission,
+  hasPermission,
+} from "@/lib/auth/rbac";
 
 async function DashboardContent() {
   const access = await getCurrentUserAccess();
   if (!access) {
     redirect("/");
+  }
+
+  if (
+    !hasAnyPermission(access, [
+      PERMISSIONS.REPORTS_READ,
+      PERMISSIONS.KPI_ENTRY_READ,
+    ])
+  ) {
+    return <AccessDenied permission={PERMISSIONS.REPORTS_READ} />;
   }
 
   const initialData = await dashboardService.getSummary(access);
@@ -19,6 +33,7 @@ async function DashboardContent() {
       initialData={initialData}
       hasAllUnitsAccess={access.hasAllUnitsAccess}
       canOpenWallboard={hasPermission(access, PERMISSIONS.REPORTS_READ)}
+      canInputKpi={hasPermission(access, PERMISSIONS.KPI_ENTRY_READ)}
     />
   );
 }

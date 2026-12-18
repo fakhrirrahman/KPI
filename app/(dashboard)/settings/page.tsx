@@ -1,13 +1,19 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/features/auth/AccessDenied";
 import { ThemeSettingsCard } from "@/components/features/settings/ThemeSettingsCard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUserAccess } from "@/lib/auth/rbac";
+import { PERMISSIONS } from "@/lib/auth/permissions";
+import { getCurrentUserAccess, hasPermission } from "@/lib/auth/rbac";
 
 async function SettingsContent() {
   const access = await getCurrentUserAccess();
   if (!access) {
     redirect("/");
+  }
+
+  if (!hasPermission(access, PERMISSIONS.SETTINGS_READ)) {
+    return <AccessDenied permission={PERMISSIONS.SETTINGS_READ} />;
   }
 
   return (

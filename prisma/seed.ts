@@ -1,16 +1,15 @@
 import "dotenv/config";
-import { hashPassword } from "@/lib/auth/password";
 import {
   DEFAULT_PERMISSIONS,
   DEFAULT_ROLE_CODES,
   DEFAULT_ROLES,
-  SUPERADMIN_ROLE_CODE,
 } from "@/lib/auth/permissions";
 import { db } from "@/lib/db/prisma";
 import {
   summarizeScoringScheme,
   type ScoringSchemeRule,
 } from "@/lib/kpi/scoring";
+import { seedRoleAccounts } from "./seed-accounts-lib";
 import {
   Y2_KPI_DEFINITIONS,
   Y2_SCORING_SCHEMES,
@@ -157,7 +156,11 @@ async function cleanupLegacyDemoSeed() {
 async function seedPermissions(): Promise<Map<string, number>> {
   const existing = await db.orm.public.Permission.all();
   const byCode = new Map(existing.map((p) => [p.code, p.id]));
+  const desiredCodes = new Set<string>(
+    DEFAULT_PERMISSIONS.map((d) => d.code)
+  );
   let createdCount = 0;
+  let removedCount = 0;
 
   for (const def of DEFAULT_PERMISSIONS) {
     if (byCode.has(def.code)) continue;
@@ -172,16 +175,45 @@ async function seedPermissions(): Promise<Map<string, number>> {
     createdCount++;
   }
 
+  for (const perm of existing) {
+    if (desiredCodes.has(perm.code)) continue;
+    const rolePerms = await db.orm.public.RolePermission.where({
+      permissionId: perm.id,
+    }).all();
+    for (const rp of rolePerms) {
+      await db.orm.public.RolePermission.where({
+        permissionId: rp.permissionId,
+        roleId: rp.roleId,
+      }).delete();
+    }
+    await db.orm.public.Permission.where({ id: perm.id }).delete();
+    byCode.delete(perm.code);
+    removedCount++;
+  }
+
   console.log(
-    `Permissions ready: ${byCode.size} total (${createdCount} newly created).`
+    `Permissions ready: ${byCode.size} total (${createdCount} newly created, ${removedCount} legacy removed).`
   );
   return byCode;
 }
 
+const LEGACY_ROLE_CODES_TO_LEADER = new Set(["unit", "supervisor", "tl"]);
+const LEGACY_ROLE_CODES_UNUSED = new Set([
+  "manager",
+  "employee",
+  "unit",
+  "supervisor",
+  "tl",
+  "qc",
+  "personel",
+]);
+
 async function seedRoles(
   permissionIdByCode: Map<string, number>
 ): Promise<Map<string, number>> {
-  const existingRoles = await db.orm.public.Role.include("permissions").all();
+  const existingRoles = await db.orm.public.Role.include("permissions")
+    .include("users")
+    .all();
   const roleByCode = new Map(existingRoles.map((r) => [r.code, r]));
   const roleIdByCode = new Map<string, number>();
 
@@ -193,6 +225,11 @@ async function seedRoles(
     if (existing) {
       roleId = existing.id;
       existingPermIds = new Set(existing.permissions.map((rp) => rp.permissionId));
+      await db.orm.public.Role.where({ id: existing.id }).update({
+        name: def.name,
+        description: def.description,
+        isSystem: def.isSystem,
+      });
     } else {
       const created = await db.orm.public.Role.create({
         code: def.code,
@@ -235,69 +272,45 @@ async function seedRoles(
     }
   }
 
-  console.log(`Roles ready: ${roleIdByCode.size} default roles synced.`);
-  return roleIdByCode;
-}
-
-async function seedSuperadmin(superadminRoleId: number): Promise<number> {
-  const email = (process.env.SEED_SUPERADMIN_EMAIL || "superadmin@kpi.local")
-    .trim()
-    .toLowerCase();
-  const username = (
-    process.env.SEED_SUPERADMIN_USERNAME || "superadmin"
-  ).trim();
-  const name = (process.env.SEED_SUPERADMIN_NAME || "Super Admin").trim();
-  const password = process.env.SEED_SUPERADMIN_PASSWORD || "ChangeMe123!";
-
-  const existingByEmail = await db.orm.public.User.where({ email })
-    .include("roles")
-    .first();
-  const existing =
-    existingByEmail ??
-    (await db.orm.public.User.where({ username }).include("roles").first());
-
-  const passwordHash = await hashPassword(password);
-
-  if (existing) {
-    await db.orm.public.User.where({ id: existing.id }).update({
-      email,
-      username,
-      name,
-      passwordHash,
-      isActive: true,
-    });
-
-    const hasSuperadminRole = existing.roles.some(
-      (ur) => ur.roleId === superadminRoleId && ur.unitId === null
+  // Migrasi user dengan role lama (unit / supervisor / tl) ke role 'leader'
+  const leaderRoleId = roleIdByCode.get(DEFAULT_ROLE_CODES.LEADER);
+  if (leaderRoleId) {
+    const allUserRoles = await db.orm.public.UserRole.all();
+    const existingKeys = new Set(
+      allUserRoles.map((ur) => `${ur.userId}:${ur.roleId}:${ur.unitId ?? "null"}`)
     );
-    if (!hasSuperadminRole) {
-      await db.orm.public.UserRole.create({
-        userId: existing.id,
-        roleId: superadminRoleId,
-        unitId: null,
-      });
-    }
 
-    console.log(`Synced SUPERADMIN account: ${email} (username: ${username})`);
-    return existing.id;
+    for (const legacyRole of existingRoles) {
+      if (!LEGACY_ROLE_CODES_TO_LEADER.has(legacyRole.code)) continue;
+      for (const ur of legacyRole.users) {
+        const targetKey = `${ur.userId}:${leaderRoleId}:${ur.unitId ?? "null"}`;
+        if (!existingKeys.has(targetKey)) {
+          await db.orm.public.UserRole.create({
+            userId: ur.userId,
+            roleId: leaderRoleId,
+            unitId: ur.unitId,
+          });
+          existingKeys.add(targetKey);
+        }
+        await db.orm.public.UserRole.where({ id: ur.id }).delete();
+      }
+    }
   }
 
-  const created = await db.orm.public.User.create({
-    email,
-    username,
-    name,
-    passwordHash,
-    isActive: true,
-  });
+  // Hapus role legacy jika sudah tidak memiliki user
+  const refreshedRoles = await db.orm.public.Role.include("users").all();
+  for (const role of refreshedRoles) {
+    if (
+      LEGACY_ROLE_CODES_UNUSED.has(role.code) &&
+      role.users.length === 0
+    ) {
+      await db.orm.public.Role.where({ id: role.id }).delete();
+      console.log(`Removed legacy role: ${role.code}`);
+    }
+  }
 
-  await db.orm.public.UserRole.create({
-    userId: created.id,
-    roleId: superadminRoleId,
-    unitId: null,
-  });
-
-  console.log(`Created SUPERADMIN account: ${email} (username: ${username})`);
-  return created.id;
+  console.log(`Roles ready: ${roleIdByCode.size} default roles synced.`);
+  return roleIdByCode;
 }
 
 async function seedUnitGroupsAndUnits(): Promise<Map<string, number>> {
@@ -364,85 +377,6 @@ async function seedUnitGroupsAndUnits(): Promise<Map<string, number>> {
     `UnitGroups ready: ${Y2_UNIT_GROUPS.length} (${createdGroups} created); Units ready: ${Y2_UNITS.length} (${createdUnits} created).`
   );
   return unitIdByCode;
-}
-
-async function seedUnitAndAdminUsers(
-  roleIdByCode: Map<string, number>,
-  unitIdByCode: Map<string, number>
-) {
-  const defaultPassword = process.env.SEED_SUPERADMIN_PASSWORD || "ChangeMe123!";
-  const passwordHash = await hashPassword(defaultPassword);
-
-  const userDefs: Array<{
-    email: string;
-    username: string;
-    name: string;
-    roleCode: string;
-    unitCode: string | null;
-  }> = [
-    {
-      email: "admin@kpi.local",
-      username: "admin",
-      name: "Admin NSOC",
-      roleCode: DEFAULT_ROLE_CODES.ADMIN,
-      unitCode: null,
-    },
-    ...Y2_UNITS.map((unit) => {
-      const slug = unit.code.toLowerCase();
-      return {
-        email: `unit.${slug}@kpi.local`,
-        username: `unit.${slug}`,
-        name: `Operator ${unit.name}`,
-        roleCode: DEFAULT_ROLE_CODES.UNIT,
-        unitCode: unit.code,
-      };
-    }),
-  ];
-
-  let createdCount = 0;
-
-  for (const def of userDefs) {
-    const roleId = roleIdByCode.get(def.roleCode);
-    if (!roleId) continue;
-    const unitId = def.unitCode ? (unitIdByCode.get(def.unitCode) ?? null) : null;
-
-    const existing = await db.orm.public.User.where({ email: def.email })
-      .include("roles")
-      .first();
-
-    if (existing) {
-      const hasAssignment = existing.roles.some(
-        (ur) => ur.roleId === roleId && ur.unitId === unitId
-      );
-      if (!hasAssignment) {
-        await db.orm.public.UserRole.create({
-          userId: existing.id,
-          roleId,
-          unitId,
-        });
-      }
-      continue;
-    }
-
-    const created = await db.orm.public.User.create({
-      email: def.email,
-      username: def.username,
-      name: def.name,
-      passwordHash,
-      isActive: true,
-    });
-
-    await db.orm.public.UserRole.create({
-      userId: created.id,
-      roleId,
-      unitId,
-    });
-    createdCount++;
-  }
-
-  console.log(
-    `Admin & Unit operator users ready: ${userDefs.length} total (${createdCount} newly created, default password: ${defaultPassword}).`
-  );
 }
 
 async function seedPeriods() {
@@ -640,17 +574,17 @@ async function main() {
   try {
     const permissionIdByCode = await seedPermissions();
     const roleIdByCode = await seedRoles(permissionIdByCode);
-
-    const superadminRoleId = roleIdByCode.get(SUPERADMIN_ROLE_CODE);
-    if (!superadminRoleId) {
-      throw new Error("Superadmin role was not initialized.");
-    }
-
-    await seedSuperadmin(superadminRoleId);
     await cleanupLegacyDemoSeed();
 
     const unitIdByCode = await seedUnitGroupsAndUnits();
-    await seedUnitAndAdminUsers(roleIdByCode, unitIdByCode);
+    const accountResult = await seedRoleAccounts(
+      roleIdByCode,
+      unitIdByCode,
+      Y2_UNITS
+    );
+    console.log(
+      `Role accounts ready: ${accountResult.total} total (${accountResult.created} created, ${accountResult.updated} synced).`
+    );
     await seedPeriods();
     const schemeByCode = await seedScoringSchemes();
     await seedKpiDefinitions(unitIdByCode, schemeByCode);

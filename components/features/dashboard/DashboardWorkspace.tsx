@@ -81,6 +81,7 @@ interface DashboardWorkspaceProps {
   initialData: DashboardSummaryResponse;
   hasAllUnitsAccess: boolean;
   canOpenWallboard?: boolean;
+  canInputKpi?: boolean;
 }
 
 function maturityLabel(score: number): string {
@@ -193,6 +194,7 @@ export function DashboardWorkspace({
   initialData,
   hasAllUnitsAccess,
   canOpenWallboard = false,
+  canInputKpi = false,
 }: DashboardWorkspaceProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -647,17 +649,19 @@ export function DashboardWorkspace({
             />
           </button>
 
-          <Link
-            href={
-              activePeriodId
-                ? `/kpi/entries?periodId=${encodeURIComponent(activePeriodId)}`
-                : "/kpi/entries"
-            }
-            className="pulse-btn-primary inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ClipboardCheck aria-hidden="true" className="size-4" />
-            Input KPI
-          </Link>
+          {canInputKpi && (
+            <Link
+              href={
+                activePeriodId
+                  ? `/kpi/entries?periodId=${encodeURIComponent(activePeriodId)}`
+                  : "/kpi/entries"
+              }
+              className="pulse-btn-primary inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ClipboardCheck aria-hidden="true" className="size-4" />
+              Input KPI
+            </Link>
+          )}
         </div>
       </div>
 
@@ -890,14 +894,21 @@ export function DashboardWorkspace({
                 <strong className="font-semibold text-[var(--pulse-red-text)]">
                   {range.label}
                 </strong>
-                . Mulai pengisian realisasi di menu{" "}
-                <Link
-                  href="/kpi/entries"
-                  className="font-semibold text-[var(--pulse-red-text)] underline-offset-4 hover:underline"
-                >
-                  Input KPI
-                </Link>{" "}
-                untuk menampilkan indeks berbobot dan analisa kinerja otomatis.
+                .{" "}
+                {canInputKpi ? (
+                  <>
+                    Mulai pengisian realisasi di menu{" "}
+                    <Link
+                      href="/kpi/entries"
+                      className="font-semibold text-[var(--pulse-red-text)] underline-offset-4 hover:underline"
+                    >
+                      Input KPI
+                    </Link>{" "}
+                    untuk menampilkan indeks berbobot dan analisa kinerja otomatis.
+                  </>
+                ) : (
+                  "Indeks berbobot dan analisa kinerja akan tampil otomatis setelah realisasi KPI unit diinput."
+                )}
               </>
             )}
           </p>
@@ -935,16 +946,18 @@ export function DashboardWorkspace({
                 KPI yang perlu perhatian dan tindak lanjut
               </p>
             </div>
-            <Link
-              href={
-                activePeriodId
-                  ? `/kpi/entries?periodId=${encodeURIComponent(activePeriodId)}`
-                  : "/kpi/entries"
-              }
-              className="inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-[var(--pulse-red-text)]"
-            >
-              Lihat semua
-            </Link>
+            {canInputKpi && (
+              <Link
+                href={
+                  activePeriodId
+                    ? `/kpi/entries?periodId=${encodeURIComponent(activePeriodId)}`
+                    : "/kpi/entries"
+                }
+                className="inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-[var(--pulse-red-text)]"
+              >
+                Lihat semua
+              </Link>
+            )}
           </div>
 
           {watchlist.length > 0 ? (
@@ -1175,9 +1188,11 @@ export function DashboardWorkspace({
                     Skor
                   </th>
                   <th className="px-3.5 py-2.5 whitespace-nowrap">Status</th>
-                  <th className="w-16 px-3.5 py-2.5 text-right whitespace-nowrap">
-                    <span className="sr-only">Aksi</span>
-                  </th>
+                  {canInputKpi && (
+                    <th className="w-16 px-3.5 py-2.5 text-right whitespace-nowrap">
+                      <span className="sr-only">Aksi</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -1255,32 +1270,34 @@ export function DashboardWorkspace({
                           {chipMeta.label}
                         </span>
                       </td>
-                      <td className="px-3.5 py-2.5 text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Aksi unit ${unit.unitName}`}
-                              />
-                            }
-                          >
-                            <MoreHorizontal
-                              aria-hidden="true"
-                              className="size-4"
-                            />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem
-                              render={<Link href={detailHref} />}
+                      {canInputKpi && (
+                        <td className="px-3.5 py-2.5 text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Aksi unit ${unit.unitName}`}
+                                />
+                              }
                             >
-                              <ClipboardCheck aria-hidden="true" />
-                              Buka Input KPI
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </td>
+                              <MoreHorizontal
+                                aria-hidden="true"
+                                className="size-4"
+                              />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              <DropdownMenuItem
+                                render={<Link href={detailHref} />}
+                              >
+                                <ClipboardCheck aria-hidden="true" />
+                                Buka Input KPI
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -1303,6 +1320,7 @@ export function DashboardWorkspace({
       {selectedWatchItem && (
         <KpiDetailDrawer
           item={selectedWatchItem}
+          canInputKpi={canInputKpi}
           onClose={() => setSelectedWatchItem(null)}
         />
       )}

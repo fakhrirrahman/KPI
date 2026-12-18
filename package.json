@@ -12,7 +12,8 @@
     "db:migrate": "prisma db migrate",
     "db:migrate:status": "prisma migration status",
     "db:migrate:log": "prisma migration log",
-    "db:seed": "bun prisma/seed.ts"
+    "db:seed": "bun prisma/seed.ts",
+    "db:seed:accounts": "bun prisma/seed-accounts.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

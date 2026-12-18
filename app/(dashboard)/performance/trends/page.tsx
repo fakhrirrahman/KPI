@@ -5,7 +5,7 @@ import { AccessDenied } from "@/components/features/auth/AccessDenied";
 import { TrendHeatmapWorkspace } from "@/components/features/performance/TrendHeatmapWorkspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { getCurrentUserAccess, hasAnyPermission } from "@/lib/auth/rbac";
+import { getCurrentUserAccess, hasAnyPermission, hasPermission } from "@/lib/auth/rbac";
 
 interface TrendHeatmapPageProps {
   searchParams: Promise<{ year?: string }>;
@@ -40,7 +40,14 @@ async function TrendHeatmapContent({ searchParams }: TrendHeatmapPageProps) {
     requestedYear
   );
 
-  return <TrendHeatmapWorkspace key={dataset.year} dataset={dataset} />;
+  return (
+    <TrendHeatmapWorkspace
+      key={dataset.year}
+      dataset={dataset}
+      canManageKpi={hasPermission(access, PERMISSIONS.KPI_DEFINITION_READ)}
+      canInputKpi={hasPermission(access, PERMISSIONS.KPI_ENTRY_READ)}
+    />
+  );
 }
 
 function TrendHeatmapSkeleton() {

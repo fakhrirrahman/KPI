@@ -7,6 +7,7 @@ const PROTECTED_PREFIXES = [
   "/kpi",
   "/units",
   "/periods",
+  "/coaching",
   "/audit-logs",
   "/users",
   "/roles",

@@ -114,6 +114,7 @@ export type CoachingRoleLevel =
   | "tl"
   | "qc"
   | "personel"
+  | "stakeholder"
   | "none";
 
 export function resolveCoachingRole(
@@ -126,20 +127,23 @@ export function resolveCoachingRole(
   ) {
     return "admin";
   }
-  if (actor.roleCodes.includes(DEFAULT_ROLE_CODES.SUPERVISOR)) {
+  if (
+    actor.roleCodes.includes(DEFAULT_ROLE_CODES.LEADER) ||
+    actor.roleCodes.includes("supervisor")
+  ) {
     return "supervisor";
   }
-  if (
-    actor.roleCodes.includes(DEFAULT_ROLE_CODES.TL) ||
-    actor.roleCodes.includes(DEFAULT_ROLE_CODES.UNIT)
-  ) {
+  if (actor.roleCodes.includes("tl") || actor.roleCodes.includes("unit")) {
     return "tl";
   }
-  if (actor.roleCodes.includes(DEFAULT_ROLE_CODES.QC)) {
+  if (actor.roleCodes.includes("qc")) {
     return "qc";
   }
-  if (actor.roleCodes.includes(DEFAULT_ROLE_CODES.PERSONEL)) {
+  if (actor.roleCodes.includes("personel")) {
     return "personel";
+  }
+  if (actor.roleCodes.includes(DEFAULT_ROLE_CODES.STAKEHOLDER)) {
+    return "stakeholder";
   }
   return "none";
 }
@@ -163,15 +167,17 @@ export function coachingRoleRank(role: CoachingRoleLevel): number {
 export function coachingRoleLabel(role: CoachingRoleLevel): string {
   switch (role) {
     case "admin":
-      return "Admin / HR";
+      return "Admin / Super Admin";
     case "supervisor":
-      return "Supervisor / Koordinator";
+      return "Leader";
     case "tl":
       return "Team Leader";
     case "qc":
       return "QC / Eksternal";
     case "personel":
       return "Agent / Personel";
+    case "stakeholder":
+      return "Stakeholder";
     default:
       return "Operator";
   }
@@ -182,13 +188,15 @@ export function coachingScopeDescription(role: CoachingRoleLevel): string {
     case "admin":
       return "Seluruh personel & pembinaan";
     case "supervisor":
-      return "Area saya (personel dengan Supervisor = NIK saya)";
+      return "Unit kerja & anggota tim saya";
     case "tl":
       return "Tim & unit kerja yang saya pegang";
     case "qc":
       return "Temuan eksternal (NC)";
     case "personel":
       return "Data pembinaan saya sendiri";
+    case "stakeholder":
+      return "Seluruh personel & pembinaan (hanya lihat)";
     default:
       return "Terbatas";
   }

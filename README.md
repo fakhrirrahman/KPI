@@ -54,6 +54,7 @@ bun run db:migrate                                   # Terapkan migration pendin
 bun run db:migrate:status                            # Cek status migration terhadap database
 bun run db:migrate:log                               # Lihat riwayat migration yang sudah dijalankan
 bun run db:seed                                      # Jalankan seeder Master Data (idempotent, tanpa KpiEntry buatan)
+bun run db:seed:accounts                             # Sinkronkan akun 4 role (superadmin, admin, leader per unit, stakeholder)
 bunx --bun shadcn@latest add <component>             # Tambah komponen shadcn/ui ke components/ui/
 ```
 
@@ -65,8 +66,7 @@ bunx --bun shadcn@latest add <component>             # Tambah komponen shadcn/ui
 kpi/
 ├── app/                          # App Router — khusus routing, layout, dan HTTP entry points
 │   ├── (auth)/                   # Route group auth (tidak menambah segmen URL)
-│   │   ├── login/page.tsx        # /login
-│   │   ├── register/page.tsx     # /register
+│   │   ├── page.tsx              # / (halaman login)
 │   │   └── layout.tsx            # Layout khusus halaman auth (minimal, tanpa sidebar)
 │   ├── (dashboard)/              # Route group aplikasi terautentikasi
 │   │   ├── dashboard/page.tsx    # /dashboard
@@ -78,7 +78,7 @@ kpi/
 │   │   ├── [[...route]]/route.ts # 1 Catch-all Route Handler -> dispatch ke routes.ts
 │   │   ├── routes.ts             # 1 FILE PUSAT: gabungkan route dari tiap fitur (...*Routes)
 │   │   ├── _http/                # Core HTTP (auth.ts, errors.ts, response.ts, router.ts)
-│   │   ├── auth/                 # Fitur Auth JWT (login, register, logout, me)
+│   │   ├── auth/                 # Fitur Auth JWT (login, logout, me)
 │   │   │   ├── routes/auth.routes.ts
 │   │   │   ├── controller/auth.controller.ts
 │   │   │   ├── service/auth.service.ts
@@ -109,7 +109,6 @@ kpi/
 │   │   │   ├── AccessDenied.tsx  # Tampilan 403 bersama untuk halaman terproteksi RBAC
 │   │   │   ├── Can.tsx           # Helper UI kondisional berbasis RBAC permission
 │   │   │   ├── LoginForm.tsx     # Form login berbasis shadcn login-03
-│   │   │   └── RegisterForm.tsx  # Form registrasi akun baru
 │   │   ├── roles/
 │   │   │   ├── RolesWorkspace.tsx    # Orkestrator halaman /roles
 │   │   │   ├── RoleListNav.tsx       # Panel daftar role (split-pane kiri)

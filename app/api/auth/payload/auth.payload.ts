@@ -4,13 +4,11 @@ import type {
   UserAccess,
   UserUnitAssignment,
 } from "@/lib/auth/rbac";
-import { loginSchema, registerSchema } from "@/lib/validations/auth";
+import { loginSchema } from "@/lib/validations/auth";
 
 export const loginPayloadSchema = loginSchema;
-export const registerPayloadSchema = registerSchema;
 
 export type LoginPayload = z.infer<typeof loginPayloadSchema>;
-export type RegisterPayload = z.infer<typeof registerPayloadSchema>;
 
 export interface AuthUserDto {
   id: number;

@@ -132,7 +132,11 @@ export function UsersTable({
               );
               const targetHasAllUnits =
                 targetIsSuperadmin ||
-                user.roles.some((r) => r.code === DEFAULT_ROLE_CODES.ADMIN);
+                user.roles.some(
+                  (r) =>
+                    r.code === DEFAULT_ROLE_CODES.ADMIN ||
+                    r.code === DEFAULT_ROLE_CODES.STAKEHOLDER
+                );
               const assignedUnits = Array.from(
                 new Map(
                   user.unitAssignments

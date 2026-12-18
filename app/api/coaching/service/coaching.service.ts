@@ -148,7 +148,10 @@ function assertPersonnelInScope(
 
   if (
     role === "supervisor" &&
-    ((actorNik && personnel.supervisorNik === actorNik) || inUnitScope)
+    ((actorNik &&
+      (personnel.supervisorNik === actorNik ||
+        personnel.teamLeaderNik === actorNik)) ||
+      inUnitScope)
   ) {
     return;
   }
@@ -182,7 +185,7 @@ export const coachingService = {
 
     const scopedPersonnelIds = new Set(personnel.map((p) => p.id));
     const scopedCasesRaw = allCases.filter((c) => {
-      if (actorRole === "admin") return true;
+      if (actorRole === "admin" || actorRole === "stakeholder") return true;
       if (actorRole === "qc") return c.caseKind === "NC";
       if (actorRole === "personel") {
         return (

@@ -35,7 +35,16 @@ async function ScorecardL2Content({ searchParams }: ScorecardPageProps) {
     requestedYear
   );
 
-  return <ScorecardWorkspace key={dataset.year} level="L2" dataset={dataset} />;
+  return (
+    <ScorecardWorkspace
+      key={dataset.year}
+      level="L2"
+      dataset={dataset}
+      canExport={hasPermission(access, PERMISSIONS.REPORTS_EXPORT)}
+      canManageKpi={hasPermission(access, PERMISSIONS.KPI_DEFINITION_READ)}
+      canInputKpi={hasPermission(access, PERMISSIONS.KPI_ENTRY_READ)}
+    />
+  );
 }
 
 function ScorecardSkeleton() {

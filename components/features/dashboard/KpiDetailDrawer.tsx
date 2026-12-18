@@ -7,6 +7,7 @@ import type { DashboardWatchlistItem } from "@/app/api/dashboard/service/dashboa
 
 interface KpiDetailDrawerProps {
   item: DashboardWatchlistItem | null;
+  canInputKpi?: boolean;
   onClose: () => void;
 }
 
@@ -25,6 +26,7 @@ function statusChipInfo(status: string): { label: string; cls: string } {
 
 export function KpiDetailDrawer({
   item,
+  canInputKpi = false,
   onClose,
 }: KpiDetailDrawerProps) {
   const closeBtnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -214,14 +216,16 @@ export function KpiDetailDrawer({
             >
               Tutup
             </button>
-            <Link
-              href={editHref}
-              onClick={onClose}
-              className="pulse-btn-primary inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium transition-all"
-            >
-              <ClipboardCheck aria-hidden="true" className="size-4" />
-              Perbarui di Input KPI
-            </Link>
+            {canInputKpi && (
+              <Link
+                href={editHref}
+                onClick={onClose}
+                className="pulse-btn-primary inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-medium transition-all"
+              >
+                <ClipboardCheck aria-hidden="true" className="size-4" />
+                Perbarui di Input KPI
+              </Link>
+            )}
           </div>
         </div>
       </aside>

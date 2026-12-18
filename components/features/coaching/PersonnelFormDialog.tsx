@@ -98,9 +98,11 @@ export function PersonnelFormDialog({
     () =>
       leaders.filter(
         (l) =>
+          l.roleCodes.includes("leader") ||
           l.roleCodes.includes("tl") ||
           l.roleCodes.includes("supervisor") ||
-          l.roleCodes.includes("admin")
+          l.roleCodes.includes("admin") ||
+          l.roleCodes.includes("superadmin")
       ),
     [leaders]
   );
@@ -109,7 +111,10 @@ export function PersonnelFormDialog({
     () =>
       leaders.filter(
         (l) =>
-          l.roleCodes.includes("supervisor") || l.roleCodes.includes("admin")
+          l.roleCodes.includes("leader") ||
+          l.roleCodes.includes("supervisor") ||
+          l.roleCodes.includes("admin") ||
+          l.roleCodes.includes("superadmin")
       ),
     [leaders]
   );

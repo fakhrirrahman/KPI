@@ -5,7 +5,11 @@ import { AccessDenied } from "@/components/features/auth/AccessDenied";
 import { CoachingWorkspace } from "@/components/features/coaching/CoachingWorkspace";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { getCurrentUserAccess, hasAnyPermission } from "@/lib/auth/rbac";
+import {
+  getCurrentUserAccess,
+  hasAnyPermission,
+  hasPermission,
+} from "@/lib/auth/rbac";
 
 async function CoachingContent() {
   const access = await getCurrentUserAccess();
@@ -23,7 +27,12 @@ async function CoachingContent() {
   }
 
   const initialData = await coachingService.getWorkspaceData(access);
-  return <CoachingWorkspace initialData={initialData} />;
+  return (
+    <CoachingWorkspace
+      initialData={initialData}
+      canExport={hasPermission(access, PERMISSIONS.REPORTS_EXPORT)}
+    />
+  );
 }
 
 function CoachingSkeleton() {

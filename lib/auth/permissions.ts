@@ -3,11 +3,8 @@ export const SUPERADMIN_ROLE_CODE = "superadmin" as const;
 export const DEFAULT_ROLE_CODES = {
   SUPERADMIN: "superadmin",
   ADMIN: "admin",
-  UNIT: "unit",
-  SUPERVISOR: "supervisor",
-  TL: "tl",
-  QC: "qc",
-  PERSONEL: "personel",
+  LEADER: "leader",
+  STAKEHOLDER: "stakeholder",
 } as const;
 
 export const PERMISSIONS = {
@@ -294,7 +291,8 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
   {
     code: DEFAULT_ROLE_CODES.SUPERADMIN,
     name: "Super Admin",
-    description: "Akses penuh ke seluruh fitur, role, unit, dan pengaturan sistem",
+    description:
+      "Akses penuh ke seluruh fitur, role, unit, dan pengaturan sistem",
     isSystem: true,
     permissions: ALL_PERMISSION_CODES,
   },
@@ -302,7 +300,7 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
     code: DEFAULT_ROLE_CODES.ADMIN,
     name: "Admin",
     description:
-      "Kelola pengguna, master unit, periode, master KPI, verifikasi isian KPI, dan audit log untuk semua unit",
+      "Kelola pengguna, master unit, periode, master KPI, verifikasi isian KPI, pembinaan SDM, laporan, dan audit log untuk semua unit",
     isSystem: true,
     permissions: [
       PERMISSIONS.USERS_READ,
@@ -335,28 +333,10 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
     ],
   },
   {
-    code: DEFAULT_ROLE_CODES.UNIT,
-    name: "Unit",
+    code: DEFAULT_ROLE_CODES.LEADER,
+    name: "Leader",
     description:
-      "Leader / operator unit: melihat dashboard unit, input realisasi KPI, kelola data anggota, dan pembinaan SDM unitnya",
-    isSystem: true,
-    permissions: [
-      PERMISSIONS.KPI_ENTRY_READ,
-      PERMISSIONS.KPI_ENTRY_CREATE,
-      PERMISSIONS.KPI_ENTRY_UPDATE,
-      PERMISSIONS.PERSONNEL_READ,
-      PERMISSIONS.PERSONNEL_MANAGE,
-      PERMISSIONS.COACHING_READ,
-      PERMISSIONS.COACHING_CREATE,
-      PERMISSIONS.COACHING_NC_CREATE,
-      PERMISSIONS.COACHING_COMMIT,
-    ],
-  },
-  {
-    code: DEFAULT_ROLE_CODES.SUPERVISOR,
-    name: "Supervisor / Koordinator",
-    description:
-      "Kelola data personel area, input KPI unit, terbit langsung & setujui BATL/SP1, usulkan SP2/SP3",
+      "Leader unit / tim: melihat dashboard unit, trend & heatmap unit, input realisasi KPI unitnya, serta kelola data anggota & pembinaan SDM unitnya",
     isSystem: true,
     permissions: [
       PERMISSIONS.KPI_ENTRY_READ,
@@ -372,40 +352,15 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
     ],
   },
   {
-    code: DEFAULT_ROLE_CODES.TL,
-    name: "Team Leader",
+    code: DEFAULT_ROLE_CODES.STAKEHOLDER,
+    name: "Stakeholder",
     description:
-      "Kelola data anggota unit/tim, input KPI unit, membuat Coaching/CFS/Konseling, mengusulkan BATL/SP1, dan validasi NC",
+      "Akses lihat seluruh unit untuk Ringkasan Eksekutif, Wallboard, KPI Scorecard L1/L2, Trend & Heatmap, dan Pembinaan SDM (read-only)",
     isSystem: true,
     permissions: [
-      PERMISSIONS.KPI_ENTRY_READ,
-      PERMISSIONS.KPI_ENTRY_CREATE,
-      PERMISSIONS.KPI_ENTRY_UPDATE,
-      PERMISSIONS.PERSONNEL_READ,
-      PERMISSIONS.PERSONNEL_MANAGE,
-      PERMISSIONS.COACHING_READ,
-      PERMISSIONS.COACHING_CREATE,
-      PERMISSIONS.COACHING_NC_CREATE,
-      PERMISSIONS.COACHING_COMMIT,
-    ],
-  },
-  {
-    code: DEFAULT_ROLE_CODES.QC,
-    name: "QC / Eksternal",
-    description: "Menginput dan memantau temuan pembinaan eksternal (NC)",
-    isSystem: true,
-    permissions: [
+      PERMISSIONS.REPORTS_READ,
       PERMISSIONS.PERSONNEL_READ,
       PERMISSIONS.COACHING_READ,
-      PERMISSIONS.COACHING_NC_CREATE,
     ],
-  },
-  {
-    code: DEFAULT_ROLE_CODES.PERSONEL,
-    name: "Agent / Personel",
-    description:
-      "Melihat riwayat pembinaan pribadi dan mengisi komitmen perbaikan",
-    isSystem: true,
-    permissions: [PERMISSIONS.COACHING_READ, PERMISSIONS.COACHING_COMMIT],
   },
 ];

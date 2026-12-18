@@ -53,8 +53,12 @@ async function resolveAndValidateRoleAssignments(
       unitId: null,
     }));
   } else if (fallbackToUnit) {
-    const unitRole = allRoles.find((r) => r.code === DEFAULT_ROLE_CODES.UNIT);
-    rawAssignments = unitRole ? [{ roleId: unitRole.id, unitId: null }] : [];
+    const stakeholderRole = allRoles.find(
+      (r) => r.code === DEFAULT_ROLE_CODES.STAKEHOLDER
+    );
+    rawAssignments = stakeholderRole
+      ? [{ roleId: stakeholderRole.id, unitId: null }]
+      : [];
   } else {
     return [];
   }
@@ -79,6 +83,12 @@ async function resolveAndValidateRoleAssignments(
     if (assignment.unitId !== null && !unitById.has(assignment.unitId)) {
       throw new BadRequestError(
         `Unit dengan id ${assignment.unitId} tidak ditemukan.`
+      );
+    }
+
+    if (role.code === DEFAULT_ROLE_CODES.LEADER && assignment.unitId === null) {
+      throw new BadRequestError(
+        "Role Leader wajib memiliki minimal satu unit kerja."
       );
     }
 

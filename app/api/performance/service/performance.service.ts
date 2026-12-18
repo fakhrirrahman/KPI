@@ -6,7 +6,6 @@ import type {
   PerformanceUnitItem,
   ScorecardStatus,
 } from "@/app/api/performance/service/performance.types";
-import { DEFAULT_ROLE_CODES } from "@/lib/auth/permissions";
 import type { UserAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db/prisma";
 import {
@@ -143,9 +142,7 @@ export const performanceService = {
       }),
     ]);
 
-    const canViewAllUnits =
-      actor.hasAllUnitsAccess ||
-      actor.roleCodes.includes(DEFAULT_ROLE_CODES.SUPERVISOR);
+    const canViewAllUnits = actor.hasAllUnitsAccess;
 
     const scopedUnits: PerformanceUnitItem[] = rawUnits
       .filter((u) => u.isActive)

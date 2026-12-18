@@ -87,19 +87,16 @@ Seluruh master data di-seed secara idempoten melalui `prisma/seed.ts` & `prisma/
 
 ## 5. Role, Hak Akses (RBAC) & Menu Sidebar
 
-Terdapat **37 permissions** dan **7 system roles** (`lib/auth/permissions.ts`):
+Terdapat **31 permissions** dan **4 system roles** (`lib/auth/permissions.ts`):
 
-| Role (`code`) | Cakupan Data | Menu Sidebar yang Tampil |
-|---|---|---|
-| **Super Admin** (`superadmin`) | Semua unit & seluruh sistem | Semua menu |
-| **Admin / HR** (`admin`) | Semua unit, verifikasi KPI, master data, approve SP2/SP3 | Semua menu sesuai izin (kecuali hapus/ubah Super Admin) |
-| **Supervisor / Koordinator** (`supervisor`) | **Trend & Heatmap: Semua Unit**; Input KPI: unit ditetapkan; Pembinaan SDM: area supervisi (`supervisorNik = NIK` atau unitnya), approve BATL/SP1, usulkan SP2/SP3 | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
-| **Unit / Leader Unit** (`unit`) | Hanya unit yang ditetapkan (`allowedUnitIds`): Dashboard, Trend & Heatmap, Input KPI, kelola data anggota & pembinaan unitnya | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
-| **Team Leader** (`tl`) | Hanya unit/timnya (`teamLeaderNik = NIK` atau `allowedUnitIds`): Dashboard, Trend & Heatmap, Input KPI, kelola anggota, Coaching/CFS/Konseling, usulkan BATL/SP1, validasi NC | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
-| **QC / Eksternal** (`qc`) | Input & pantau temuan eksternal (NC) | Ringkasan Eksekutif, Pembinaan SDM (tab Temuan Eksternal) |
-| **Agent / Personel** (`personel`) | Data pembinaan pribadi (`nik = user.nik`) & isi komitmen | Ringkasan Eksekutif, Pembinaan SDM (tab Pembinaan Saya) |
+| Role (`code`) | Cakupan Data | Permission Utama | Menu Sidebar yang Tampil |
+|---|---|---|---|
+| **Super Admin** (`superadmin`) | Semua unit & seluruh sistem | Semua 31 permission | Semua menu |
+| **Admin** (`admin`) | Semua unit | Users (read/create/update), Roles (read), Units (read/manage), Periods (read/manage), Master KPI & Scoring (read/manage), KPI Entry (read/create/update/check/delete), Audit Log (read), Reports (read/export), Settings (read/update), Personnel & Coaching (read/manage/create/nc_create/approve/commit) | Semua menu (tanpa hapus user & kelola role) |
+| **Leader** (`leader`) | Hanya unit yang ditetapkan (`allowedUnitIds`) | KPI Entry (read/create/update), Personnel (read/manage), Coaching (read/create/nc_create/approve/commit) | Ringkasan Eksekutif, Trend & Heatmap, Input KPI, Pembinaan SDM |
+| **Stakeholder** (`stakeholder`) | Semua unit (`hasAllUnitsAccess`) | `reports:read`, `personnel:read`, `coaching:read` (read-only) | Ringkasan Eksekutif, Wallboard, KPI Scorecard L1, KPI Scorecard L2, Trend & Heatmap, Pembinaan SDM (tanpa export/input/ubah) |
 
-- **Kredensial Seed Default**: `superadmin`, `admin`, serta 17 akun `unit.<kode_unit_kecil>` (`unit.l1_nim` s/d `unit.l2_automation`) dengan password dari `SEED_SUPERADMIN_PASSWORD` di `.env` (fallback `ChangeMe123!`).
+- **Kredensial Seed Default**: `superadmin`, `admin`, `stakeholder`, serta 17 akun `leader` (`unit.<kode_unit_kecil>` untuk tiap unit Y2) dengan password dari `SEED_SUPERADMIN_PASSWORD` di `.env` (fallback `ChangeMe123!`).
 
 ---
 
@@ -108,7 +105,7 @@ Terdapat **37 permissions** dan **7 system roles** (`lib/auth/permissions.ts`):
 1. **`/`** — Login (Email/Username + Password, JWT HS256 cookie `httpOnly`).
 2. **`/dashboard`** — Ringkasan Eksekutif (4 Hero/Summary cards, Tren Indeks KPI, Komposisi Status KPI, Watchlist + KPI Detail Drawer, Kinerja Departemen & Unit, Tabel Rincian Unit dengan Search + Dropdown Filter Grup, pemilih **Tahun -> Bulan/Setahun** + Date Range Picker, dan **Wallboard Mode** khusus pemilik izin `reports:read`).
 3. **`/performance/l1` & `/performance/l2`** — KPI Scorecard Bulanan L1/L2 (multi-tahun via `?year=YYYY`, sparkline tren, export CSV, cetak, KPI drawer).
-4. **`/performance/trends`** — Trend & Heatmap Bulanan (multi-tahun, grafik tren per departemen, heatmap 12 bulan, badge cakupan *Semua Unit* untuk HR/Supervisor atau *Unit Saya* untuk Unit Leader/TL).
+4. **`/performance/trends`** — Trend & Heatmap Bulanan (multi-tahun, grafik tren per departemen, heatmap 12 bulan, badge cakupan *Semua Unit* untuk Admin/Super Admin/Stakeholder atau *Unit Saya* untuk Leader).
 5. **`/kpi/entries`** — Input & Verifikasi KPI Bulanan (pemilih **Tahun -> Bulan -> Unit**, 4 kartu ringkasan, auto-hitung skor dari Master Scoring saat mengetik/memilih aktual, submit & verifikasi/revisi oleh Admin).
 6. **`/kpi/master`** — Master KPI (CRUD 120+ KPI, tautan ke Master Scoring, import CSV/Excel, pagination).
 7. **`/kpi/scoring`** — Master Scoring (CRUD 28+ skema & tier, simulator perhitungan live).
@@ -116,7 +113,7 @@ Terdapat **37 permissions** dan **7 system roles** (`lib/auth/permissions.ts`):
    - **Data Anggota**: CRUD anggota (`NIK`, Nama, Jabatan, Unit, NIK TL, NIK Supervisor), Download Template CSV & Import CSV massal, pagination.
    - **Dashboard SDM**: 4 kartu ringkasan + metrik workflow, tabel **Keterkaitan KPI ↔ SDM**, daftar sanksi aktif, grafik **Tren Pembinaan vs Indeks KPI**.
    - **Temuan Eksternal (NC)**: input temuan `NCxxxx`, validasi TL atau kembalikan (*Recon*).
-   - **Persetujuan**: antrean approval `BATL/SP1` (Supervisor) & `SP2/SP3` (Admin/HR).
+   - **Persetujuan**: antrean approval `BATL/SP1` (Leader) & `SP2/SP3` (Admin/Super Admin).
    - **History Pembinaan**: filter Jenis/Status, indikator **Efektivitas** (*KPI Membaik* / *Belum Membaik* / *Menunggu Periode Berikut*), Export CSV.
    - **Pembinaan Saya**: status sanksi aktif, tanggal pemutihan, form isi komitmen.
    - **Kode Kategori (`401`–`411` + masa pemutihan 3/6 bulan)** & **Matriks Hak Akses**.

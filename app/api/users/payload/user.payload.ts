@@ -40,8 +40,14 @@ export const createUserPayloadSchema = z.object({
     .nullable(),
   password: z.string().min(8, "Password minimal 8 karakter."),
   isActive: z.boolean().default(true),
-  roleIds: z.array(z.number().int().positive()).optional(),
-  roleAssignments: z.array(roleAssignmentInputSchema).optional(),
+  roleIds: z
+    .array(z.number().int().positive())
+    .min(1, "Minimal satu role harus dipilih.")
+    .optional(),
+  roleAssignments: z
+    .array(roleAssignmentInputSchema)
+    .min(1, "Minimal satu role harus dipilih.")
+    .optional(),
 });
 
 export const updateUserPayloadSchema = z
@@ -70,8 +76,14 @@ export const updateUserPayloadSchema = z
       .nullable(),
     password: z.string().min(8, "Password minimal 8 karakter.").optional(),
     isActive: z.boolean().optional(),
-    roleIds: z.array(z.number().int().positive()).optional(),
-    roleAssignments: z.array(roleAssignmentInputSchema).optional(),
+    roleIds: z
+      .array(z.number().int().positive())
+      .min(1, "Minimal satu role harus dipilih.")
+      .optional(),
+    roleAssignments: z
+      .array(roleAssignmentInputSchema)
+      .min(1, "Minimal satu role harus dipilih.")
+      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Minimal satu field harus diisi untuk update.",
@@ -79,8 +91,14 @@ export const updateUserPayloadSchema = z
 
 export const assignUserRolesPayloadSchema = z
   .object({
-    roleIds: z.array(z.number().int().positive()).optional(),
-    roleAssignments: z.array(roleAssignmentInputSchema).optional(),
+    roleIds: z
+      .array(z.number().int().positive())
+      .min(1, "Minimal satu role harus dipilih.")
+      .optional(),
+    roleAssignments: z
+      .array(roleAssignmentInputSchema)
+      .min(1, "Minimal satu role harus dipilih.")
+      .optional(),
   })
   .refine(
     (data) =>
