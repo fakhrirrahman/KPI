@@ -1,6 +1,16 @@
 import type { NextRequest, NextResponse } from "next/server";
-import { AppError } from "@/app/api/_http/errors";
+import { AppError, TooManyRequestsError } from "@/app/api/_http/errors";
+import {
+  API_RATE_LIMIT_POLICIES,
+  applyRateLimitHeaders,
+  type RouteRateLimitConfig,
+} from "@/app/api/_http/rate-limit";
 import { fail } from "@/app/api/_http/response";
+import {
+  consumeRateLimit,
+  formatRetryAfterId,
+  getClientIp,
+} from "@/lib/rate-limit";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -18,6 +28,8 @@ export interface ApiRoute {
   method: HttpMethod;
   path: `/${string}`;
   handler: ApiHandler;
+  /** Konfigurasi rate limit khusus route; set `false` untuk mengecualikan (mis. /health) */
+  rateLimit?: RouteRateLimitConfig | false;
 }
 
 function normalizeSegments(path: string): string[] {
@@ -66,20 +78,60 @@ export async function dispatchApiRequest(
     if (!params) continue;
 
     if (route.method === method) {
+      let rateResult: ReturnType<typeof consumeRateLimit> | null = null;
+
+      if (route.rateLimit !== false) {
+        const policy: RouteRateLimitConfig =
+          route.rateLimit ??
+          (method === "GET"
+            ? API_RATE_LIMIT_POLICIES.READ
+            : API_RATE_LIMIT_POLICIES.WRITE);
+        const clientIp = getClientIp(request.headers);
+        const bucketPrefix = policy.keyPrefix ?? `api:${method.toLowerCase()}`;
+
+        rateResult = consumeRateLimit({
+          key: `${bucketPrefix}:${clientIp}`,
+          limit: policy.limit,
+          windowMs: policy.windowMs,
+        });
+
+        if (!rateResult.allowed) {
+          const response = fail(
+            `Terlalu banyak permintaan. Coba lagi dalam ${formatRetryAfterId(rateResult.retryAfterSec)}.`,
+            429,
+            "TOO_MANY_REQUESTS",
+            { retryAfterSec: rateResult.retryAfterSec }
+          );
+          applyRateLimitHeaders(response, rateResult);
+          return response;
+        }
+      }
+
       try {
-        return await route.handler({
+        const response = await route.handler({
           request,
           params,
           searchParams: request.nextUrl.searchParams,
         });
+        if (rateResult) {
+          applyRateLimitHeaders(response, rateResult);
+        }
+        return response;
       } catch (error) {
         if (error instanceof AppError) {
-          return fail(
+          const response = fail(
             error.message,
             error.statusCode,
             error.code,
             error.details
           );
+          if (rateResult) {
+            applyRateLimitHeaders(response, rateResult);
+          }
+          if (error instanceof TooManyRequestsError) {
+            response.headers.set("Retry-After", String(error.retryAfterSec));
+          }
+          return response;
         }
 
         console.error(`[API ${method} /${routeSegments.join("/")}]`, error);

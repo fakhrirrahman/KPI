@@ -46,3 +46,15 @@ export class ConflictError extends AppError {
     super(message, 409, "CONFLICT");
   }
 }
+
+export class TooManyRequestsError extends AppError {
+  readonly retryAfterSec: number;
+
+  constructor(
+    message = "Terlalu banyak permintaan. Silakan coba beberapa saat lagi.",
+    retryAfterSec = 60
+  ) {
+    super(message, 429, "TOO_MANY_REQUESTS", { retryAfterSec });
+    this.retryAfterSec = retryAfterSec;
+  }
+}

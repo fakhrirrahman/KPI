@@ -4,11 +4,10 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, Calendar, Search } from "lucide-react";
+import { AlertTriangle, Calendar, RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -56,17 +55,129 @@ interface TrendHeatmapWorkspaceProps {
 
 const DEPT_PALETTE = [
   "#E4002B",
-  "#D97706",
-  "#2563EB",
-  "#12A150",
-  "#7C3AED",
-  "#0891B2",
-  "#EA580C",
-  "#BE185D",
-  "#475569",
-  "#0D9488",
+  "#F59E0B",
+  "#3B82F6",
+  "#10B981",
+  "#A855F7",
+  "#06B6D4",
+  "#F97316",
+  "#EC4899",
+  "#14B8A6",
   "#6366F1",
+  "#84CC16",
+  "#EF4444",
+  "#0EA5E9",
+  "#EAB308",
+  "#8B5CF6",
+  "#22C55E",
+  "#FB7185",
 ] as const;
+
+function formatCleanUnitLabel(dept: string, level: string): string {
+  const trimmed = dept.trim();
+  const upper = trimmed.toUpperCase();
+  if (upper.startsWith("L1 ") || upper.startsWith("L2 ")) {
+    return trimmed;
+  }
+  return `${trimmed} (${level})`;
+}
+
+interface TrendSeriesMeta {
+  key: string;
+  label: string;
+  level: "L1" | "L2" | "SUPPORTING";
+  color: string;
+  latestScore: number | null;
+}
+
+interface TooltipPayloadItem {
+  dataKey?: string | number;
+  name?: string;
+  value?: number | null;
+  color?: string;
+  payload?: { label?: string; month?: string };
+}
+
+interface CustomTrendTooltipProps {
+  active?: boolean;
+  payload?: TooltipPayloadItem[];
+  label?: string;
+}
+
+function TrendTooltipContent({
+  active,
+  payload,
+  label,
+}: CustomTrendTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+
+  const validItems = payload
+    .filter(
+      (item): item is TooltipPayloadItem & { value: number } =>
+        typeof item.value === "number" && Number.isFinite(item.value)
+    )
+    .sort((a, b) => a.value - b.value);
+
+  if (validItems.length === 0) return null;
+
+  const fullLabel = validItems[0]?.payload?.label || label || "";
+  const useTwoCols = validItems.length > 6;
+
+  return (
+    <div
+      className={`rounded-xl border border-border bg-popover/95 px-3.5 py-2.5 text-popover-foreground shadow-xl backdrop-blur-xs ${
+        useTwoCols ? "w-[440px] max-w-[82vw]" : "w-[240px]"
+      }`}
+    >
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-border/70 pb-1.5">
+        <span className="text-xs font-semibold text-foreground">
+          {fullLabel}
+        </span>
+        <span className="font-mono text-[11px] text-muted-foreground">
+          {validItems.length} unit
+        </span>
+      </div>
+
+      <div
+        className={
+          useTwoCols
+            ? "grid grid-cols-2 gap-x-5 gap-y-1"
+            : "flex flex-col gap-1"
+        }
+      >
+        {validItems.map((item) => {
+          const scoreClass =
+            item.value >= 95
+              ? "text-[var(--pulse-ok-text)]"
+              : item.value >= 85
+                ? "text-[var(--pulse-warn-text)]"
+                : "text-[var(--pulse-bad-text)]";
+
+          return (
+            <div
+              key={String(item.dataKey ?? item.name)}
+              className="flex min-w-0 items-center justify-between gap-2 text-[11.5px]"
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="truncate text-foreground/90">{item.name}</span>
+              </span>
+              <span
+                className={`shrink-0 font-mono text-[11.5px] font-semibold tabular-nums ${scoreClass}`}
+              >
+                {item.value.toFixed(2)}%
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function heatCellClass(status: ScorecardStatus): string {
   switch (status) {
@@ -83,73 +194,161 @@ function heatCellClass(status: ScorecardStatus): string {
 
 interface DepartmentTrendChartProps {
   chartData: Array<Record<string, string | number | null>>;
-  deptSeriesMeta: Array<{ key: string; label: string }>;
+  series: TrendSeriesMeta[];
+  focusedKey: string | null;
+  onToggleFocus: (key: string) => void;
+  onResetFocus: () => void;
 }
 
 const DepartmentTrendChart = React.memo(function DepartmentTrendChart({
   chartData,
-  deptSeriesMeta,
+  series,
+  focusedKey,
+  onToggleFocus,
+  onResetFocus,
 }: DepartmentTrendChartProps) {
+  const { yMin, yTicks } = React.useMemo(() => {
+    let minVal = 100;
+    for (const point of chartData) {
+      for (const s of series) {
+        if (focusedKey && s.key !== focusedKey) continue;
+        const v = point[s.key];
+        if (typeof v === "number" && v < minVal) {
+          minVal = v;
+        }
+      }
+    }
+    const floor =
+      minVal < 70 ? Math.max(0, Math.floor(minVal / 10) * 10 - 10) : 70;
+    const step = floor <= 50 ? 25 : 10;
+    const ticks: number[] = [];
+    for (let t = floor; t <= 100; t += step) {
+      ticks.push(t);
+    }
+    if (ticks[ticks.length - 1] !== 100) {
+      ticks.push(100);
+    }
+    return { yMin: floor, yTicks: ticks };
+  }, [chartData, series, focusedKey]);
+
+  const visibleSeries = React.useMemo(
+    () =>
+      focusedKey ? series.filter((s) => s.key === focusedKey) : series,
+    [series, focusedKey]
+  );
+
   return (
-    <div className="h-[310px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={chartData}
-          margin={{ top: 8, right: 16, left: -10, bottom: 4 }}
-        >
-          <CartesianGrid
-            strokeDasharray="3 3"
-            vertical={false}
-            stroke="var(--border)"
-          />
-          <XAxis
-            dataKey="month"
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            domain={[70, 100]}
-            tickFormatter={(v) => `${v}%`}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <Tooltip
-            formatter={(value) =>
-              typeof value === "number" ? `${value.toFixed(2)}%` : "-"
-            }
-            contentStyle={{
-              backgroundColor: "var(--popover)",
-              borderColor: "var(--border)",
-              borderRadius: "10px",
-              fontSize: "12px",
-              color: "var(--popover-foreground)",
-            }}
-            labelStyle={{
-              color: "var(--popover-foreground)",
-              fontWeight: 600,
-              marginBottom: "4px",
-            }}
-            itemStyle={{ fontSize: "12px" }}
-          />
-          <Legend wrapperStyle={{ fontSize: "11.5px", paddingTop: "8px" }} />
-          {deptSeriesMeta.map((group, idx) => (
-            <Line
-              key={group.key}
-              type="monotone"
-              dataKey={group.key}
-              name={group.label}
-              stroke={DEPT_PALETTE[idx % DEPT_PALETTE.length]}
-              strokeWidth={2.2}
-              dot={{ r: 2.5 }}
-              activeDot={{ r: 4.5 }}
-              connectNulls
-              isAnimationActive={false}
+    <div className="flex flex-col">
+      <div className="h-[290px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={chartData}
+            margin={{ top: 10, right: 16, left: -12, bottom: 4 }}
+          >
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke="var(--border)"
             />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
+            <XAxis
+              dataKey="month"
+              tick={{ fontSize: 11.5, fill: "var(--muted-foreground)" }}
+              tickMargin={8}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              domain={[yMin, 100]}
+              ticks={yTicks}
+              tickFormatter={(v) => `${v}%`}
+              tick={{ fontSize: 11.5, fill: "var(--muted-foreground)" }}
+              tickMargin={6}
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip
+              content={<TrendTooltipContent />}
+              cursor={{
+                stroke: "var(--muted-foreground)",
+                strokeWidth: 1,
+                strokeDasharray: "4 4",
+              }}
+              wrapperStyle={{ zIndex: 40, pointerEvents: "none" }}
+            />
+            {visibleSeries.map((group) => (
+              <Line
+                key={group.key}
+                type="monotone"
+                dataKey={group.key}
+                name={group.label}
+                stroke={group.color}
+                strokeWidth={focusedKey === group.key ? 2.8 : 2}
+                dot={{ r: focusedKey === group.key ? 3.5 : 2.5, strokeWidth: 0 }}
+                activeDot={{ r: 5 }}
+                connectNulls
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Custom Interactive Legend Strip (cleanly separated from SVG plot area) */}
+      <div className="mt-4 border-t border-border/70 pt-3.5">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Klik unit untuk fokus pada satu garis tren
+          </span>
+          {focusedKey && (
+            <button
+              type="button"
+              onClick={onResetFocus}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-[var(--pulse-red-text)] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <RotateCcw aria-hidden="true" className="size-3" />
+              Tampilkan semua
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {series.map((group) => {
+            const isSelected = focusedKey === group.key;
+            const isDimmed = focusedKey !== null && !isSelected;
+
+            return (
+              <button
+                key={group.key}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onToggleFocus(group.key)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isSelected
+                    ? "border-primary bg-primary/10 font-semibold text-foreground"
+                    : isDimmed
+                      ? "border-border/50 bg-transparent text-muted-foreground/55 hover:border-border hover:text-foreground"
+                      : "border-border/80 bg-muted/25 text-foreground/90 hover:border-border hover:bg-muted/60"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor: group.color,
+                    opacity: isDimmed ? 0.35 : 1,
+                  }}
+                />
+                <span className="whitespace-nowrap">{group.label}</span>
+                {group.latestScore !== null && (
+                  <span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                    {group.latestScore.toFixed(1)}%
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 });
@@ -171,6 +370,9 @@ export function TrendHeatmapWorkspace({
   );
   const [search, setSearch] = React.useState("");
   const deferredSearch = React.useDeferredValue(search);
+  const [focusedUnitKey, setFocusedUnitKey] = React.useState<string | null>(
+    null
+  );
   const [activeKpi, setActiveKpi] = React.useState<PerformanceKpiRow | null>(
     null
   );
@@ -189,10 +391,15 @@ export function TrendHeatmapWorkspace({
     [dataset.kpis, levelFilter]
   );
 
-  const deptSeriesMeta = React.useMemo(() => {
+  const deptGroups = React.useMemo(() => {
     const map = new Map<
       string,
-      { key: string; label: string; kpis: PerformanceKpiRow[] }
+      {
+        key: string;
+        label: string;
+        level: "L1" | "L2" | "SUPPORTING";
+        kpis: PerformanceKpiRow[];
+      }
     >();
     for (const kpi of levelKpis) {
       const key = `${kpi.dept}_${kpi.level}`;
@@ -202,7 +409,8 @@ export function TrendHeatmapWorkspace({
       } else {
         map.set(key, {
           key,
-          label: `${kpi.dept} (${kpi.level})`,
+          label: formatCleanUnitLabel(kpi.dept, kpi.level),
+          level: kpi.level,
           kpis: [kpi],
         });
       }
@@ -210,13 +418,16 @@ export function TrendHeatmapWorkspace({
     return Array.from(map.values());
   }, [levelKpis]);
 
-  const chartData = React.useMemo(() => {
-    return visiblePeriods.map((p) => {
+  const { chartData, activeSeries } = React.useMemo(() => {
+    const latestByKey = new Map<string, number | null>();
+    const hasAnyData = new Set<string>();
+
+    const points = visiblePeriods.map((p) => {
       const point: Record<string, string | number | null> = {
         month: p.shortLabel,
         label: p.label,
       };
-      for (const group of deptSeriesMeta) {
+      for (const group of deptGroups) {
         let weightedEarned = 0;
         let totalWeight = 0;
         for (const kpi of group.kpis) {
@@ -226,14 +437,47 @@ export function TrendHeatmapWorkspace({
           weightedEarned += (m.achievementPct / 100) * w;
           totalWeight += w;
         }
-        point[group.key] =
+        const score =
           totalWeight > 0
             ? Math.round((weightedEarned / totalWeight) * 10000) / 100
             : null;
+        point[group.key] = score;
+        if (score !== null) {
+          hasAnyData.add(group.key);
+          latestByKey.set(group.key, score);
+        }
       }
       return point;
     });
-  }, [visiblePeriods, deptSeriesMeta]);
+
+    const seriesList: TrendSeriesMeta[] = deptGroups
+      .filter((g) => hasAnyData.has(g.key))
+      .map((g, idx) => ({
+        key: g.key,
+        label: g.label,
+        level: g.level,
+        color: DEPT_PALETTE[idx % DEPT_PALETTE.length]!,
+        latestScore: latestByKey.get(g.key) ?? null,
+      }));
+
+    return { chartData: points, activeSeries: seriesList };
+  }, [visiblePeriods, deptGroups]);
+
+  const effectiveFocusedKey = React.useMemo(
+    () =>
+      focusedUnitKey && activeSeries.some((s) => s.key === focusedUnitKey)
+        ? focusedUnitKey
+        : null,
+    [focusedUnitKey, activeSeries]
+  );
+
+  const handleToggleFocus = React.useCallback((key: string) => {
+    setFocusedUnitKey((prev) => (prev === key ? null : key));
+  }, []);
+
+  const handleResetFocus = React.useCallback(() => {
+    setFocusedUnitKey(null);
+  }, []);
 
   const filteredHeatmapKpis = React.useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
@@ -276,22 +520,21 @@ export function TrendHeatmapWorkspace({
       )}
 
       {/* Top strip: Monthly-only selector + level filter */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-card px-3 text-xs font-semibold whitespace-nowrap text-foreground">
             <Calendar
               aria-hidden="true"
-              className="size-3.5 text-[var(--pulse-red-text)]"
+              className="size-3.5 shrink-0 text-[var(--pulse-red-text)]"
             />
-            Rentang Bulanan: {visiblePeriods[0]?.shortLabel} - {cutoffLabel}
+            {visiblePeriods[0]?.shortLabel} - {cutoffLabel}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-            Cakupan:{" "}
-            <strong className="text-foreground">{scopeLabel}</strong>
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-card px-3 text-xs whitespace-nowrap text-muted-foreground">
+            Cakupan: <strong className="text-foreground">{scopeLabel}</strong>
           </span>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           {dataset.availableYears.length > 1 && (
             <Select
               value={String(dataset.year)}
@@ -385,11 +628,12 @@ export function TrendHeatmapWorkspace({
             </p>
           </div>
           <span className="font-mono text-xs text-muted-foreground">
-            {deptSeriesMeta.length} departemen · {visiblePeriods.length} bulan
+            {activeSeries.length} departemen terukur · {visiblePeriods.length}{" "}
+            bulan
           </span>
         </div>
 
-        {deptSeriesMeta.length === 0 ? (
+        {activeSeries.length === 0 ? (
           <div className="flex h-[220px] flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed border-border bg-muted/20 p-6 text-center">
             <p className="text-sm font-semibold text-foreground">
               Belum ada data tren KPI bulanan
@@ -429,7 +673,10 @@ export function TrendHeatmapWorkspace({
         ) : (
           <DepartmentTrendChart
             chartData={chartData}
-            deptSeriesMeta={deptSeriesMeta}
+            series={activeSeries}
+            focusedKey={effectiveFocusedKey}
+            onToggleFocus={handleToggleFocus}
+            onResetFocus={handleResetFocus}
           />
         )}
       </div>

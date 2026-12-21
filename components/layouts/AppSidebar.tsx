@@ -268,20 +268,21 @@ export function AppSidebar({
       className="border-r border-sidebar-border bg-sidebar"
       {...props}
     >
-      <SidebarHeader className="pulse-sb-head p-0">
+      <SidebarHeader className="pulse-sb-head h-[68px] shrink-0 justify-center gap-0 border-b border-white/10 p-0">
         <Link
           href="/dashboard"
           onClick={() => setOpenMobile(false)}
           aria-label="Beranda NSOC PULSE"
-          className="relative z-10 flex items-center px-[18px] py-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
+          className="relative z-10 flex h-full items-center px-[18px] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
         >
           <BrandLogo
-            size="md"
+            size="sm"
             inverted
+            showSubtitle={false}
             className="group-data-[collapsible=icon]:hidden"
           />
           <BrandLogo
-            size="md"
+            size="sm"
             inverted
             collapsed
             className="hidden group-data-[collapsible=icon]:flex"

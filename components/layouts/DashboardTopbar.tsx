@@ -97,7 +97,7 @@ export function DashboardTopbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur-[10px] sm:gap-3.5 sm:px-7">
+    <header className="sticky top-0 z-20 flex h-[68px] shrink-0 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-[10px] sm:gap-3.5 sm:px-7">
       <button
         type="button"
         onClick={toggleSidebar}

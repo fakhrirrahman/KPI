@@ -54,7 +54,6 @@ import {
   evaluateScoring,
   formatTierCondition,
   roundScore,
-  summarizeScoringScheme,
 } from "@/lib/kpi/scoring";
 
 function achievementMeta(status: string): { label: string; chipClass: string } {
@@ -160,10 +159,11 @@ export function KpiEntriesWorkspace({
     "ACHIEVED" | "NOT_ACHIEVED" | "ON_PROGRESS" | "NA"
   >("ON_PROGRESS");
   const [remark, setRemark] = React.useState("");
-  const [entryStatus, setEntryStatus] = React.useState<"DRAFT" | "SUBMITTED">(
-    "SUBMITTED"
-  );
-  const [saving, setSaving] = React.useState(false);
+  const [manualOverride, setManualOverride] = React.useState(false);
+  const [savingMode, setSavingMode] = React.useState<
+    "DRAFT" | "SUBMITTED" | null
+  >(null);
+  const saving = savingMode !== null;
 
   // Admin Check / Revision dialog
   const [checkDialogOpen, setCheckDialogOpen] = React.useState(false);
@@ -308,6 +308,11 @@ export function KpiEntriesWorkspace({
   function handleActualValueChange(nextVal: string) {
     setActualValue(nextVal);
     if (!activeDef?.scoringScheme) return;
+    if (!nextVal.trim()) {
+      setScore("0");
+      setAchievementStatus("ON_PROGRESS");
+      return;
+    }
     const evaluation = evaluateScoring(
       activeDef.scoringScheme,
       nextVal,
@@ -341,15 +346,14 @@ export function KpiEntriesWorkspace({
         | "NA") || "ON_PROGRESS"
     );
     setRemark(existing?.remark ?? "");
-    setEntryStatus(existing?.status === "DRAFT" ? "DRAFT" : "SUBMITTED");
+    setManualOverride(!def.scoringScheme);
     setEntryDialogOpen(true);
   }
 
-  async function handleSaveEntry(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitEntry(targetStatus: "DRAFT" | "SUBMITTED") {
     if (!activeDef || !selectedPeriodId) return;
 
-    setSaving(true);
+    setSavingMode(targetStatus);
     try {
       const res = await fetch("/api/kpi-entries", {
         method: "POST",
@@ -361,7 +365,7 @@ export function KpiEntriesWorkspace({
           score: Number(score),
           achievementStatus,
           remark: remark.trim() || null,
-          status: entryStatus,
+          status: targetStatus,
         }),
       });
       const json = (await res.json()) as {
@@ -373,7 +377,10 @@ export function KpiEntriesWorkspace({
       }
 
       toast.add({
-        title: `KPI ${activeDef.code} tersimpan`,
+        title:
+          targetStatus === "SUBMITTED"
+            ? `KPI ${activeDef.code} terkirim untuk verifikasi`
+            : `Draft KPI ${activeDef.code} tersimpan`,
         type: "success",
       });
       setEntryDialogOpen(false);
@@ -386,8 +393,13 @@ export function KpiEntriesWorkspace({
         type: "error",
       });
     } finally {
-      setSaving(false);
+      setSavingMode(null);
     }
+  }
+
+  function handleSaveEntry(e: React.FormEvent) {
+    e.preventDefault();
+    void submitEntry("SUBMITTED");
   }
 
   function openCheckDialog(entry: KpiEntryDto) {
@@ -883,180 +895,363 @@ export function KpiEntriesWorkspace({
 
       {/* Input / Edit KPI Entry Dialog */}
       <Dialog open={entryDialogOpen} onOpenChange={setEntryDialogOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
-            <DialogTitle>
-              Input KPI: {activeDef?.code} ({selectedPeriod?.label})
-            </DialogTitle>
-            <DialogDescription>
-              {activeDef?.metric} · Target:{" "}
-              <span className="font-mono">{activeDef?.target}</span> · Bobot:{" "}
-              <span className="font-mono">{activeDef?.weight} poin</span>
+            <div className="flex flex-wrap items-center gap-2 pr-6">
+              <DialogTitle className="text-base font-bold">
+                Isi Realisasi KPI
+              </DialogTitle>
+              {activeDef && (
+                <span className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                  {activeDef.code}
+                </span>
+              )}
+              {selectedPeriod && (
+                <span className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  {selectedPeriod.label}
+                </span>
+              )}
+            </div>
+            <DialogDescription className="pt-0.5 text-xs leading-relaxed">
+              {activeDef?.metric}
             </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSaveEntry} className="space-y-4">
-            {activeDef?.scoringScheme ? (
-              <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+            {activeDef && (
+              <div className="flex flex-wrap items-center gap-2 pt-1.5 text-xs">
+                <span className="rounded-lg border border-border bg-muted/35 px-2.5 py-1 text-muted-foreground">
+                  Target:{" "}
                   <strong className="font-mono text-foreground">
-                    Master Scoring: {activeDef.scoringScheme.code}
+                    {activeDef.target}
                   </strong>
-                  {liveScoringEval?.matched && liveScoringEval.tier && (
-                    <span className="pulse-chip-good rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold">
-                      Cocok: {liveScoringEval.tier.label} (
-                      {Math.round(liveScoringEval.scoreRatio * 100)}%)
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-muted-foreground">
-                  {summarizeScoringScheme(activeDef.scoringScheme)}
-                </p>
+                </span>
+                <span className="rounded-lg border border-border bg-muted/35 px-2.5 py-1 text-muted-foreground">
+                  Bobot Maks:{" "}
+                  <strong className="font-mono text-foreground">
+                    {activeDef.weight} poin
+                  </strong>
+                </span>
               </div>
-            ) : activeDef?.scoringCriteria ? (
-              <div className="rounded-md bg-muted p-2.5 text-xs text-muted-foreground">
-                <strong>Kriteria Penilaian:</strong> {activeDef.scoringCriteria}
-              </div>
-            ) : null}
+            )}
+          </DialogHeader>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="entry-actual">Actual Value</Label>
-                {activeDef?.scoringScheme?.valueType === "COMPLIANCE" ? (
-                  <Select
-                    value={actualValue || "__empty__"}
-                    onValueChange={(v) =>
-                      handleActualValueChange(
-                        !v || v === "__empty__" ? "" : v
-                      )
-                    }
-                  >
-                    <SelectTrigger id="entry-actual" className="w-full">
-                      <SelectValue>
-                        {activeDef.scoringScheme.tiers.find(
-                          (t) => (t.matchText || t.label) === actualValue
-                        )?.label || "Pilih hasil compliance..."}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__empty__">
-                        Pilih hasil compliance...
-                      </SelectItem>
-                      {activeDef.scoringScheme.tiers.map((tier, idx) => {
-                        const val = tier.matchText || tier.label;
-                        return (
-                          <SelectItem key={tier.id ?? idx} value={val}>
-                            {tier.label} ({Math.round(tier.scoreRatio * 100)}%)
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectContent>
-                  </Select>
-                ) : (
+          <form onSubmit={handleSaveEntry} className="space-y-4">
+            {/* Step 1: Hasil Aktual */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label
+                  htmlFor="entry-actual"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  {activeDef?.scoringScheme?.valueType === "COMPLIANCE"
+                    ? "Pilih Hasil Pencapaian Aktual"
+                    : "Masukkan Hasil Aktual"}
+                </Label>
+                {activeDef?.scoringScheme?.unitLabel && (
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    Satuan: {activeDef.scoringScheme.unitLabel}
+                  </span>
+                )}
+              </div>
+
+              {activeDef?.scoringScheme?.valueType === "COMPLIANCE" ? (
+                <div
+                  role="radiogroup"
+                  aria-label="Pilih hasil pencapaian aktual"
+                  className="grid grid-cols-1 gap-2"
+                >
+                  {[...activeDef.scoringScheme.tiers]
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                    .map((tier, idx) => {
+                      const val = tier.matchText || tier.label;
+                      const isSelected = actualValue === val;
+                      const tierPts = roundScore(
+                        activeDef.weight * tier.scoreRatio,
+                        2
+                      );
+                      const tierPct = Math.round(tier.scoreRatio * 100);
+                      const statusMeta = achievementMeta(
+                        tier.achievementStatus
+                      );
+
+                      return (
+                        <button
+                          key={tier.id ?? idx}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => handleActualValueChange(val)}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            isSelected
+                              ? "border-primary bg-primary/10"
+                              : "border-border bg-card hover:border-foreground/30 hover:bg-muted/40"
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className={`grid size-4 shrink-0 place-items-center rounded-full border ${
+                                isSelected
+                                  ? "border-primary bg-primary"
+                                  : "border-muted-foreground/50"
+                              }`}
+                            >
+                              {isSelected && (
+                                <span className="size-1.5 rounded-full bg-white" />
+                              )}
+                            </span>
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {tier.label}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
+                              {tierPts} poin ({tierPct}%)
+                            </span>
+                            <span
+                              className={`${statusMeta.chipClass} rounded-full px-2 py-0.5 text-[10.5px] font-semibold`}
+                            >
+                              {statusMeta.label}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              ) : (
+                <>
                   <Input
                     id="entry-actual"
                     value={actualValue}
                     onChange={(e) => handleActualValueChange(e.target.value)}
                     placeholder={
-                      activeDef?.scoringScheme?.tiers[0]
-                        ? `Mis. ${formatTierCondition(activeDef.scoringScheme.tiers[0], activeDef.scoringScheme.unitLabel)}`
-                        : "Mis. 99.4% atau 0 incident"
+                      activeDef?.scoringScheme?.unitLabel === "%"
+                        ? "Contoh: 98% atau 97.5%"
+                        : activeDef?.scoringScheme?.valueType === "DURATION_MIN"
+                          ? "Contoh: 8.5 menit atau 0:08:30"
+                          : activeDef?.scoringScheme?.valueType === "DURATION_HR"
+                            ? "Contoh: 6.5 jam"
+                            : "Masukkan nilai hasil aktual..."
                     }
+                    className="h-10 rounded-[10px] font-mono"
                   />
-                )}
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="entry-score">
-                  Score{" "}
-                  {activeDef?.scoringScheme ? "(Otomatis / bisa diedit)" : ""}
-                </Label>
-                <Input
-                  id="entry-score"
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  max={1000}
-                  value={score}
-                  onChange={(e) => setScore(e.target.value)}
-                  required
-                  className="font-mono"
-                />
-              </div>
+
+                  {activeDef?.scoringScheme && (
+                    <div className="space-y-1.5 pt-0.5">
+                      <p className="text-[11px] font-medium text-muted-foreground">
+                        Panduan penilaian ({activeDef.scoringScheme.name}):
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[...activeDef.scoringScheme.tiers]
+                          .sort((a, b) => a.sortOrder - b.sortOrder)
+                          .map((tier, idx) => {
+                            const isMatched =
+                              liveScoringEval?.matched &&
+                              liveScoringEval.tier?.label === tier.label;
+                            const tierPts = roundScore(
+                              activeDef.weight * tier.scoreRatio,
+                              2
+                            );
+                            const tierMeta = achievementMeta(
+                              tier.achievementStatus
+                            );
+
+                            return (
+                              <span
+                                key={tier.id ?? idx}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition-colors ${
+                                  isMatched
+                                    ? `${tierMeta.chipClass} border-current font-semibold`
+                                    : "border-border/80 bg-muted/30 text-muted-foreground"
+                                }`}
+                              >
+                                <span className="font-mono">
+                                  {formatTierCondition(
+                                    tier,
+                                    activeDef.scoringScheme?.unitLabel
+                                  )}
+                                </span>
+                                <span aria-hidden="true">→</span>
+                                <span className="font-mono font-semibold">
+                                  {tierPts} poin
+                                </span>
+                              </span>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {!activeDef?.scoringScheme && activeDef?.scoringCriteria && (
+                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                  <strong className="text-foreground">Kriteria:</strong>{" "}
+                  {activeDef.scoringCriteria}
+                </p>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="entry-achievement">Achievement Status</Label>
-                <Select
-                  value={achievementStatus}
-                  onValueChange={(v) =>
-                    setAchievementStatus(
-                      (v as
-                        | "ACHIEVED"
-                        | "NOT_ACHIEVED"
-                        | "ON_PROGRESS"
-                        | "NA") || "ON_PROGRESS"
-                    )
-                  }
-                >
-                  <SelectTrigger id="entry-achievement" className="w-full">
-                    <SelectValue>{achievementStatus}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACHIEVED">ACHIEVED</SelectItem>
-                    <SelectItem value="ON_PROGRESS">ON_PROGRESS</SelectItem>
-                    <SelectItem value="NOT_ACHIEVED">NOT_ACHIEVED</SelectItem>
-                    <SelectItem value="NA">NA</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="entry-status">Status Pengisian</Label>
-                <Select
-                  value={entryStatus}
-                  onValueChange={(v) =>
-                    setEntryStatus((v as "DRAFT" | "SUBMITTED") || "SUBMITTED")
-                  }
-                >
-                  <SelectTrigger id="entry-status" className="w-full">
-                    <SelectValue>
-                      {entryStatus === "SUBMITTED"
-                        ? "SUBMITTED (Siap Dicek)"
-                        : "DRAFT"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="SUBMITTED">
-                      SUBMITTED (Siap Dicek)
-                    </SelectItem>
-                    <SelectItem value="DRAFT">DRAFT</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            {/* Step 2: Ringkasan Hasil Penilaian Otomatis */}
+            {(() => {
+              const numericScore = Number(score) || 0;
+              const maxWeight = activeDef?.weight ?? 0;
+              const pct =
+                maxWeight > 0
+                  ? Math.min(100, Math.round((numericScore / maxWeight) * 100))
+                  : 0;
+              const hasValue = actualValue.trim().length > 0;
+              const statusMeta = hasValue
+                ? achievementMeta(achievementStatus)
+                : { label: "Belum diisi", chipClass: "pulse-chip-na" };
 
+              return (
+                <div className="rounded-xl border border-border bg-muted/30 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Hasil Penilaian{" "}
+                      {manualOverride ? "(Manual)" : "(Otomatis)"}
+                    </span>
+                    {activeDef?.scoringScheme && (
+                      <button
+                        type="button"
+                        onClick={() => setManualOverride((v) => !v)}
+                        className="cursor-pointer text-[11px] font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {manualOverride
+                          ? "Tutup edit manual"
+                          : "Sesuaikan manual"}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-2xl font-bold text-foreground tabular-nums">
+                        {numericScore}
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        / {maxWeight} poin ({pct}%)
+                      </span>
+                    </div>
+                    <span
+                      className={`${statusMeta.chipClass} inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold`}
+                    >
+                      {statusMeta.label}
+                    </span>
+                  </div>
+
+                  {manualOverride && (
+                    <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border/70 pt-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="entry-score" className="text-xs">
+                          Skor (Poin)
+                        </Label>
+                        <Input
+                          id="entry-score"
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          max={1000}
+                          value={score}
+                          onChange={(e) => setScore(e.target.value)}
+                          required
+                          className="h-9 rounded-[10px] font-mono"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="entry-achievement" className="text-xs">
+                          Status Capaian
+                        </Label>
+                        <Select
+                          value={achievementStatus}
+                          onValueChange={(v) =>
+                            setAchievementStatus(
+                              (v as
+                                | "ACHIEVED"
+                                | "NOT_ACHIEVED"
+                                | "ON_PROGRESS"
+                                | "NA") || "ON_PROGRESS"
+                            )
+                          }
+                        >
+                          <SelectTrigger
+                            id="entry-achievement"
+                            className="h-9 w-full rounded-[10px] text-xs"
+                          >
+                            <SelectValue>
+                              {achievementMeta(achievementStatus).label}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ACHIEVED">Tercapai</SelectItem>
+                            <SelectItem value="ON_PROGRESS">
+                              Di bawah target
+                            </SelectItem>
+                            <SelectItem value="NOT_ACHIEVED">
+                              Tidak tercapai
+                            </SelectItem>
+                            <SelectItem value="NA">
+                              Tidak berlaku (N/A)
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Step 3: Catatan Opsional */}
             <div className="grid gap-1.5">
-              <Label htmlFor="entry-remark">Remark / Keterangan</Label>
+              <Label
+                htmlFor="entry-remark"
+                className="text-xs font-semibold text-foreground"
+              >
+                Catatan / Bukti Pendukung{" "}
+                <span className="font-normal text-muted-foreground">
+                  (opsional)
+                </span>
+              </Label>
               <textarea
                 id="entry-remark"
-                rows={3}
+                rows={2}
                 value={remark}
                 onChange={(e) => setRemark(e.target.value)}
-                placeholder="Catatan pendukung atau link bukti (opsional)"
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                placeholder="Tambahkan keterangan atau tautan laporan jika diperlukan..."
+                className="w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-between">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setEntryDialogOpen(false)}
+                disabled={saving}
+                className="h-10 rounded-[10px]"
               >
                 Batal
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? "Menyimpan..." : "Simpan Realisasi"}
-              </Button>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => void submitEntry("DRAFT")}
+                  className="h-10 rounded-[10px]"
+                >
+                  {savingMode === "DRAFT" ? "Menyimpan..." : "Simpan Draft"}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  className="pulse-btn-primary h-10 rounded-[10px] border-0 px-4"
+                >
+                  {savingMode === "SUBMITTED"
+                    ? "Mengirim..."
+                    : "Simpan & Kirim"}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1068,12 +1263,14 @@ export function KpiEntriesWorkspace({
           <DialogHeader>
             <DialogTitle>Verifikasi Isian KPI (Admin)</DialogTitle>
             <DialogDescription>
-              Actual:{" "}
-              <span className="font-mono">
+              Hasil Aktual:{" "}
+              <span className="font-mono font-semibold text-foreground">
                 {checkingEntry?.actualValue ?? "-"}
               </span>{" "}
-              · Score:{" "}
-              <span className="font-mono">{checkingEntry?.score ?? 0}</span>
+              · Skor:{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {checkingEntry?.score ?? 0} poin
+              </span>
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -1085,7 +1282,7 @@ export function KpiEntriesWorkspace({
                 value={reviewNote}
                 onChange={(e) => setReviewNote(e.target.value)}
                 placeholder="Isi catatan jika meminta revisi atau catatan persetujuan"
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                className="w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -1095,6 +1292,7 @@ export function KpiEntriesWorkspace({
                 variant="destructive"
                 disabled={checking}
                 onClick={() => void handleCheckDecision(false)}
+                className="h-10 rounded-[10px]"
               >
                 <RotateCcw className="size-4" />
                 Minta Revisi
@@ -1103,9 +1301,10 @@ export function KpiEntriesWorkspace({
                 type="button"
                 disabled={checking}
                 onClick={() => void handleCheckDecision(true)}
+                className="pulse-btn-primary h-10 rounded-[10px] border-0"
               >
                 <CheckCircle2 className="size-4" />
-                Tandai Checked
+                Setujui & Verifikasi
               </Button>
             </DialogFooter>
           </div>
