@@ -11,4 +11,15 @@ export const authRoutes: ApiRoute[] = [
   },
   { method: "POST", path: "/auth/logout", handler: authController.logout },
   { method: "GET", path: "/auth/me", handler: authController.me },
+  {
+    method: "POST",
+    path: "/auth/change-password",
+    handler: authController.changePassword,
+    rateLimit: API_RATE_LIMIT_POLICIES.LOGIN_IP,
+  },
+  {
+    method: "PATCH",
+    path: "/auth/profile",
+    handler: authController.updateProfile,
+  },
 ];

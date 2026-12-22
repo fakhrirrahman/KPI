@@ -8,23 +8,69 @@ interface RealtimeMessage {
   ts: number;
 }
 
+type BroadcastEnvelope =
+  | { kind: "tags"; tags: string[] }
+  | { kind: "notification"; payload: RealtimeNotificationPayload };
+
 type TagListener = (tags: string[]) => void;
 type NotificationListener = (notification: RealtimeNotificationPayload) => void;
 
+const BROADCAST_CHANNEL_NAME = "nsoc-pulse-realtime-v1";
+const LEADER_LOCK_NAME = "nsoc-pulse-sse-leader-v1";
+
 const tagListeners = new Set<TagListener>();
 const notificationListeners = new Set<NotificationListener>();
+
 let sharedEventSource: EventSource | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let broadcastChannel: BroadcastChannel | null = null;
+let lockAbortController: AbortController | null = null;
+let releaseLeaderLock: (() => void) | null = null;
+let isTransportActive = false;
+let isSseLeader = false;
+let unloadBound = false;
 
 function totalListeners(): number {
   return tagListeners.size + notificationListeners.size;
 }
 
-function openSharedEventSource() {
+function dispatchTagsLocally(tags: string[]) {
+  if (tags.length === 0) return;
+  for (const listener of tagListeners) {
+    listener(tags);
+  }
+}
+
+function dispatchNotificationLocally(payload: RealtimeNotificationPayload) {
+  for (const listener of notificationListeners) {
+    listener(payload);
+  }
+}
+
+function postToPeerTabs(envelope: BroadcastEnvelope) {
+  try {
+    broadcastChannel?.postMessage(envelope);
+  } catch {
+    // Abaikan jika channel sudah ditutup
+  }
+}
+
+function closeEventSourceOnly() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (sharedEventSource) {
+    sharedEventSource.close();
+    sharedEventSource = null;
+  }
+}
+
+function openLeaderEventSource() {
   if (typeof window === "undefined" || typeof EventSource === "undefined") {
     return;
   }
-  if (sharedEventSource || totalListeners() === 0) {
+  if (!isTransportActive || !isSseLeader || sharedEventSource) {
     return;
   }
 
@@ -35,9 +81,8 @@ function openSharedEventSource() {
     try {
       const parsed = JSON.parse(event.data) as RealtimeMessage;
       if (!Array.isArray(parsed.tags) || parsed.tags.length === 0) return;
-      for (const listener of tagListeners) {
-        listener(parsed.tags);
-      }
+      dispatchTagsLocally(parsed.tags);
+      postToPeerTabs({ kind: "tags", tags: parsed.tags });
     } catch {
       // Abaikan payload non-JSON (mis. heartbeat)
     }
@@ -49,9 +94,8 @@ function openSharedEventSource() {
         (event as MessageEvent<string>).data
       ) as RealtimeNotificationPayload;
       if (!parsed || typeof parsed.id !== "number") return;
-      for (const listener of notificationListeners) {
-        listener(parsed);
-      }
+      dispatchNotificationLocally(parsed);
+      postToPeerTabs({ kind: "notification", payload: parsed });
     } catch {
       // Abaikan payload rusak
     }
@@ -62,25 +106,102 @@ function openSharedEventSource() {
     if (sharedEventSource === es) {
       sharedEventSource = null;
     }
-    if (totalListeners() > 0 && !reconnectTimer) {
+    if (isTransportActive && isSseLeader && !reconnectTimer) {
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
-        openSharedEventSource();
+        openLeaderEventSource();
       }, 3000);
     }
   };
 }
 
-function closeSharedEventSourceIfIdle() {
+function teardownTransport() {
+  isTransportActive = false;
+  isSseLeader = false;
+  closeEventSourceOnly();
+
+  if (lockAbortController) {
+    lockAbortController.abort();
+    lockAbortController = null;
+  }
+  if (releaseLeaderLock) {
+    releaseLeaderLock();
+    releaseLeaderLock = null;
+  }
+  if (broadcastChannel) {
+    broadcastChannel.close();
+    broadcastChannel = null;
+  }
+}
+
+function ensureUnloadHandler() {
+  if (unloadBound || typeof window === "undefined") return;
+  unloadBound = true;
+  // Bebaskan koneksi SSE dan lock seketika saat tab ditutup / refresh
+  window.addEventListener("pagehide", () => {
+    teardownTransport();
+  });
+}
+
+function startTransport() {
+  if (typeof window === "undefined" || totalListeners() === 0) return;
+  if (isTransportActive) return;
+
+  ensureUnloadHandler();
+  isTransportActive = true;
+
+  const canCoordinateAcrossTabs =
+    typeof BroadcastChannel !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    "locks" in navigator &&
+    typeof navigator.locks?.request === "function";
+
+  if (!canCoordinateAcrossTabs) {
+    isSseLeader = true;
+    openLeaderEventSource();
+    return;
+  }
+
+  const channel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+  broadcastChannel = channel;
+  channel.onmessage = (event: MessageEvent<BroadcastEnvelope>) => {
+    const msg = event.data;
+    if (!msg) return;
+    if (msg.kind === "tags") {
+      dispatchTagsLocally(msg.tags);
+    } else if (msg.kind === "notification") {
+      dispatchNotificationLocally(msg.payload);
+    }
+  };
+
+  // Hanya 1 tab pemenang Web Lock yang membuka koneksi SSE `/api/events`.
+  // Tab lain menerima event lewat BroadcastChannel tanpa memakan slot HTTP/1.1.
+  const controller = new AbortController();
+  lockAbortController = controller;
+
+  void navigator.locks
+    .request(
+      LEADER_LOCK_NAME,
+      { signal: controller.signal },
+      () =>
+        new Promise<void>((resolve) => {
+          if (!isTransportActive) {
+            resolve();
+            return;
+          }
+          releaseLeaderLock = resolve;
+          isSseLeader = true;
+          openLeaderEventSource();
+        })
+    )
+    .catch(() => {
+      // Lock dibatalkan normal saat komponen unmount atau tab ditutup
+    });
+}
+
+function stopTransportIfIdle() {
   if (totalListeners() > 0) return;
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-  if (sharedEventSource) {
-    sharedEventSource.close();
-    sharedEventSource = null;
-  }
+  teardownTransport();
 }
 
 function matchesTag(incoming: string, watched: string): boolean {
@@ -89,8 +210,8 @@ function matchesTag(incoming: string, watched: string): boolean {
 
 /**
  * Berlangganan pembaruan data real-time melalui SSE (`/api/events`).
- * Setiap mutasi server pada tag yang dipantau akan langsung memicu `onSync`
- * tanpa perlu refresh halaman manual.
+ * Menggunakan 1 koneksi SSE bersama lintas tab via Web Locks + BroadcastChannel
+ * agar tidak menghabiskan batas 6 koneksi HTTP/1.1 browser.
  */
 export function useRealtimeSync(
   watchedTags: readonly string[],
@@ -128,7 +249,7 @@ export function useRealtimeSync(
     };
 
     tagListeners.add(listener);
-    openSharedEventSource();
+    startTransport();
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
@@ -149,14 +270,14 @@ export function useRealtimeSync(
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       tagListeners.delete(listener);
-      closeSharedEventSourceIfIdle();
+      stopTransportIfIdle();
     };
   }, [enabled, tagsKey, debounceMs]);
 }
 
 /**
  * Berlangganan notifikasi personal real-time dari SSE (`/api/events`)
- * menggunakan koneksi EventSource bersama yang sama.
+ * menggunakan koneksi bersama lintas tab yang sama.
  */
 export function useRealtimeNotifications(
   onNotification: (notification: RealtimeNotificationPayload) => void,
@@ -175,11 +296,11 @@ export function useRealtimeNotifications(
     };
 
     notificationListeners.add(listener);
-    openSharedEventSource();
+    startTransport();
 
     return () => {
       notificationListeners.delete(listener);
-      closeSharedEventSourceIfIdle();
+      stopTransportIfIdle();
     };
   }, [enabled]);
 }

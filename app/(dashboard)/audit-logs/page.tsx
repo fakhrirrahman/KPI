@@ -28,6 +28,7 @@ async function AuditLogsContent() {
       initialLogs={logs}
       initialPagination={pagination}
       periods={periods}
+      canExport={hasPermission(access, PERMISSIONS.REPORTS_EXPORT)}
     />
   );
 }

@@ -1,7 +1,7 @@
 # PRD — NSOC PULSE (KPI, SLA & People Coaching Control Center)
 
 > **Dokumen Sumber Kebenaran Produk (Single Source of Truth)**  
-> Versi: `2.2` · Terakhir diperbarui: `2026-12-22`  
+> Versi: `2.3` · Terakhir diperbarui: `2026-12-22`  
 > Notion Project Home: https://app.notion.com/p/439b89b80ab781aa8debffdaaa1a672a?pvs=204  
 > Target: Referensi permanen untuk tim produk, developer, dan AI coding agent agar tidak perlu memindai ulang seluruh codebase pada setiap sesi.
 
@@ -26,7 +26,7 @@
 - **Typography & Brand**: Self-hosted `Poppins` (`--font-sans`) + `Geist Mono` (`--font-mono`) di `public/fonts/`; logo resmi NSOC di `public/images/nsoc.png` & `public/images/nsoc-light.png`.
 - **Database & Migration**: PostgreSQL + Prisma ORM 8 (`@prisma/orm-postgres`).
   - SOP perubahan skema: Edit `prisma/contract.prisma` -> `bun run contract:emit` -> `bun run db:migrate:plan -- --name <nama>` -> `bun run db:migrate`.
-- **Caching & Keamanan API**: Next.js 16 `"use cache"` + `cacheLife("minutes")` + `cacheTag(...)` di `lib/cache/tags.ts`, `lib/db/queries/master-cache.ts`, dan `lib/auth/rbac.ts`, dengan invalidasi `revalidateTag(tag, { expire: 0 })` di setiap mutation service. Seluruh endpoint REST API dilindungi sliding-window rate limiter (`lib/rate-limit.ts` & `app/api/_http/rate-limit.ts`: 5× gagal login/15 menit per akun+IP, 15 req/15 menit login per IP, 60 req/menit mutasi, 180 req/menit baca, pengecualian `/api/health`).
+- **Caching, Real-Time & Keamanan API**: Next.js 16 `"use cache"` + `cacheLife("minutes")` + `cacheTag(...)` di `lib/cache/tags.ts`, `lib/db/queries/master-cache.ts`, dan `lib/auth/rbac.ts`, dengan invalidasi `revalidateTag(tag, { expire: 0 })` di setiap mutation service yang otomatis menyiarkan **Server-Sent Events (SSE)** melalui `/api/events` (`lib/realtime/events.ts`, `hooks/use-realtime-sync.ts`) untuk sinkronisasi live lintas tab/akun & dorongan notifikasi privat per pengguna (`NotificationBell` + toast). Dilindungi sliding-window rate limiter (`lib/rate-limit.ts` & `app/api/_http/rate-limit.ts`), HTTP security headers (`next.config.ts`), dan PostgreSQL health check (`/api/health`).
 - **REST API Pattern**: Single catch-all `app/api/[[...route]]/route.ts` -> `app/api/routes.ts` -> `app/api/<feature>/{routes,controller,service,repository,payload}/`.
 
 ---
@@ -93,17 +93,17 @@ Terdapat **31 permissions** dan **4 system roles** (`lib/auth/permissions.ts`):
 |---|---|---|---|
 | **Super Admin** (`superadmin`) | Semua unit & seluruh sistem | Semua 31 permission | Semua menu |
 | **Admin** (`admin`) | Semua unit | Users (read/create/update), Roles (read), Units (read/manage), Periods (read/manage), Master KPI & Scoring (read/manage), KPI Entry (read/create/update/check/delete), Audit Log (read), Reports (read/export), Settings (read/update), Personnel & Coaching (read/manage/create/nc_create/approve/commit) | Semua menu (tanpa hapus user & kelola role) |
-| **Leader** (`leader`) | Hanya unit yang ditetapkan (`allowedUnitIds`) | KPI Entry (read/create/update), Personnel (read/manage), Coaching (read/create/nc_create/commit) | Ringkasan Eksekutif, KPI Scorecard L1/L2 (sesuai level unitnya), Trend & Heatmap, Input KPI, Pembinaan SDM |
-| **Stakeholder** (`stakeholder`) | Semua unit (`hasAllUnitsAccess`) | `reports:read`, `personnel:read`, `coaching:read` (read-only) | Ringkasan Eksekutif, Wallboard, KPI Scorecard L1, KPI Scorecard L2, Trend & Heatmap, Pembinaan SDM (tanpa export/input/ubah) |
+| **Leader** (`leader`) | Hanya unit yang ditetapkan (`allowedUnitIds`) | KPI Entry (read/create/update), Personnel (read/manage), Coaching (read/create/nc_create/commit) | Ringkasan Eksekutif, KPI Scorecard L1/L2 (sesuai level unitnya), Trend & Heatmap, Input KPI, Pembinaan SDM, Pengaturan |
+| **Stakeholder** (`stakeholder`) | Semua unit (`hasAllUnitsAccess`) | `reports:read`, `personnel:read`, `coaching:read` (read-only) | Ringkasan Eksekutif, Wallboard, KPI Scorecard L1, KPI Scorecard L2, Trend & Heatmap, Pembinaan SDM, Pengaturan (tanpa export/input/ubah) |
 
 - **Kredensial Seed Default (4 akun, 1 per role)**: `superadmin@kpi.local` (`superadmin`), `admin@kpi.local` (`admin`), `leader@kpi.local` (`leader`, default unit `L1_NIM`, grup/unit dapat diatur oleh Admin di `/users`), dan `stakeholder@kpi.local` (`stakeholder`) dengan password dari `SEED_ACCOUNT_PASSWORD` / `SEED_SUPERADMIN_PASSWORD` di `.env` (fallback `ChangeMe123!`).
 
 ---
 
-## 6. Modul Fitur & Route Aplikasi (18 Route)
+## 6. Modul Fitur & Route Aplikasi (19 Route)
 
 1. **`/`** — Login (Email/Username + Password, JWT HS256 cookie `httpOnly`).
-2. **`/dashboard`** — Ringkasan Eksekutif (4 Hero/Summary cards, Tren Indeks KPI, Komposisi Status KPI, Watchlist + KPI Detail Drawer, Kinerja Departemen & Unit, Tabel Rincian Unit dengan Search + Dropdown Filter Grup, pemilih **Tahun -> Bulan/Setahun** + Date Range Picker, dan **Wallboard Mode** khusus pemilik izin `reports:read`).
+2. **`/dashboard`** — Ringkasan Eksekutif (4 Hero/Summary cards, Tren Indeks KPI, Komposisi Status KPI, Watchlist + KPI Detail Drawer, Kinerja Departemen & Unit, Tabel Rincian Unit dengan Search + Dropdown Filter Grup, pemilih **Tahun -> Bulan/Setahun** + Date Range Picker, **Export CSV**, dan **Wallboard Mode** khusus pemilik izin `reports:read`).
 3. **`/performance/l1` & `/performance/l2`** — KPI Scorecard Bulanan L1/L2 (multi-tahun via `?year=YYYY`, sparkline tren, export CSV, cetak, KPI drawer).
 4. **`/performance/trends`** — Trend & Heatmap Bulanan (multi-tahun, grafik tren per departemen, heatmap 12 bulan, badge cakupan *Semua Unit* untuk Admin/Super Admin/Stakeholder atau *Unit Saya* untuk Leader).
 5. **`/kpi/entries`** — Input & Verifikasi KPI Bulanan (pemilih **Tahun -> Bulan -> Unit**, 4 kartu ringkasan, auto-hitung skor dari Master Scoring saat mengetik/memilih aktual, submit & verifikasi/revisi oleh Admin).
@@ -117,7 +117,8 @@ Terdapat **31 permissions** dan **4 system roles** (`lib/auth/permissions.ts`):
    - **History Pembinaan**: filter Jenis/Status, indikator **Efektivitas** (*KPI Membaik* / *Belum Membaik* / *Menunggu Periode Berikut*), Export CSV.
    - **Pembinaan Saya**: status sanksi aktif, tanggal pemutihan, form isi komitmen.
    - **Kode Kategori (`401`–`411` + masa pemutihan 3/6 bulan)** & **Matriks Hak Akses**.
-9. **`/units`**, **`/periods`**, **`/audit-logs`** (server-side PostgreSQL pagination & filter Tahun -> Bulan), **`/users`** (termasuk field `NIK`), **`/roles`**, **`/settings`**.
+9. **`/units`**, **`/periods`**, **`/audit-logs`** (server-side PostgreSQL pagination, filter Tahun -> Bulan & **Export CSV**), **`/users`** (termasuk field `NIK`), **`/roles`**, **`/settings`** (tema, info sesi, dan **Ganti Password Mandiri** untuk seluruh akun terautentikasi via `POST /api/auth/change-password`).
+10. **Notifikasi Real-Time & Live Sync (`/api/events` + `/api/notifications`)**: Lonceng notifikasi (`NotificationBell`) di topbar dengan badge unread, popup filter *Semua / Belum dibaca*, *Tandai semua dibaca*, klik navigasi langsung ke halaman/tab tujuan (mis. `/coaching?tab=appr`), serta toast popup real-time saat ada pengajuan/persetujuan pembinaan, kirim/verifikasi KPI, atau perubahan status periode.
 
 ---
 
@@ -127,7 +128,7 @@ Terdapat **31 permissions** dan **4 system roles** (`lib/auth/permissions.ts`):
 - **Organisasi & Periode**: `UnitGroup`, `Unit`, `Period`.
 - **KPI & Scoring**: `ScoringScheme`, `ScoringTier`, `KpiDefinition`, `KpiEntry`.
 - **Pembinaan SDM**: `Personnel`, `CoachingCase`.
-- **Audit**: `AuditLog` (append-only dengan composite index untuk pagination cepat).
+- **Audit & Notifikasi**: `AuditLog` (append-only dengan composite index untuk pagination cepat), `Notification` (riwayat notifikasi persisten per pengguna dengan status baca & push SSE real-time).
 
 ---
 

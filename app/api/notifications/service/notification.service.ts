@@ -8,6 +8,11 @@ import {
 import { notificationRepository } from "@/app/api/notifications/repository/notification.repository";
 import { DEFAULT_ROLE_CODES, PERMISSIONS } from "@/lib/auth/permissions";
 import type { UserAccess } from "@/lib/auth/rbac";
+import {
+  revalidateCacheTagsOnly,
+  userNotificationsTag,
+} from "@/lib/cache/tags";
+import { getCachedUnreadNotificationCount } from "@/lib/db/queries/master-cache";
 import { publishUserNotification } from "@/lib/realtime/events";
 
 export interface DispatchNotificationInput {
@@ -40,7 +45,7 @@ export const notificationService = {
   },
 
   async countUnreadForUser(userId: number): Promise<number> {
-    return notificationRepository.countUnread(userId);
+    return getCachedUnreadNotificationCount(userId);
   },
 
   async markRead(id: number, actor: UserAccess): Promise<NotificationDto> {
@@ -61,11 +66,13 @@ export const notificationService = {
       throw new NotFoundError(`Notifikasi #${id} tidak ditemukan.`);
     }
 
+    revalidateCacheTagsOnly(userNotificationsTag(actor.userId));
     return toNotificationDto(updated);
   },
 
   async markAllRead(actor: UserAccess): Promise<{ unreadCount: number }> {
     await notificationRepository.markAllRead(actor.userId);
+    revalidateCacheTagsOnly(userNotificationsTag(actor.userId));
     return { unreadCount: 0 };
   },
 
@@ -104,6 +111,7 @@ export const notificationService = {
             entityId,
             actorName: input.actorName ?? null,
           });
+          revalidateCacheTagsOnly(userNotificationsTag(userId));
           publishUserNotification(userId, toNotificationDto(created));
         })
       );

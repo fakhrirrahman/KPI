@@ -12,6 +12,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Download,
   Filter,
   Layers,
   Layers2,
@@ -45,6 +46,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
+import { downloadCsvFile } from "@/lib/csv";
 
 const DashboardCharts = dynamic(
   () =>
@@ -83,6 +85,7 @@ interface DashboardWorkspaceProps {
   hasAllUnitsAccess: boolean;
   canOpenWallboard?: boolean;
   canInputKpi?: boolean;
+  canExport?: boolean;
 }
 
 function maturityLabel(score: number): string {
@@ -196,6 +199,7 @@ export function DashboardWorkspace({
   hasAllUnitsAccess,
   canOpenWallboard = false,
   canInputKpi = false,
+  canExport = false,
 }: DashboardWorkspaceProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -618,6 +622,65 @@ export function DashboardWorkspace({
     }
   }
 
+  function handleExportCsv() {
+    const unitRows = summary.groups.flatMap((group) =>
+      group.units.map((unit) => [
+        range.label,
+        group.name,
+        group.inTotalScore ? "Ya" : "Supporting",
+        unit.unitCode,
+        unit.unitName,
+        unit.unitLevel,
+        unit.filledKpis > 0 ? unit.weightedScore.toFixed(2) : "-",
+        unit.totalWeight.toFixed(2),
+        unit.filledKpis,
+        unit.totalKpis,
+        `${unit.completionRate.toFixed(1)}%`,
+        unit.checkedKpis,
+        `${unit.checkedRate.toFixed(1)}%`,
+      ])
+    );
+
+    if (unitRows.length === 0) {
+      toast.add({
+        title: "Tidak ada data untuk diekspor",
+        type: "info",
+      });
+      return;
+    }
+
+    const safeLabel = range.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    downloadCsvFile(
+      `ringkasan-kpi-nsoc-${safeLabel || "periode"}.csv`,
+      [
+        "Periode",
+        "Grup",
+        "Masuk Total Skor",
+        "Kode Unit",
+        "Nama Unit",
+        "Level",
+        "Indeks Unit (%)",
+        "Total Bobot",
+        "KPI Terisi",
+        "Total KPI",
+        "Kelengkapan (%)",
+        "KPI Terverifikasi",
+        "Verifikasi (%)",
+      ],
+      unitRows
+    );
+
+    toast.add({
+      title: "Laporan CSV diunduh",
+      description: `${unitRows.length} unit untuk periode ${range.label}.`,
+      type: "success",
+    });
+  }
+
   return (
     <div className="flex flex-col gap-[18px]">
       {/* Period & Filter Control Strip */}
@@ -716,6 +779,19 @@ export function DashboardWorkspace({
             onRangeChange={handleRangeChange}
             disabled={isLoading}
           />
+
+          {canExport && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportCsv}
+              disabled={isLoading}
+              className="h-10 rounded-[10px] border-border bg-card px-3.5 text-xs font-medium hover:border-primary hover:text-[var(--pulse-red-text)]"
+            >
+              <Download aria-hidden="true" className="size-4" />
+              <span className="hidden sm:inline">Export CSV</span>
+            </Button>
+          )}
 
           <button
             type="button"

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db/prisma";
 import {
   getCachedAllSlimKpiEntries,
+  getCachedCoachingCasesWithRelations,
   getCachedKpiDefinitionsWithRelations,
   getCachedPeriods,
   getCachedUnitsWithRelations,
@@ -8,18 +9,7 @@ import {
 
 export const coachingRepository = {
   async findAllCasesWithRelations() {
-    const rows = await db.orm.public.CoachingCase.include("personnel", (p) =>
-      p.include("unit")
-    )
-      .include("kpiDefinition", (k) => k.include("unit"))
-      .include("period")
-      .include("createdBy")
-      .include("proposedBy")
-      .include("approvedBy")
-      .include("commitmentBy")
-      .all();
-
-    return rows.sort((a, b) => b.id - a.id);
+    return getCachedCoachingCasesWithRelations();
   },
 
   async findCaseById(id: number) {

@@ -22,7 +22,11 @@ import {
   SUPERADMIN_ROLE_CODE,
 } from "@/lib/auth/permissions";
 import type { UserAccess } from "@/lib/auth/rbac";
-import { invalidateCacheTags, userAccessTag } from "@/lib/cache/tags";
+import {
+  CACHE_TAGS,
+  invalidateCacheTags,
+  userAccessTag,
+} from "@/lib/cache/tags";
 
 async function resolveAndValidateRoleAssignments(
   input: {
@@ -166,7 +170,7 @@ export const userService = {
       throw new NotFoundError("Gagal memuat data user yang baru dibuat.");
     }
 
-    invalidateCacheTags(userAccessTag(created.id));
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS, userAccessTag(created.id));
     return toUserDto(created);
   },
 
@@ -268,7 +272,7 @@ export const userService = {
       throw new NotFoundError(`User dengan id ${id} tidak ditemukan.`);
     }
 
-    invalidateCacheTags(userAccessTag(id));
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS, userAccessTag(id));
     return toUserDto(updated);
   },
 
@@ -317,7 +321,7 @@ export const userService = {
       throw new NotFoundError(`User dengan id ${id} tidak ditemukan.`);
     }
 
-    invalidateCacheTags(userAccessTag(id));
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS, userAccessTag(id));
     return toUserDto(updated);
   },
 
@@ -341,6 +345,6 @@ export const userService = {
     }
 
     await userRepository.remove(id);
-    invalidateCacheTags(userAccessTag(id));
+    invalidateCacheTags(CACHE_TAGS.USER_ACCESS, userAccessTag(id));
   },
 };

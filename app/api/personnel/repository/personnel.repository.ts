@@ -1,11 +1,12 @@
 import { db } from "@/lib/db/prisma";
+import {
+  getCachedActiveLeadersWithNik,
+  getCachedPersonnelWithRelations,
+} from "@/lib/db/queries/master-cache";
 
 export const personnelRepository = {
   async findAllWithRelations() {
-    const rows = await db.orm.public.Personnel.include("unit")
-      .include("coachingCases")
-      .all();
-    return rows.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+    return getCachedPersonnelWithRelations();
   },
 
   async findById(id: number) {
@@ -31,20 +32,7 @@ export const personnelRepository = {
   },
 
   async findUsersWithNik() {
-    const users = await db.orm.public.User.include("roles", (ur) =>
-      ur.include("role")
-    ).all();
-    return users
-      .filter((u) => u.isActive && u.nik)
-      .map((u) => ({
-        id: u.id,
-        nik: u.nik!,
-        name: u.name ?? u.email,
-        roleCodes: u.roles
-          .map((ur) => ur.role?.code)
-          .filter((code): code is string => Boolean(code)),
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return getCachedActiveLeadersWithNik();
   },
 
   async create(input: {

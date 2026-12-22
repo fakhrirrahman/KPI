@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { CACHE_TAGS } from "@/lib/cache/tags";
+import { CACHE_TAGS, userNotificationsTag } from "@/lib/cache/tags";
 import { db } from "@/lib/db/prisma";
 
 export async function getCachedPeriods() {
@@ -139,4 +139,111 @@ export async function getCachedPendingCoachingApprovalsCount(): Promise<number> 
   }).aggregate((agg) => ({ total: agg.count() }));
 
   return Number(result.total ?? 0);
+}
+
+export async function getCachedCoachingCasesWithRelations() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(
+    CACHE_TAGS.COACHING,
+    CACHE_TAGS.PERSONNEL,
+    CACHE_TAGS.KPI_DEFINITIONS,
+    CACHE_TAGS.PERIODS,
+    CACHE_TAGS.UNITS
+  );
+
+  const rows = await db.orm.public.CoachingCase.include("personnel", (p) =>
+    p.include("unit")
+  )
+    .include("kpiDefinition", (k) => k.include("unit"))
+    .include("period")
+    .include("createdBy")
+    .include("proposedBy")
+    .include("approvedBy")
+    .include("commitmentBy")
+    .all();
+
+  return rows.sort((a, b) => b.id - a.id);
+}
+
+export async function getCachedPersonnelWithRelations() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.PERSONNEL, CACHE_TAGS.COACHING, CACHE_TAGS.UNITS);
+
+  const rows = await db.orm.public.Personnel.include("unit")
+    .include("coachingCases")
+    .all();
+
+  return rows.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+}
+
+export async function getCachedActiveLeadersWithNik() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.USER_ACCESS);
+
+  const users = await db.orm.public.User.include("roles", (ur) =>
+    ur.include("role")
+  ).all();
+
+  return users
+    .filter((u) => u.isActive && u.nik)
+    .map((u) => ({
+      id: u.id,
+      nik: u.nik!,
+      name: u.name ?? u.email,
+      roleCodes: u.roles
+        .map((ur) => ur.role?.code)
+        .filter((code): code is string => Boolean(code)),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function getCachedDetailedKpiEntries(periodId?: number) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.KPI_ENTRIES);
+
+  const query =
+    periodId !== undefined
+      ? db.orm.public.KpiEntry.where({ periodId })
+      : db.orm.public.KpiEntry;
+
+  return query
+    .select(
+      "id",
+      "kpiDefinitionId",
+      "periodId",
+      "actualValue",
+      "score",
+      "weightSnapshot",
+      "achievementStatus",
+      "remark",
+      "status",
+      "isChecked",
+      "reviewNote",
+      "checkedById",
+      "checkedAt",
+      "createdById",
+      "updatedById",
+      "createdAt",
+      "updatedAt"
+    )
+    .all();
+}
+
+export async function getCachedUnreadNotificationCount(
+  userId: number
+): Promise<number> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(userNotificationsTag(userId));
+
+  const res = await db.orm.public.Notification.where({
+    userId,
+    isRead: false,
+  }).aggregate((agg) => ({ total: agg.count() }));
+
+  return Number(res.total ?? 0);
 }

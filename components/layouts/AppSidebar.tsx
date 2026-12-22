@@ -172,11 +172,15 @@ const navGroups: NavGroup[] = [
         icon: ShieldCheck,
         permission: PERMISSIONS.ROLES_READ,
       },
+    ],
+  },
+  {
+    label: "Akun",
+    items: [
       {
         title: "Pengaturan",
         href: "/settings",
         icon: Settings,
-        permission: PERMISSIONS.SETTINGS_READ,
       },
     ],
   },
@@ -285,6 +289,7 @@ export function AppSidebar({
       <SidebarHeader className="pulse-sb-head h-[68px] shrink-0 justify-center gap-0 border-b border-white/10 p-0">
         <Link
           href="/dashboard"
+          prefetch={false}
           onClick={() => setOpenMobile(false)}
           aria-label="Beranda NSOC PULSE"
           className="relative z-10 flex h-full items-center px-[18px] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
@@ -345,6 +350,7 @@ export function AppSidebar({
                         render={
                           <Link
                             href={item.href}
+                            prefetch={false}
                             onClick={() => setOpenMobile(false)}
                           />
                         }
@@ -384,20 +390,28 @@ export function AppSidebar({
 
       <SidebarFooter className="border-t border-sidebar-border p-3.5">
         <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2">
-          <div
-            aria-hidden="true"
-            className="grid size-[38px] shrink-0 place-items-center rounded-full bg-[image:var(--pulse-grad)] text-xs font-bold text-white"
+          <Link
+            href="/settings"
+            prefetch={false}
+            onClick={() => setOpenMobile(false)}
+            title="Pengaturan akun & ganti password"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] p-1 -m-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:flex-none"
           >
-            {initials}
-          </div>
-          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <div className="truncate text-[13px] font-bold text-foreground">
-              {userName}
+            <div
+              aria-hidden="true"
+              className="grid size-[38px] shrink-0 place-items-center rounded-full bg-[image:var(--pulse-grad)] text-xs font-bold text-white"
+            >
+              {initials}
             </div>
-            <div className="truncate text-[11px] text-muted-foreground">
-              {userRoleLabel}
+            <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+              <div className="truncate text-[13px] font-bold text-foreground">
+                {userName}
+              </div>
+              <div className="truncate text-[11px] text-muted-foreground">
+                {userRoleLabel}
+              </div>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={handleLogout}

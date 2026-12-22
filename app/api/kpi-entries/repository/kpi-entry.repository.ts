@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/prisma";
 import {
+  getCachedDetailedKpiEntries,
   getCachedKpiDefinitionsWithRelations,
   getCachedPeriods,
 } from "@/lib/db/queries/master-cache";
@@ -7,33 +8,8 @@ import type { JsonSafeValue } from "@/lib/kpi/scoring";
 
 export const kpiEntryRepository = {
   async findAll(periodId?: number) {
-    const query =
-      periodId !== undefined
-        ? db.orm.public.KpiEntry.where({ periodId })
-        : db.orm.public.KpiEntry;
-
     const [rows, definitions, periods] = await Promise.all([
-      query
-        .select(
-          "id",
-          "kpiDefinitionId",
-          "periodId",
-          "actualValue",
-          "score",
-          "weightSnapshot",
-          "achievementStatus",
-          "remark",
-          "status",
-          "isChecked",
-          "reviewNote",
-          "checkedById",
-          "checkedAt",
-          "createdById",
-          "updatedById",
-          "createdAt",
-          "updatedAt"
-        )
-        .all(),
+      getCachedDetailedKpiEntries(periodId),
       getCachedKpiDefinitionsWithRelations(),
       getCachedPeriods(),
     ]);

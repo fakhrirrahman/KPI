@@ -3,8 +3,13 @@ import { TooManyRequestsError } from "@/app/api/_http/errors";
 import { API_RATE_LIMIT_POLICIES } from "@/app/api/_http/rate-limit";
 import { ok, parseJsonBody } from "@/app/api/_http/response";
 import type { ApiContext } from "@/app/api/_http/router";
-import { loginPayloadSchema } from "@/app/api/auth/payload/auth.payload";
+import {
+  changePasswordPayloadSchema,
+  loginPayloadSchema,
+  updateProfilePayloadSchema,
+} from "@/app/api/auth/payload/auth.payload";
 import { authService } from "@/app/api/auth/service/auth.service";
+import { extractAuditRequestMeta } from "@/lib/audit/logger";
 import {
   clearAuthCookieOnResponse,
   setAuthCookieOnResponse,
@@ -60,5 +65,28 @@ export const authController = {
   async me({ request }: ApiContext) {
     const access = await requireApiAuth(request);
     return ok(authService.me(access));
+  },
+
+  async changePassword({ request }: ApiContext) {
+    const access = await requireApiAuth(request);
+    const payload = await parseJsonBody(request, changePasswordPayloadSchema);
+    const result = await authService.changePassword(
+      access,
+      payload,
+      extractAuditRequestMeta(request.headers)
+    );
+    return ok(result, "Password berhasil diperbarui.");
+  },
+
+  async updateProfile({ request }: ApiContext) {
+    const access = await requireApiAuth(request);
+    const payload = await parseJsonBody(request, updateProfilePayloadSchema);
+    const result = await authService.updateProfile(
+      access,
+      payload,
+      extractAuditRequestMeta(request.headers)
+    );
+    const response = ok(result.profile, "Profil berhasil diperbarui.");
+    return setAuthCookieOnResponse(response, result.token);
   },
 };

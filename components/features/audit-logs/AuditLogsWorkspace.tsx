@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Eye, History, MoreHorizontal, RefreshCw } from "lucide-react";
+import { Download, Eye, History, MoreHorizontal, RefreshCw } from "lucide-react";
 import type { PaginationMeta } from "@/app/api/_http/pagination";
 import type { AuditLogDto } from "@/app/api/audit-logs/payload/audit-log.payload";
 import type { PeriodDto } from "@/app/api/periods/payload/period.payload";
@@ -44,11 +44,13 @@ import {
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
+import { downloadCsvFile } from "@/lib/csv";
 
 interface AuditLogsWorkspaceProps {
   initialLogs: AuditLogDto[];
   initialPagination: PaginationMeta;
   periods: PeriodDto[];
+  canExport?: boolean;
 }
 
 function actionVariant(
@@ -80,7 +82,9 @@ export function AuditLogsWorkspace({
   initialLogs,
   initialPagination,
   periods,
+  canExport = false,
 }: AuditLogsWorkspaceProps) {
+  const [exporting, setExporting] = React.useState(false);
   const [logs, setLogs] = React.useState<AuditLogDto[]>(initialLogs);
   const [pagination, setPagination] =
     React.useState<PaginationMeta>(initialPagination);
@@ -233,6 +237,82 @@ export function AuditLogsWorkspace({
     }
   );
 
+  async function handleExportCsv() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const qs = new URLSearchParams();
+      if (periodId) qs.set("periodId", periodId);
+      if (entityType) qs.set("entityType", entityType);
+      if (action) qs.set("action", action);
+      qs.set("page", "1");
+      qs.set("pageSize", "100");
+
+      const res = await fetch(`/api/audit-logs?${qs.toString()}`, {
+        cache: "no-store",
+      });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: AuditLogDto[];
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        throw new Error(json.error?.message || "Gagal mengekspor audit log.");
+      }
+
+      if (json.data.length === 0) {
+        toast.add({ title: "Tidak ada data audit log untuk diekspor", type: "info" });
+        return;
+      }
+
+      const periodLabelById = new Map(periods.map((p) => [p.id, p.label]));
+      const rows = json.data.map((log) => [
+        log.id,
+        new Date(log.occurredAt).toLocaleString("id-ID"),
+        log.actorName,
+        log.actorRole,
+        log.action,
+        log.entityType,
+        log.entityId,
+        log.periodId ? (periodLabelById.get(log.periodId) ?? log.periodId) : "-",
+        log.reason ?? "",
+        log.ipAddress ?? "",
+      ]);
+
+      downloadCsvFile(
+        `audit-log-nsoc-${new Date().toISOString().slice(0, 10)}.csv`,
+        [
+          "ID",
+          "Waktu",
+          "Aktor",
+          "Peran",
+          "Aksi",
+          "Entitas",
+          "ID Entitas",
+          "Periode",
+          "Alasan / Catatan",
+          "IP Address",
+        ],
+        rows
+      );
+
+      toast.add({
+        title: "Audit Log diekspor",
+        description: `${rows.length} baris terbaru sesuai filter aktif berhasil diunduh.`,
+        type: "success",
+      });
+    } catch (error) {
+      toast.add({
+        title: "Gagal mengekspor audit log",
+        description:
+          error instanceof Error ? error.message : "Terjadi kesalahan.",
+        type: "error",
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -244,27 +324,40 @@ export function AuditLogsWorkspace({
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            cacheRef.current.clear();
-            void loadLogs(
-              {
-                periodId,
-                entityType,
-                action,
-                page: pagination.page,
-                pageSize: pagination.pageSize,
-              },
-              true
-            );
-          }}
-          disabled={loading}
-        >
-          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canExport && (
+            <Button
+              variant="outline"
+              onClick={() => void handleExportCsv()}
+              disabled={exporting || loading}
+              className="h-10 rounded-[10px] px-3.5 text-xs font-medium"
+            >
+              <Download aria-hidden="true" className="size-4" />
+              <span>{exporting ? "Mengekspor..." : "Export CSV"}</span>
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              cacheRef.current.clear();
+              void loadLogs(
+                {
+                  periodId,
+                  entityType,
+                  action,
+                  page: pagination.page,
+                  pageSize: pagination.pageSize,
+                },
+                true
+              );
+            }}
+            disabled={loading}
+            className="h-10 rounded-[10px] px-3.5 text-xs font-medium"
+          >
+            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       <Card className="pulse-card overflow-hidden border-border py-0">

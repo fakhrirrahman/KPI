@@ -34,6 +34,7 @@ async function DashboardContent() {
       hasAllUnitsAccess={access.hasAllUnitsAccess}
       canOpenWallboard={hasPermission(access, PERMISSIONS.REPORTS_READ)}
       canInputKpi={hasPermission(access, PERMISSIONS.KPI_ENTRY_READ)}
+      canExport={hasPermission(access, PERMISSIONS.REPORTS_EXPORT)}
     />
   );
 }
