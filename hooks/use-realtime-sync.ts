@@ -1,23 +1,30 @@
 "use client";
 
 import * as React from "react";
+import type { RealtimeNotificationPayload } from "@/lib/realtime/events";
 
 interface RealtimeMessage {
   tags: string[];
   ts: number;
 }
 
-type ClientListener = (tags: string[]) => void;
+type TagListener = (tags: string[]) => void;
+type NotificationListener = (notification: RealtimeNotificationPayload) => void;
 
-const clientListeners = new Set<ClientListener>();
+const tagListeners = new Set<TagListener>();
+const notificationListeners = new Set<NotificationListener>();
 let sharedEventSource: EventSource | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+function totalListeners(): number {
+  return tagListeners.size + notificationListeners.size;
+}
 
 function openSharedEventSource() {
   if (typeof window === "undefined" || typeof EventSource === "undefined") {
     return;
   }
-  if (sharedEventSource || clientListeners.size === 0) {
+  if (sharedEventSource || totalListeners() === 0) {
     return;
   }
 
@@ -28,7 +35,7 @@ function openSharedEventSource() {
     try {
       const parsed = JSON.parse(event.data) as RealtimeMessage;
       if (!Array.isArray(parsed.tags) || parsed.tags.length === 0) return;
-      for (const listener of clientListeners) {
+      for (const listener of tagListeners) {
         listener(parsed.tags);
       }
     } catch {
@@ -36,12 +43,26 @@ function openSharedEventSource() {
     }
   };
 
+  es.addEventListener("notification", (event) => {
+    try {
+      const parsed = JSON.parse(
+        (event as MessageEvent<string>).data
+      ) as RealtimeNotificationPayload;
+      if (!parsed || typeof parsed.id !== "number") return;
+      for (const listener of notificationListeners) {
+        listener(parsed);
+      }
+    } catch {
+      // Abaikan payload rusak
+    }
+  });
+
   es.onerror = () => {
     es.close();
     if (sharedEventSource === es) {
       sharedEventSource = null;
     }
-    if (clientListeners.size > 0 && !reconnectTimer) {
+    if (totalListeners() > 0 && !reconnectTimer) {
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         openSharedEventSource();
@@ -51,7 +72,7 @@ function openSharedEventSource() {
 }
 
 function closeSharedEventSourceIfIdle() {
-  if (clientListeners.size > 0) return;
+  if (totalListeners() > 0) return;
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -100,15 +121,13 @@ export function useRealtimeSync(
       }, debounceMs);
     };
 
-    const listener: ClientListener = (incomingTags) => {
-      if (
-        incomingTags.some((inc) => tags.some((w) => matchesTag(inc, w)))
-      ) {
+    const listener: TagListener = (incomingTags) => {
+      if (incomingTags.some((inc) => tags.some((w) => matchesTag(inc, w)))) {
         scheduleSync();
       }
     };
 
-    clientListeners.add(listener);
+    tagListeners.add(listener);
     openSharedEventSource();
 
     const handleVisibilityChange = () => {
@@ -129,8 +148,38 @@ export function useRealtimeSync(
     return () => {
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      clientListeners.delete(listener);
+      tagListeners.delete(listener);
       closeSharedEventSourceIfIdle();
     };
   }, [enabled, tagsKey, debounceMs]);
+}
+
+/**
+ * Berlangganan notifikasi personal real-time dari SSE (`/api/events`)
+ * menggunakan koneksi EventSource bersama yang sama.
+ */
+export function useRealtimeNotifications(
+  onNotification: (notification: RealtimeNotificationPayload) => void,
+  enabled = true
+) {
+  const callbackRef = React.useRef(onNotification);
+  React.useEffect(() => {
+    callbackRef.current = onNotification;
+  }, [onNotification]);
+
+  React.useEffect(() => {
+    if (!enabled) return;
+
+    const listener: NotificationListener = (notif) => {
+      callbackRef.current(notif);
+    };
+
+    notificationListeners.add(listener);
+    openSharedEventSource();
+
+    return () => {
+      notificationListeners.delete(listener);
+      closeSharedEventSourceIfIdle();
+    };
+  }, [enabled]);
 }

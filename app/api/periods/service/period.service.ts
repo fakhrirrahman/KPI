@@ -5,6 +5,7 @@ import {
   type PeriodDto,
   type UpdatePeriodStatusPayload,
 } from "@/app/api/periods/payload/period.payload";
+import { notificationService } from "@/app/api/notifications/service/notification.service";
 import { periodRepository } from "@/app/api/periods/repository/period.repository";
 import {
   recordAuditLog,
@@ -125,6 +126,24 @@ export const periodService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.PERIODS);
+    const actorLabel = actor.name ?? actor.email;
+    const statusLabel =
+      updated.status === "OPEN"
+        ? "Dibuka untuk pengisian"
+        : updated.status === "LOCKED"
+          ? "Dikunci (tahap verifikasi)"
+          : "Ditutup permanen";
+    await notificationService.notifyAllLeaders({
+      excludeUserId: actor.userId,
+      type: "PERIOD_STATUS",
+      severity: updated.status === "OPEN" ? "SUCCESS" : "WARNING",
+      title: `Status Periode ${updated.label} Diubah`,
+      message: `${actorLabel} mengubah status periode ${updated.label} menjadi ${statusLabel}.`,
+      href: "/kpi/entries",
+      entityType: "Period",
+      entityId: updated.id,
+      actorName: actorLabel,
+    });
     return toPeriodDto(updated);
   },
 };

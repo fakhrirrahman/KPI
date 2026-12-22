@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Monitor } from "lucide-react";
 import { ModeToggle } from "@/components/layouts/ModeToggle";
+import { NotificationBell } from "@/components/layouts/NotificationBell";
 import { useSidebar } from "@/components/ui/sidebar";
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
@@ -79,8 +80,10 @@ function resolveMeta(pathname: string): { title: string; subtitle: string } {
 
 export function DashboardTopbar({
   canOpenWallboard = false,
+  initialUnreadNotifications = 0,
 }: {
   canOpenWallboard?: boolean;
+  initialUnreadNotifications?: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -125,6 +128,7 @@ export function DashboardTopbar({
       </div>
 
       <div className="flex items-center gap-2">
+        <NotificationBell initialUnreadCount={initialUnreadNotifications} />
         <ModeToggle />
         {canOpenWallboard && (
           <button

@@ -8,6 +8,7 @@ import {
   type UpsertKpiEntryPayload,
 } from "@/app/api/kpi-entries/payload/kpi-entry.payload";
 import { kpiEntryRepository } from "@/app/api/kpi-entries/repository/kpi-entry.repository";
+import { notificationService } from "@/app/api/notifications/service/notification.service";
 import {
   recordAuditLog,
   type AuditRequestMeta,
@@ -160,6 +161,20 @@ export const kpiEntryService = {
       });
 
       invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
+      if (updated.status === "SUBMITTED") {
+        const actorLabel = actor.name ?? actor.email;
+        await notificationService.notifyKpiVerifiers({
+          excludeUserId: actor.userId,
+          type: "KPI_SUBMITTED",
+          severity: "INFO",
+          title: "Realisasi KPI Siap Diverifikasi",
+          message: `${actorLabel} memperbarui & mengirim ${definition.code} periode ${period.label} (skor ${updated.score}).`,
+          href: "/kpi/entries",
+          entityType: "KpiEntry",
+          entityId: updated.id,
+          actorName: actorLabel,
+        });
+      }
       return { entry: toKpiEntryDto(updated), isCreated: false };
     }
 
@@ -202,6 +217,20 @@ export const kpiEntryService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
+    if (created.status === "SUBMITTED") {
+      const actorLabel = actor.name ?? actor.email;
+      await notificationService.notifyKpiVerifiers({
+        excludeUserId: actor.userId,
+        type: "KPI_SUBMITTED",
+        severity: "INFO",
+        title: "Realisasi KPI Siap Diverifikasi",
+        message: `${actorLabel} mengirim realisasi ${definition.code} periode ${period.label} (skor ${created.score}).`,
+        href: "/kpi/entries",
+        entityType: "KpiEntry",
+        entityId: created.id,
+        actorName: actorLabel,
+      });
+    }
     return { entry: toKpiEntryDto(created), isCreated: true };
   },
 
@@ -263,6 +292,20 @@ export const kpiEntryService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
+    if (updated.status === "SUBMITTED") {
+      const actorLabel = actor.name ?? actor.email;
+      await notificationService.notifyKpiVerifiers({
+        excludeUserId: actor.userId,
+        type: "KPI_SUBMITTED",
+        severity: "INFO",
+        title: "Realisasi KPI Siap Diverifikasi",
+        message: `${actorLabel} mengirim realisasi ${current.kpiDefinition.code} periode ${current.period.label} (skor ${updated.score}).`,
+        href: "/kpi/entries",
+        entityType: "KpiEntry",
+        entityId: updated.id,
+        actorName: actorLabel,
+      });
+    }
     return toKpiEntryDto(updated);
   },
 
@@ -319,6 +362,28 @@ export const kpiEntryService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.KPI_ENTRIES);
+    const actorLabel = actor.name ?? actor.email;
+    const extraRecipients = [current.createdById];
+    if (current.updatedById) extraRecipients.push(current.updatedById);
+    await notificationService.notifyUnitLeaders(
+      current.kpiDefinition.unitId,
+      {
+        excludeUserId: actor.userId,
+        type: payload.isChecked ? "KPI_CHECKED" : "KPI_REVISION",
+        severity: payload.isChecked ? "SUCCESS" : "WARNING",
+        title: payload.isChecked
+          ? "Realisasi KPI Terverifikasi"
+          : "Revisi Realisasi KPI Diperlukan",
+        message: payload.isChecked
+          ? `${actorLabel} memverifikasi realisasi ${current.kpiDefinition.code} periode ${current.period.label}.`
+          : `${actorLabel} meminta revisi ${current.kpiDefinition.code} periode ${current.period.label}${payload.reviewNote ? `: "${payload.reviewNote}"` : "."}`,
+        href: "/kpi/entries",
+        entityType: "KpiEntry",
+        entityId: updated.id,
+        actorName: actorLabel,
+      },
+      extraRecipients
+    );
     return toKpiEntryDto(updated);
   },
 

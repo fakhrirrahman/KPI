@@ -13,6 +13,7 @@ import {
   type ValidateCoachingCasePayload,
 } from "@/app/api/coaching/payload/coaching.payload";
 import { coachingRepository } from "@/app/api/coaching/repository/coaching.repository";
+import { notificationService } from "@/app/api/notifications/service/notification.service";
 import type { PersonnelDto } from "@/app/api/personnel/payload/personnel.payload";
 import {
   personnelService,
@@ -495,6 +496,31 @@ export const coachingService = {
       });
 
       invalidateCacheTags(CACHE_TAGS.COACHING);
+      const actorLabel = actor.name ?? actor.email;
+      await Promise.all([
+        notificationService.notifyUnitLeaders(person.unitId, {
+          excludeUserId: actor.userId,
+          type: "COACHING_NC",
+          severity: "WARNING",
+          title: "Temuan Eksternal (NC) Baru",
+          message: `${actorLabel} melaporkan temuan ${created.code} untuk ${person.name} (${person.nik}).`,
+          href: "/coaching?tab=ext",
+          entityType: "CoachingCase",
+          entityId: created.id,
+          actorName: actorLabel,
+        }),
+        notificationService.notifyCoachingApprovers({
+          excludeUserId: actor.userId,
+          type: "COACHING_NC",
+          severity: "WARNING",
+          title: "Temuan Eksternal (NC) Baru",
+          message: `${actorLabel} melaporkan temuan ${created.code} untuk ${person.name} (${person.nik}).`,
+          href: "/coaching?tab=ext",
+          entityType: "CoachingCase",
+          entityId: created.id,
+          actorName: actorLabel,
+        }),
+      ]);
       return toCoachingCaseDto(created, "NA");
     }
 
@@ -572,6 +598,36 @@ export const coachingService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.COACHING);
+    const actorLabel = actor.name ?? actor.email;
+    if (created.status === "WAIT_APPROVAL") {
+      await notificationService.notifyCoachingApprovers({
+        excludeUserId: actor.userId,
+        type: "COACHING_APPROVAL",
+        severity: "WARNING",
+        title: "Usulan Pembinaan Menunggu Persetujuan",
+        message: `${actorLabel} mengajukan ${created.type} (${created.code}) untuk ${person.name} (${person.nik}).`,
+        href: "/coaching?tab=appr",
+        entityType: "CoachingCase",
+        entityId: created.id,
+        actorName: actorLabel,
+      });
+    } else if (created.status === "WAIT_COMMITMENT") {
+      const targetUserId = await notificationService.findUserIdByNik(person.nik);
+      if (targetUserId) {
+        await notificationService.dispatch({
+          userIds: [targetUserId],
+          excludeUserId: actor.userId,
+          type: "COACHING_ISSUED",
+          severity: "INFO",
+          title: "Pembinaan Baru Diterbitkan",
+          message: `${actorLabel} menerbitkan ${created.sanctionLabel ?? created.type} (${created.code}). Mohon isi komitmen perbaikan.`,
+          href: "/coaching?tab=mine",
+          entityType: "CoachingCase",
+          entityId: created.id,
+          actorName: actorLabel,
+        });
+      }
+    }
     return toCoachingCaseDto(created, "PENDING");
   },
 
@@ -666,6 +722,38 @@ export const coachingService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.COACHING);
+    const actorLabel = actor.name ?? actor.email;
+    if (updated.status === "WAIT_APPROVAL") {
+      await notificationService.notifyCoachingApprovers({
+        excludeUserId: actor.userId,
+        type: "COACHING_APPROVAL",
+        severity: "WARNING",
+        title: "Validasi NC Menunggu Persetujuan",
+        message: `${actorLabel} memvalidasi ${updated.code} (${updated.type}) untuk ${current.personnel.name} dan menunggu persetujuan.`,
+        href: "/coaching?tab=appr",
+        entityType: "CoachingCase",
+        entityId: updated.id,
+        actorName: actorLabel,
+      });
+    } else if (updated.status === "WAIT_COMMITMENT") {
+      const targetUserId = await notificationService.findUserIdByNik(
+        current.personnel.nik
+      );
+      if (targetUserId) {
+        await notificationService.dispatch({
+          userIds: [targetUserId],
+          excludeUserId: actor.userId,
+          type: "COACHING_ISSUED",
+          severity: "INFO",
+          title: "Pembinaan dari Temuan NC Diterbitkan",
+          message: `${actorLabel} menerbitkan ${updated.sanctionLabel ?? updated.type} (${updated.code}). Mohon isi komitmen perbaikan.`,
+          href: "/coaching?tab=mine",
+          entityType: "CoachingCase",
+          entityId: updated.id,
+          actorName: actorLabel,
+        });
+      }
+    }
     return toCoachingCaseDto(updated, "PENDING");
   },
 
@@ -732,6 +820,40 @@ export const coachingService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.COACHING);
+    const actorLabel = actor.name ?? actor.email;
+    const recipientIds: number[] = [current.createdById];
+    if (current.proposedById) recipientIds.push(current.proposedById);
+    const personnelUserId = await notificationService.findUserIdByNik(
+      current.personnel.nik
+    );
+    await Promise.all([
+      notificationService.dispatch({
+        userIds: recipientIds,
+        excludeUserId: actor.userId,
+        type: "COACHING_APPROVED",
+        severity: "SUCCESS",
+        title: "Usulan Pembinaan Disetujui",
+        message: `${actorLabel} menyetujui ${updated.code} (${updated.sanctionLabel ?? updated.type}) untuk ${current.personnel.name}.`,
+        href: "/coaching?tab=hist",
+        entityType: "CoachingCase",
+        entityId: updated.id,
+        actorName: actorLabel,
+      }),
+      personnelUserId
+        ? notificationService.dispatch({
+            userIds: [personnelUserId],
+            excludeUserId: actor.userId,
+            type: "COACHING_ISSUED",
+            severity: "INFO",
+            title: "Pembinaan Diterbitkan",
+            message: `${updated.sanctionLabel ?? updated.type} (${updated.code}) telah disetujui. Mohon isi komitmen perbaikan.`,
+            href: "/coaching?tab=mine",
+            entityType: "CoachingCase",
+            entityId: updated.id,
+            actorName: actorLabel,
+          })
+        : Promise.resolve(),
+    ]);
     return toCoachingCaseDto(updated, "PENDING");
   },
 
@@ -789,6 +911,21 @@ export const coachingService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.COACHING);
+    const actorLabel = actor.name ?? actor.email;
+    const recipientIds: number[] = [current.createdById];
+    if (current.proposedById) recipientIds.push(current.proposedById);
+    await notificationService.dispatch({
+      userIds: recipientIds,
+      excludeUserId: actor.userId,
+      type: "COACHING_RECON",
+      severity: "ERROR",
+      title: "Pembinaan Dikembalikan (Recon)",
+      message: `${actorLabel} mengembalikan ${updated.code} untuk ${current.personnel.name}: "${payload.reconNote.trim()}".`,
+      href: "/coaching?tab=hist",
+      entityType: "CoachingCase",
+      entityId: updated.id,
+      actorName: actorLabel,
+    });
     return toCoachingCaseDto(updated, "NA");
   },
 
@@ -846,6 +983,34 @@ export const coachingService = {
     });
 
     invalidateCacheTags(CACHE_TAGS.COACHING);
+    const actorLabel = actor.name ?? actor.email;
+    const recipientIds: number[] = [current.createdById];
+    if (current.proposedById) recipientIds.push(current.proposedById);
+    await Promise.all([
+      notificationService.dispatch({
+        userIds: recipientIds,
+        excludeUserId: actor.userId,
+        type: "COACHING_COMMITTED",
+        severity: "SUCCESS",
+        title: "Komitmen Pembinaan Selesai",
+        message: `${actorLabel} menyelesaikan komitmen ${updated.code} untuk ${current.personnel.name}.`,
+        href: "/coaching?tab=hist",
+        entityType: "CoachingCase",
+        entityId: updated.id,
+        actorName: actorLabel,
+      }),
+      notificationService.notifyCoachingApprovers({
+        excludeUserId: actor.userId,
+        type: "COACHING_COMMITTED",
+        severity: "SUCCESS",
+        title: "Komitmen Pembinaan Selesai",
+        message: `${actorLabel} menyelesaikan komitmen ${updated.code} untuk ${current.personnel.name}.`,
+        href: "/coaching?tab=hist",
+        entityType: "CoachingCase",
+        entityId: updated.id,
+        actorName: actorLabel,
+      }),
+    ]);
     return toCoachingCaseDto(updated, "PENDING");
   },
 };

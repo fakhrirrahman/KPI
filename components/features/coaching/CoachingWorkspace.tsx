@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -162,6 +162,7 @@ export function CoachingWorkspace({
   canExport = false,
 }: CoachingWorkspaceProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [data, setData] = React.useState<CoachingWorkspaceData>(initialData);
 
   const availableTabs = React.useMemo<
@@ -237,12 +238,39 @@ export function CoachingWorkspace({
       .map(({ key, label, badge }) => ({ key, label, badge }));
   }, [data]);
 
-  const [activeTab, setActiveTab] = React.useState<CoachingTabKey>(() => {
-    if (initialData.actorRole === "personel") return "mine";
-    if (initialData.actorRole === "qc") return "ext";
-    if (initialData.actorRole === "stakeholder") return "dash";
-    return initialData.personnel.length === 0 ? "people" : "dash";
-  });
+  const tabParam = searchParams.get("tab");
+  const defaultTab: CoachingTabKey =
+    initialData.actorRole === "personel"
+      ? "mine"
+      : initialData.actorRole === "qc"
+        ? "ext"
+        : initialData.actorRole === "stakeholder"
+          ? "dash"
+          : initialData.personnel.length === 0
+            ? "people"
+            : "dash";
+
+  const [manualTab, setManualTab] = React.useState<{
+    tab: CoachingTabKey;
+    forParam: string | null;
+  } | null>(null);
+
+  const requestedTab =
+    tabParam && availableTabs.some((t) => t.key === tabParam)
+      ? (tabParam as CoachingTabKey)
+      : null;
+
+  const activeTab: CoachingTabKey =
+    manualTab && manualTab.forParam === tabParam
+      ? manualTab.tab
+      : (requestedTab ?? defaultTab);
+
+  const setActiveTab = React.useCallback(
+    (next: CoachingTabKey) => {
+      setManualTab({ tab: next, forParam: tabParam });
+    },
+    [tabParam]
+  );
 
   // Personnel filters
   const [peopleSearch, setPeopleSearch] = React.useState("");

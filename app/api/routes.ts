@@ -6,6 +6,7 @@ import { dashboardRoutes } from "@/app/api/dashboard/routes/dashboard.routes";
 import { healthRoutes } from "@/app/api/health/routes/health.routes";
 import { kpiDefinitionRoutes } from "@/app/api/kpi-definitions/routes/kpi-definition.routes";
 import { kpiEntryRoutes } from "@/app/api/kpi-entries/routes/kpi-entry.routes";
+import { notificationRoutes } from "@/app/api/notifications/routes/notification.routes";
 import { periodRoutes } from "@/app/api/periods/routes/period.routes";
 import { permissionRoutes } from "@/app/api/permissions/routes/permission.routes";
 import { personnelRoutes } from "@/app/api/personnel/routes/personnel.routes";
@@ -36,4 +37,5 @@ export const apiRoutes: ApiRoute[] = [
   ...personnelRoutes,
   ...coachingRoutes,
   ...auditLogRoutes,
+  ...notificationRoutes,
 ];

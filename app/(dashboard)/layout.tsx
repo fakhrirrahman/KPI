@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layouts/AppSidebar";
 import { DashboardTopbar } from "@/components/layouts/DashboardTopbar";
+import { notificationService } from "@/app/api/notifications/service/notification.service";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import {
@@ -31,9 +32,12 @@ async function AuthenticatedShell({
     access,
     PERMISSIONS.COACHING_APPROVE
   );
-  const pendingCoachingApprovals = canApproveCoaching
-    ? await getCachedPendingCoachingApprovalsCount().catch(() => 0)
-    : 0;
+  const [pendingCoachingApprovals, unreadNotifications] = await Promise.all([
+    canApproveCoaching
+      ? getCachedPendingCoachingApprovalsCount().catch(() => 0)
+      : Promise.resolve(0),
+    notificationService.countUnreadForUser(access.userId).catch(() => 0),
+  ]);
 
   return (
     <SidebarProvider
@@ -55,6 +59,7 @@ async function AuthenticatedShell({
       <SidebarInset className="min-w-0 bg-background">
         <DashboardTopbar
           canOpenWallboard={hasPermission(access, PERMISSIONS.REPORTS_READ)}
+          initialUnreadNotifications={unreadNotifications}
         />
         <main className="flex flex-1 flex-col gap-5 px-4 pt-5 pb-12 sm:px-7 sm:pt-6">
           {children}

@@ -18,6 +18,7 @@ model User {
   approvedCoaching    CoachingCase[]     @relation("CoachingApprovedBy")
   committedCoaching   CoachingCase[]     @relation("CoachingCommittedBy")
   auditLogs           AuditLog[]
+  notifications       Notification[]
   createdAt           DateTime           @default(now()) @onCreate(now())
   updatedAt           temporal.UpdatedAt
 }
@@ -301,4 +302,24 @@ model CoachingCase {
   @@index([kpiDefinitionId])
   @@index([periodId])
   @@index([status])
+}
+
+model Notification {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  type       String
+  severity   String    @default("INFO")
+  title      String
+  message    String
+  href       String?
+  entityType String?
+  entityId   String?
+  actorName  String?
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now()) @onCreate(now())
+
+  @@index([userId, isRead, id])
+  @@index([userId, id])
 }

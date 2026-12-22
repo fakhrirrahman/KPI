@@ -2,13 +2,18 @@ import type { NextRequest } from "next/server";
 import { requireApiAuth } from "@/app/api/_http/auth";
 import { AppError } from "@/app/api/_http/errors";
 import { fail } from "@/app/api/_http/response";
-import { subscribeRealtimeEvents } from "@/lib/realtime/events";
+import {
+  subscribeRealtimeEvents,
+  subscribeUserNotifications,
+} from "@/lib/realtime/events";
 
 const HEARTBEAT_INTERVAL_MS = 25_000;
 
 export async function GET(request: NextRequest) {
+  let userId: number;
   try {
-    await requireApiAuth(request);
+    const auth = await requireApiAuth(request);
+    userId = auth.userId;
   } catch (error) {
     if (error instanceof AppError) {
       return fail(error.message, error.statusCode, error.code);
@@ -32,9 +37,18 @@ export async function GET(request: NextRequest) {
         }
       };
 
-      const unsubscribe = subscribeRealtimeEvents((event) => {
+      const unsubscribeTags = subscribeRealtimeEvents((event) => {
         sendChunk(`data: ${JSON.stringify(event)}\n\n`);
       });
+
+      const unsubscribeNotifications = subscribeUserNotifications(
+        userId,
+        (notification) => {
+          sendChunk(
+            `event: notification\ndata: ${JSON.stringify(notification)}\n\n`
+          );
+        }
+      );
 
       const heartbeat = setInterval(() => {
         sendChunk(`: ping ${Date.now()}\n\n`);
@@ -44,7 +58,8 @@ export async function GET(request: NextRequest) {
         if (closed) return;
         closed = true;
         clearInterval(heartbeat);
-        unsubscribe();
+        unsubscribeTags();
+        unsubscribeNotifications();
         try {
           controller.close();
         } catch {
