@@ -125,6 +125,7 @@ export function CoachingCaseDialog({
   const [commitment, setCommitment] = React.useState<string>("");
   const [reconOpen, setReconOpen] = React.useState(false);
   const [reconNote, setReconNote] = React.useState("");
+  const [formError, setFormError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
   const [syncedKey, setSyncedKey] = React.useState("");
@@ -137,6 +138,7 @@ export function CoachingCaseDialog({
     if (open && context) {
       setReconOpen(false);
       setReconNote("");
+      setFormError(null);
       if (existing) {
         setPersonnelId(String(existing.personnelId));
         setSource(existing.source);
@@ -249,6 +251,36 @@ export function CoachingCaseDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFormError(null);
+
+    if (mode === "commit") {
+      if (!commitment.trim()) {
+        setFormError("Komitmen perbaikan wajib diisi.");
+        return;
+      }
+    } else if (mode !== "approve") {
+      if (!existing && !personnelId) {
+        setFormError("Pilih anggota / personel terlebih dahulu.");
+        return;
+      }
+      if (!eventDate) {
+        setFormError("Tanggal kejadian wajib diisi.");
+        return;
+      }
+      if (!narrative.trim()) {
+        setFormError("Uraian kejadian wajib diisi.");
+        return;
+      }
+      if (
+        !isNcLite &&
+        (mode === "create" || mode === "validate") &&
+        !recommendation.trim()
+      ) {
+        setFormError("Rekomendasi perbaikan wajib diisi.");
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       let url = "/api/coaching/cases";
@@ -396,18 +428,28 @@ export function CoachingCaseDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-[10px] border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+            >
+              {formError}
+            </div>
+          )}
+
           {/* Section 1: Profile Personel */}
           <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
             <h4 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
               1. Profil Anggota
             </h4>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="grid gap-1.5">
+              <div className="grid min-w-0 gap-1.5">
                 <Label>Nama Anggota *</Label>
                 {existing ? (
                   <Input
                     value={`${existing.personnel.name} (${existing.personnel.unitName})`}
+                    className="h-10 rounded-[10px]"
                     disabled
                   />
                 ) : (
@@ -417,7 +459,7 @@ export function CoachingCaseDialog({
                       if (v) setPersonnelId(v);
                     }}
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger className="h-10 w-full rounded-[10px]">
                       <SelectValue>
                         {selectedPerson
                           ? `${selectedPerson.name} · ${selectedPerson.unit?.name ?? "-"}`
@@ -435,11 +477,11 @@ export function CoachingCaseDialog({
                 )}
               </div>
 
-              <div className="grid gap-1.5">
+              <div className="grid min-w-0 gap-1.5">
                 <Label>NIK</Label>
                 <Input
                   value={existing?.personnel.nik ?? selectedPerson?.nik ?? "-"}
-                  className="font-mono"
+                  className="h-10 rounded-[10px] font-mono"
                   disabled
                 />
               </div>
@@ -469,14 +511,15 @@ export function CoachingCaseDialog({
 
           {/* Section 2: Created & Source */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
+            <div className="grid min-w-0 gap-1.5">
               <Label>Dibuat Oleh</Label>
               <Input
                 value={existing?.createdByName ?? actorName}
+                className="h-10 rounded-[10px]"
                 disabled
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid min-w-0 gap-1.5">
               <Label>Sumber Temuan</Label>
               <Select
                 value={source}
@@ -485,7 +528,7 @@ export function CoachingCaseDialog({
                 }}
                 disabled={readOnly || mode === "validate"}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="h-10 w-full rounded-[10px]">
                   <SelectValue>{source}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -500,13 +543,13 @@ export function CoachingCaseDialog({
           </div>
 
           {/* Section 3: Pembinaan */}
-          <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+          <div className="space-y-3.5 rounded-xl border border-border bg-muted/20 p-4">
             <h4 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
               2. Detail Pembinaan &amp; KPI Terkait
             </h4>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid min-w-0 gap-1.5">
                 <Label htmlFor="c-event-date">Tanggal Kejadian *</Label>
                 <Input
                   id="c-event-date"
@@ -514,12 +557,12 @@ export function CoachingCaseDialog({
                   value={eventDate}
                   onChange={(e) => setEventDate(e.target.value)}
                   disabled={readOnly}
-                  required
+                  className="h-10 rounded-[10px]"
                 />
               </div>
 
-              {!isNcLite && (
-                <div className="grid gap-1.5">
+              {!isNcLite ? (
+                <div className="grid min-w-0 gap-1.5">
                   <Label>Jenis Pembinaan *</Label>
                   <Select
                     value={type}
@@ -528,7 +571,7 @@ export function CoachingCaseDialog({
                     }}
                     disabled={readOnly}
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger className="h-10 w-full rounded-[10px]">
                       <SelectValue>
                         {COACHING_TYPES.find((t) => t.key === type)?.label ??
                           type}
@@ -543,30 +586,65 @@ export function CoachingCaseDialog({
                     </SelectContent>
                   </Select>
                 </div>
+              ) : (
+                <div className="grid min-w-0 gap-1.5">
+                  <Label>Kategori *</Label>
+                  <Select
+                    value={category}
+                    onValueChange={(v) => {
+                      if (v) setCategory(v);
+                    }}
+                    disabled={readOnly}
+                  >
+                    <SelectTrigger className="h-10 w-full rounded-[10px]">
+                      <SelectValue>{category}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COACHING_CATEGORIES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               )}
-
-              <div className="grid gap-1.5">
-                <Label>Kategori *</Label>
-                <Select
-                  value={category}
-                  onValueChange={(v) => {
-                    if (v) setCategory(v);
-                  }}
-                  disabled={readOnly}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>{category}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {COACHING_CATEGORIES.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
+
+            {!isNcLite && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-1.5">
+                  <Label>Kategori *</Label>
+                  <Select
+                    value={category}
+                    onValueChange={(v) => {
+                      if (v) setCategory(v);
+                    }}
+                    disabled={readOnly}
+                  >
+                    <SelectTrigger className="h-10 w-full rounded-[10px]">
+                      <SelectValue>{category}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COACHING_CATEGORIES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid min-w-0 gap-1.5">
+                  <Label>Status Sanksi</Label>
+                  <Input
+                    value={existing?.sanctionLabel ?? "Otomatis saat terbit"}
+                    className="h-10 rounded-[10px] font-mono text-xs"
+                    disabled
+                  />
+                </div>
+              </div>
+            )}
 
             {requiresApproval && (
               <div className="pulse-chip-warn rounded-lg px-3 py-2 text-xs font-medium">
@@ -575,7 +653,7 @@ export function CoachingCaseDialog({
               </div>
             )}
 
-            <div className="grid gap-1.5">
+            <div className="grid min-w-0 gap-1.5">
               <Label>Kode &amp; Deskripsi Kesalahan *</Label>
               <Select
                 value={errorCode}
@@ -584,7 +662,7 @@ export function CoachingCaseDialog({
                 }}
                 disabled={readOnly}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="h-10 w-full rounded-[10px]">
                   <SelectValue>
                     {(() => {
                       const found = COACHING_ERROR_CODES.find(
@@ -604,51 +682,50 @@ export function CoachingCaseDialog({
               </Select>
             </div>
 
-            {/* KPI Link */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-              <div className="grid gap-1.5 sm:col-span-8">
-                <Label>KPI Terkait (Opsional)</Label>
-                <Select
-                  value={kpiDefinitionId}
-                  onValueChange={(v) => setKpiDefinitionId(v ?? "__none__")}
-                  disabled={readOnly}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue>
-                      {selectedKpi
-                        ? `${selectedKpi.code} · ${selectedKpi.metric}`
-                        : "Tidak terkait KPI (ROG / prosedur)"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">
-                      Tidak terkait KPI (ROG / prosedur)
+            {/* KPI Link + Periode KPI cleanly separated so nothing overflows */}
+            <div className="grid min-w-0 gap-1.5">
+              <Label>KPI Terkait (Opsional)</Label>
+              <Select
+                value={kpiDefinitionId}
+                onValueChange={(v) => setKpiDefinitionId(v ?? "__none__")}
+                disabled={readOnly}
+              >
+                <SelectTrigger className="h-10 w-full rounded-[10px]">
+                  <SelectValue>
+                    {selectedKpi
+                      ? `${selectedKpi.code} · ${selectedKpi.metric}`
+                      : "Tidak terkait KPI (ROG / prosedur)"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">
+                    Tidak terkait KPI (ROG / prosedur)
+                  </SelectItem>
+                  {kpis.map((k) => (
+                    <SelectItem key={k.id} value={String(k.id)}>
+                      {k.code} · {k.unitName} · {k.metric}
                     </SelectItem>
-                    {kpis.map((k) => (
-                      <SelectItem key={k.id} value={String(k.id)}>
-                        {k.code} · {k.unitName} · {k.metric}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-              <div className="grid gap-1.5 sm:col-span-4">
-                <Label>Periode KPI</Label>
-                {(() => {
-                  const years = Array.from(
-                    new Set(periods.map((p) => p.year))
-                  ).sort((a, b) => b - a);
-                  const activeYear =
-                    selectedPeriod?.year ??
-                    years[0] ??
-                    new Date().getFullYear();
-                  const yearPeriods = periods
-                    .filter((p) => p.year === activeYear)
-                    .sort((a, b) => a.month - b.month);
+            {(() => {
+              const years = Array.from(
+                new Set(periods.map((p) => p.year))
+              ).sort((a, b) => b - a);
+              const activeYear =
+                selectedPeriod?.year ?? years[0] ?? new Date().getFullYear();
+              const yearPeriods = periods
+                .filter((p) => p.year === activeYear)
+                .sort((a, b) => a.month - b.month);
+              const periodDisabled = readOnly || kpiDefinitionId === "__none__";
 
-                  return (
-                    <div className="flex items-center gap-1.5">
+              return (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-1.5">
+                    <Label>Periode KPI (Tahun &amp; Bulan)</Label>
+                    <div className="grid grid-cols-[100px_minmax(0,1fr)] gap-2">
                       <Select
                         value={String(activeYear)}
                         onValueChange={(yrStr) => {
@@ -663,9 +740,9 @@ export function CoachingCaseDialog({
                             ) ?? nextList[0];
                           if (matched) setPeriodId(String(matched.id));
                         }}
-                        disabled={readOnly || kpiDefinitionId === "__none__"}
+                        disabled={periodDisabled}
                       >
-                        <SelectTrigger className="w-24 font-mono">
+                        <SelectTrigger className="h-10 w-full rounded-[10px] font-mono">
                           <SelectValue>{activeYear}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
@@ -680,9 +757,9 @@ export function CoachingCaseDialog({
                       <Select
                         value={periodId}
                         onValueChange={(v) => setPeriodId(v ?? "__none__")}
-                        disabled={readOnly || kpiDefinitionId === "__none__"}
+                        disabled={periodDisabled}
                       >
-                        <SelectTrigger className="min-w-0 flex-1">
+                        <SelectTrigger className="h-10 w-full rounded-[10px]">
                           <SelectValue>
                             {selectedPeriod
                               ? (MONTH_NAMES_ID[selectedPeriod.month - 1] ??
@@ -699,10 +776,26 @@ export function CoachingCaseDialog({
                         </SelectContent>
                       </Select>
                     </div>
-                  );
-                })()}
-              </div>
-            </div>
+                  </div>
+
+                  {!isNcLite && (
+                    <div className="grid min-w-0 gap-1.5">
+                      <Label htmlFor="c-target-date">
+                        Target Tanggal Perbaikan
+                      </Label>
+                      <Input
+                        id="c-target-date"
+                        type="date"
+                        value={targetDate}
+                        onChange={(e) => setTargetDate(e.target.value)}
+                        disabled={readOnly}
+                        className="h-10 rounded-[10px]"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {selectedKpi && !readOnly && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
@@ -730,51 +823,32 @@ export function CoachingCaseDialog({
                 id="c-narrative"
                 rows={3}
                 value={narrative}
-                onChange={(e) => setNarrative(e.target.value)}
+                onChange={(e) => {
+                  setNarrative(e.target.value);
+                  if (formError) setFormError(null);
+                }}
                 disabled={readOnly}
-                required
                 placeholder="Jelaskan kronologi kejadian atau temuan gap KPI..."
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:opacity-60"
+                className="w-full rounded-[10px] border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:opacity-60"
               />
             </div>
 
             {!isNcLite && (
-              <>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="c-reco">Rekomendasi Perbaikan *</Label>
-                  <textarea
-                    id="c-reco"
-                    rows={3}
-                    value={recommendation}
-                    onChange={(e) => setRecommendation(e.target.value)}
-                    disabled={readOnly}
-                    required={mode === "create" || mode === "validate"}
-                    placeholder="Langkah perbaikan yang harus dilakukan anggota..."
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:opacity-60"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label>Status Sanksi</Label>
-                    <Input
-                      value={existing?.sanctionLabel ?? "Otomatis saat terbit"}
-                      className="font-mono"
-                      disabled
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="c-target-date">Target Tanggal Perbaikan</Label>
-                    <Input
-                      id="c-target-date"
-                      type="date"
-                      value={targetDate}
-                      onChange={(e) => setTargetDate(e.target.value)}
-                      disabled={readOnly}
-                    />
-                  </div>
-                </div>
-              </>
+              <div className="grid gap-1.5">
+                <Label htmlFor="c-reco">Rekomendasi Perbaikan *</Label>
+                <textarea
+                  id="c-reco"
+                  rows={3}
+                  value={recommendation}
+                  onChange={(e) => {
+                    setRecommendation(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
+                  disabled={readOnly}
+                  placeholder="Langkah perbaikan yang harus dilakukan anggota..."
+                  className="w-full rounded-[10px] border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:opacity-60"
+                />
+              </div>
             )}
           </div>
 
@@ -786,11 +860,13 @@ export function CoachingCaseDialog({
                 id="c-commitment"
                 rows={3}
                 value={commitment}
-                onChange={(e) => setCommitment(e.target.value)}
+                onChange={(e) => {
+                  setCommitment(e.target.value);
+                  if (formError) setFormError(null);
+                }}
                 disabled={mode !== "commit"}
-                required={mode === "commit"}
                 placeholder="Tuliskan komitmen perbaikan yang disepakati..."
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:opacity-60"
+                className="w-full rounded-[10px] border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary disabled:opacity-60"
               />
               {existing?.commitmentOnBehalf && existing.commitmentByName && (
                 <p className="text-xs text-muted-foreground">
