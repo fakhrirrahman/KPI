@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import type { UnitGroupDto } from "@/app/api/unit-groups/payload/unit-group.payload";
 import type { UnitDto } from "@/app/api/units/payload/unit.payload";
@@ -41,6 +42,7 @@ import {
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 
 interface UnitsWorkspaceProps {
   initialGroups: UnitGroupDto[];
@@ -53,6 +55,7 @@ export function UnitsWorkspace({
   initialUnits,
   canManage,
 }: UnitsWorkspaceProps) {
+  const router = useRouter();
   const [groups, setGroups] = React.useState<UnitGroupDto[]>(initialGroups);
   const [units, setUnits] = React.useState<UnitDto[]>(initialUnits);
   const [selectedGroupId, setSelectedGroupId] = React.useState<string>("all");
@@ -80,16 +83,21 @@ export function UnitsWorkspace({
   const [unitSortOrder, setUnitSortOrder] = React.useState("0");
   const [unitSaving, setUnitSaving] = React.useState(false);
 
-  async function refreshAll() {
+  const refreshAll = React.useCallback(async () => {
     const [gRes, uRes] = await Promise.all([
-      fetch("/api/unit-groups"),
-      fetch("/api/units"),
+      fetch("/api/unit-groups", { cache: "no-store" }),
+      fetch("/api/units", { cache: "no-store" }),
     ]);
     const gJson = (await gRes.json()) as { ok: boolean; data?: UnitGroupDto[] };
     const uJson = (await uRes.json()) as { ok: boolean; data?: UnitDto[] };
     if (gJson.ok && gJson.data) setGroups(gJson.data);
     if (uJson.ok && uJson.data) setUnits(uJson.data);
-  }
+    router.refresh();
+  }, [router]);
+
+  useRealtimeSync(["units", "unit-groups"], () => {
+    void refreshAll();
+  });
 
   function openCreateGroup() {
     setEditingGroup(null);

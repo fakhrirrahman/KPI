@@ -49,6 +49,7 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { resolveUnitScorecardLevel } from "@/lib/auth/permissions";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 
 interface ScorecardWorkspaceProps {
   level: "L1" | "L2";
@@ -235,6 +236,13 @@ export function ScorecardWorkspace({
   const router = useRouter();
   const pathname = usePathname();
   const [isYearPending, startYearTransition] = React.useTransition();
+
+  useRealtimeSync(
+    ["kpi-entries", "kpi-definitions", "units", "periods"],
+    () => {
+      router.refresh();
+    }
+  );
 
   const levelKpis = React.useMemo(
     () =>

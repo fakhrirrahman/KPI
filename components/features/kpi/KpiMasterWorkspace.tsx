@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   ListChecks,
@@ -53,6 +54,7 @@ import {
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import {
   PERIOD_MEASUREMENTS,
   formatTierCondition,
@@ -73,6 +75,7 @@ export function KpiMasterWorkspace({
   scoringSchemes,
   canManage,
 }: KpiMasterWorkspaceProps) {
+  const router = useRouter();
   const [definitions, setDefinitions] =
     React.useState<KpiDefinitionDto[]>(initialDefinitions);
   const [filterUnitId, setFilterUnitId] = React.useState<string>("all");
@@ -109,9 +112,9 @@ export function KpiMasterWorkspace({
     return scoringSchemes.find((s) => String(s.id) === scoringSchemeId) ?? null;
   }, [scoringSchemeId, scoringSchemes]);
 
-  async function refreshDefinitions() {
+  const refreshDefinitions = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/kpi-definitions?limit=100");
+      const res = await fetch("/api/kpi-definitions", { cache: "no-store" });
       const json = (await res.json()) as {
         ok: boolean;
         data?: KpiDefinitionDto[];
@@ -122,7 +125,12 @@ export function KpiMasterWorkspace({
     } catch {
       // Keep local state on network failure
     }
-  }
+  }, []);
+
+  useRealtimeSync(["kpi-definitions", "scoring-schemes", "units"], () => {
+    void refreshDefinitions();
+    router.refresh();
+  });
 
   function openCreate() {
     setEditing(null);

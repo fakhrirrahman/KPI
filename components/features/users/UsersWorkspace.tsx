@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import type { UnitDto } from "@/app/api/units/payload/unit.payload";
 import { Can } from "@/components/features/auth/Can";
@@ -9,6 +10,7 @@ import { EditUserDialog } from "@/components/features/users/EditUserDialog";
 import { UsersTable } from "@/components/features/users/UsersTable";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { RoleDto, UserDto } from "@/types";
 
@@ -29,7 +31,24 @@ export function UsersWorkspace({
   userPermissions,
   isSuperadmin,
 }: UsersWorkspaceProps) {
+  const router = useRouter();
   const [users, setUsers] = React.useState<UserDto[]>(initialUsers);
+
+  const refreshUsers = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/users", { cache: "no-store" });
+      const json = (await res.json()) as { ok: boolean; data?: UserDto[] };
+      if (res.ok && json.ok && json.data) {
+        setUsers(json.data);
+      }
+    } catch {
+      // Abaikan gangguan sementara
+    }
+  }, []);
+
+  useRealtimeSync(["user-access"], () => {
+    void refreshUsers();
+  });
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -79,6 +98,7 @@ export function UsersWorkspace({
       }
 
       setUsers((prev) => prev.filter((u) => u.id !== user.id));
+      router.refresh();
       toast.add({
         title: "User dihapus",
         description: `Akun ${user.email} telah dihapus.`,
@@ -143,7 +163,10 @@ export function UsersWorkspace({
         units={units}
         isSuperadmin={isSuperadmin}
         onOpenChange={setCreateOpen}
-        onCreated={(created) => setUsers((prev) => [created, ...prev])}
+        onCreated={(created) => {
+          setUsers((prev) => [created, ...prev]);
+          router.refresh();
+        }}
       />
 
       <EditUserDialog
@@ -153,11 +176,12 @@ export function UsersWorkspace({
         currentUserId={currentUserId}
         isSuperadmin={isSuperadmin}
         onClose={() => setEditingUser(null)}
-        onUpdated={(updated) =>
+        onUpdated={(updated) => {
           setUsers((prev) =>
             prev.map((u) => (u.id === updated.id ? updated : u))
-          )
-        }
+          );
+          router.refresh();
+        }}
       />
     </div>
   );

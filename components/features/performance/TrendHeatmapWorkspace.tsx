@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 
 interface TrendHeatmapWorkspaceProps {
   dataset: PerformanceDataset;
@@ -361,6 +362,13 @@ export function TrendHeatmapWorkspace({
   const router = useRouter();
   const pathname = usePathname();
   const [isYearPending, startYearTransition] = React.useTransition();
+
+  useRealtimeSync(
+    ["kpi-entries", "kpi-definitions", "units", "periods"],
+    () => {
+      router.refresh();
+    }
+  );
 
   const [levelFilter, setLevelFilter] = React.useState<
     "ALL" | "L1" | "L2" | "SUPPORTING"

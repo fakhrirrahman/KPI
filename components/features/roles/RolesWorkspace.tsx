@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Can } from "@/components/features/auth/Can";
 import { CreateRoleDialog } from "@/components/features/roles/CreateRoleDialog";
@@ -8,6 +9,7 @@ import { PermissionMatrix } from "@/components/features/roles/PermissionMatrix";
 import { RoleListNav } from "@/components/features/roles/RoleListNav";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { PERMISSIONS, SUPERADMIN_ROLE_CODE } from "@/lib/auth/permissions";
 import type { PermissionGroupDto, RoleDto } from "@/types";
 
@@ -30,7 +32,25 @@ export function RolesWorkspace({
   userPermissions,
   isSuperadmin,
 }: RolesWorkspaceProps) {
+  const router = useRouter();
   const [roles, setRoles] = React.useState<RoleDto[]>(initialRoles);
+
+  const refreshRoles = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/roles", { cache: "no-store" });
+      const json = (await res.json()) as { ok: boolean; data?: RoleDto[] };
+      if (res.ok && json.ok && json.data) {
+        setRoles(json.data);
+      }
+    } catch {
+      // Abaikan gangguan sementara
+    }
+  }, []);
+
+  useRealtimeSync(["user-access"], () => {
+    void refreshRoles();
+    router.refresh();
+  });
   const [selectedRoleId, setSelectedRoleId] = React.useState<number | null>(
     initialRoles[0]?.id ?? null
   );
@@ -116,6 +136,7 @@ export function RolesWorkspace({
         prev.map((r) => (r.id === body.data.id ? body.data : r))
       );
       setCheckedPermissionIds(body.data.permissions.map((p) => p.id));
+      router.refresh();
       toast.add({
         title: "Permission diperbarui",
         description: `Hak akses untuk '${body.data.name}' langsung aktif.`,

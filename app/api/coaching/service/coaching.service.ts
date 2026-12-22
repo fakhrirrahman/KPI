@@ -20,6 +20,7 @@ import {
 } from "@/app/api/personnel/service/personnel.service";
 import { recordAuditLog, type AuditRequestMeta } from "@/lib/audit/logger";
 import type { UserAccess } from "@/lib/auth/rbac";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache/tags";
 import {
   addMonthsIso,
   allowedCoachingTypesForRole,
@@ -366,7 +367,7 @@ export const coachingService = {
         actorRole === "supervisor" ||
         actorRole === "tl" ||
         actorRole === "qc",
-      canApprove: actorRole === "admin" || actorRole === "supervisor",
+      canApprove: actorRole === "admin",
       personnel,
       cases,
       kpiGaps,
@@ -493,6 +494,7 @@ export const coachingService = {
         meta,
       });
 
+      invalidateCacheTags(CACHE_TAGS.COACHING);
       return toCoachingCaseDto(created, "NA");
     }
 
@@ -569,6 +571,7 @@ export const coachingService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.COACHING);
     return toCoachingCaseDto(created, "PENDING");
   },
 
@@ -662,6 +665,7 @@ export const coachingService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.COACHING);
     return toCoachingCaseDto(updated, "PENDING");
   },
 
@@ -679,12 +683,9 @@ export const coachingService = {
       throw new BadRequestError("Kasus ini tidak menunggu persetujuan.");
     }
 
-    const canApproveNow =
-      role === "admin" ||
-      (role === "supervisor" && current.approverLevel === "SUPERVISOR");
-    if (!canApproveNow) {
+    if (role !== "admin") {
       throw new ForbiddenError(
-        `Persetujuan kasus ini memerlukan level ${current.approverLevel ?? "ADMIN"}.`
+        "Persetujuan pembinaan hanya dapat dilakukan oleh Admin atau Super Admin."
       );
     }
 
@@ -730,6 +731,7 @@ export const coachingService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.COACHING);
     return toCoachingCaseDto(updated, "PENDING");
   },
 
@@ -750,14 +752,10 @@ export const coachingService = {
       );
     }
 
-    if (
-      current.status === "WAIT_APPROVAL" &&
-      !(
-        role === "admin" ||
-        (role === "supervisor" && current.approverLevel === "SUPERVISOR")
-      )
-    ) {
-      throw new ForbiddenError("Kamu tidak berwenang menolak usulan ini.");
+    if (current.status === "WAIT_APPROVAL" && role !== "admin") {
+      throw new ForbiddenError(
+        "Hanya Admin atau Super Admin yang berwenang menolak usulan pembinaan."
+      );
     }
     if (
       current.status === "WAIT_TL" &&
@@ -790,6 +788,7 @@ export const coachingService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.COACHING);
     return toCoachingCaseDto(updated, "NA");
   },
 
@@ -846,6 +845,7 @@ export const coachingService = {
       meta,
     });
 
+    invalidateCacheTags(CACHE_TAGS.COACHING);
     return toCoachingCaseDto(updated, "PENDING");
   },
 };

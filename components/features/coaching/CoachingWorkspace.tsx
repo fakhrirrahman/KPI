@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -56,6 +57,7 @@ import {
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import {
   COACHING_ACCESS_MATRIX,
   COACHING_ERROR_CODES,
@@ -159,17 +161,17 @@ export function CoachingWorkspace({
   initialData,
   canExport = false,
 }: CoachingWorkspaceProps) {
+  const router = useRouter();
   const [data, setData] = React.useState<CoachingWorkspaceData>(initialData);
 
   const availableTabs = React.useMemo<
     Array<{ key: CoachingTabKey; label: string; badge?: number }>
   >(() => {
     const r = data.actorRole;
-    const nAppr = data.cases.filter(
-      (c) =>
-        c.status === "WAIT_APPROVAL" &&
-        (r === "admin" || (r === "supervisor" && c.approverLevel === "SUPERVISOR"))
-    ).length;
+    const nAppr =
+      r === "admin"
+        ? data.cases.filter((c) => c.status === "WAIT_APPROVAL").length
+        : 0;
     const nTl = data.cases.filter((c) => c.status === "WAIT_TL").length;
     const nMineWait = data.cases.filter(
       (c) =>
@@ -203,7 +205,7 @@ export function CoachingWorkspace({
       {
         key: "appr",
         label: "Persetujuan",
-        roles: ["admin", "supervisor"],
+        roles: ["admin"],
         badge: nAppr > 0 ? nAppr : undefined,
       },
       {
@@ -353,16 +355,29 @@ export function CoachingWorkspace({
       (["tl", "supervisor"].includes(data.actorRole) &&
         data.units.length === 0));
 
-  async function refreshWorkspace() {
-    const res = await fetch("/api/coaching/workspace", { cache: "no-store" });
-    const json = (await res.json()) as {
-      ok: boolean;
-      data?: CoachingWorkspaceData;
-    };
-    if (res.ok && json.ok && json.data) {
-      setData(json.data);
+  const refreshWorkspace = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/coaching/workspace", { cache: "no-store" });
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: CoachingWorkspaceData;
+      };
+      if (res.ok && json.ok && json.data) {
+        setData(json.data);
+      }
+    } catch {
+      // Abaikan error jaringan sementara saat auto-sync
     }
-  }
+  }, []);
+
+  const handleMutationSaved = React.useCallback(async () => {
+    await refreshWorkspace();
+    router.refresh();
+  }, [refreshWorkspace, router]);
+
+  useRealtimeSync(["coaching", "personnel", "kpi-entries"], () => {
+    void refreshWorkspace();
+  });
 
   function openCaseModal(ctx: CoachingFormContext) {
     if (
@@ -1007,6 +1022,52 @@ export function CoachingWorkspace({
       {/* ================= TAB: DASHBOARD SDM ================= */}
       {activeTab === "dash" && (
         <div className="flex flex-col gap-5">
+          {data.canApprove && data.stats.waitApproval > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--pulse-red)]/35 bg-[var(--pulse-bad-bg)] px-4 py-3.5">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-[var(--pulse-red-text)]"
+                />
+                <div className="text-xs leading-relaxed text-foreground">
+                  <strong className="font-semibold">
+                    {data.stats.waitApproval} usulan pembinaan
+                  </strong>{" "}
+                  dari Leader menunggu persetujuan Admin / Super Admin sebelum
+                  diterbitkan.
+                </div>
+              </div>
+              <Button
+                type="button"
+                onClick={() => setActiveTab("appr")}
+                className="pulse-btn-primary h-9 rounded-[10px] border-0 px-3.5 text-xs"
+              >
+                Buka Antrean Persetujuan
+              </Button>
+            </div>
+          )}
+
+          {!data.canApprove &&
+            data.canCreateCoaching &&
+            data.stats.waitApproval > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-amber-500/35 bg-[var(--pulse-warn-bg)] px-4 py-3 text-xs text-foreground">
+                <span>
+                  <strong className="font-semibold">
+                    {data.stats.waitApproval} usulan pembinaan
+                  </strong>{" "}
+                  sedang menunggu persetujuan Admin / Super Admin.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setActiveTab("hist")}
+                  className="h-8 rounded-[8px] px-3 text-xs"
+                >
+                  Lihat History
+                </Button>
+              </div>
+            )}
+
           {/* Workflow & Effectiveness KPIs */}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="pulse-card p-4">
@@ -1398,8 +1459,9 @@ export function CoachingWorkspace({
               Antrean Persetujuan Pembinaan
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              BATL &amp; SP1 disetujui oleh Supervisor / Koordinator · SP2 &amp;
-              SP3 disetujui oleh Admin / HR.
+              Seluruh usulan pembinaan dari Leader (Coaching, CFS, Konseling,
+              BATL, SP1, SP2, SP3) ditinjau dan disetujui oleh Admin atau Super
+              Admin.
             </p>
           </div>
           {approvalCases.length === 0 ? (
@@ -1439,10 +1501,7 @@ export function CoachingWorkspace({
                 </TableHeader>
                 <TableBody>
                   {approvalCases.map((c) => {
-                    const canApproveRow =
-                      data.actorRole === "admin" ||
-                      (data.actorRole === "supervisor" &&
-                        c.approverLevel === "SUPERVISOR");
+                    const canApproveRow = data.actorRole === "admin";
                     return (
                       <TableRow key={c.id}>
                         <TableCell className="px-4 py-3.5 pl-5 font-mono text-xs font-bold">
@@ -1465,9 +1524,7 @@ export function CoachingWorkspace({
                           {c.proposedByName ?? c.createdByName}
                         </TableCell>
                         <TableCell className="px-4 py-3.5 text-xs font-medium text-foreground">
-                          {c.approverLevel === "ADMIN"
-                            ? "Admin / HR"
-                            : "Supervisor / Koordinator"}
+                          Admin / Super Admin
                         </TableCell>
                         <TableCell className="px-4 py-3.5 pr-5 text-right">
                           <Button
@@ -2000,7 +2057,7 @@ export function CoachingWorkspace({
         actorRole={data.actorRole}
         actorNik={data.actorNik}
         canDelete={data.canDeletePersonnel}
-        onSaved={refreshWorkspace}
+        onSaved={handleMutationSaved}
       />
 
       <CoachingCaseDialog
@@ -2013,7 +2070,7 @@ export function CoachingWorkspace({
         personnel={data.personnel}
         kpis={data.kpis}
         periods={data.periods}
-        onSaved={refreshWorkspace}
+        onSaved={handleMutationSaved}
       />
     </div>
   );

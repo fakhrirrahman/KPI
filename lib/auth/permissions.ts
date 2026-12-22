@@ -347,7 +347,7 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
     code: DEFAULT_ROLE_CODES.LEADER,
     name: "Leader",
     description:
-      "Leader unit / tim: melihat dashboard unit, trend & heatmap unit, input realisasi KPI unitnya, serta kelola data anggota & pembinaan SDM unitnya",
+      "Leader unit / tim: melihat dashboard unit, trend & heatmap unit, input realisasi KPI unitnya, serta kelola data anggota & mengajukan pembinaan SDM unitnya (menunggu persetujuan Admin / Super Admin)",
     isSystem: true,
     permissions: [
       PERMISSIONS.KPI_ENTRY_READ,
@@ -358,7 +358,6 @@ export const DEFAULT_ROLES: readonly RoleSeedDefinition[] = [
       PERMISSIONS.COACHING_READ,
       PERMISSIONS.COACHING_CREATE,
       PERMISSIONS.COACHING_NC_CREATE,
-      PERMISSIONS.COACHING_APPROVE,
       PERMISSIONS.COACHING_COMMIT,
     ],
   },

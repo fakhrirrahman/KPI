@@ -44,6 +44,7 @@ import {
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 
 const DashboardCharts = dynamic(
   () =>
@@ -281,6 +282,7 @@ export function DashboardWorkspace({
     try {
       const res = await fetch(`/api/dashboard/summary?${cacheKey}`, {
         signal: controller.signal,
+        cache: "no-store",
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -364,6 +366,13 @@ export function DashboardWorkspace({
       void fetchSummary(new URLSearchParams({ startDate, endDate }), true);
     }
   }
+
+  useRealtimeSync(
+    ["kpi-entries", "kpi-definitions", "units", "unit-groups", "periods"],
+    () => {
+      handleRefresh();
+    }
+  );
 
   const {
     summary,

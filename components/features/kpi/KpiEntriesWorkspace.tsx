@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -50,6 +51,7 @@ import {
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import {
   evaluateScoring,
   formatTierCondition,
@@ -124,6 +126,7 @@ export function KpiEntriesWorkspace({
   canCreateOrUpdate,
   canCheck,
 }: KpiEntriesWorkspaceProps) {
+  const router = useRouter();
   const [selectedPeriodId, setSelectedPeriodId] = React.useState<string>(
     initialPeriodId ? String(initialPeriodId) : periods[0] ? String(periods[0].id) : ""
   );
@@ -208,6 +211,7 @@ export function KpiEntriesWorkspace({
 
       const res = await fetch(`/api/kpi-entries?${qs.toString()}`, {
         signal: controller.signal,
+        cache: "no-store",
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -247,6 +251,11 @@ export function KpiEntriesWorkspace({
     setSelectedUnitId(value);
     void fetchEntries(selectedPeriodId, value);
   }
+
+  useRealtimeSync(["kpi-entries", "kpi-definitions", "periods"], () => {
+    entriesCacheRef.current.clear();
+    void fetchEntries(selectedPeriodId, selectedUnitId, true);
+  });
 
   const entryByDefId = React.useMemo(
     () => new Map(entries.map((e) => [e.kpiDefinitionId, e])),
@@ -384,7 +393,9 @@ export function KpiEntriesWorkspace({
         type: "success",
       });
       setEntryDialogOpen(false);
+      entriesCacheRef.current.clear();
       await fetchEntries(selectedPeriodId, selectedUnitId, true);
+      router.refresh();
     } catch (error) {
       toast.add({
         title: "Gagal menyimpan isian KPI",
@@ -433,7 +444,9 @@ export function KpiEntriesWorkspace({
         type: "success",
       });
       setCheckDialogOpen(false);
+      entriesCacheRef.current.clear();
       await fetchEntries(selectedPeriodId, selectedUnitId, true);
+      router.refresh();
     } catch (error) {
       toast.add({
         title: "Verifikasi gagal",

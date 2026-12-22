@@ -2,23 +2,23 @@ import { DEFAULT_ROLE_CODES, SUPERADMIN_ROLE_CODE } from "@/lib/auth/permissions
 import type { UserAccess } from "@/lib/auth/rbac";
 
 export const COACHING_TYPES = [
-  { key: "Coaching", label: "Coaching", months: 3, issueRank: 2, directRank: 2 },
+  { key: "Coaching", label: "Coaching", months: 3, issueRank: 2, directRank: 4 },
   {
     key: "CFS",
     label: "CFS (Coaching for Success)",
     months: 3,
     issueRank: 2,
-    directRank: 2,
+    directRank: 4,
   },
-  { key: "Konseling", label: "Konseling", months: 3, issueRank: 2, directRank: 2 },
+  { key: "Konseling", label: "Konseling", months: 3, issueRank: 2, directRank: 4 },
   {
     key: "BATL",
     label: "BATL (Berita Acara Teguran Lisan)",
     months: 6,
     issueRank: 2,
-    directRank: 3,
+    directRank: 4,
   },
-  { key: "SP1", label: "SP1", months: 6, issueRank: 2, directRank: 3 },
+  { key: "SP1", label: "SP1", months: 6, issueRank: 2, directRank: 4 },
   { key: "SP2", label: "SP2", months: 6, issueRank: 3, directRank: 4 },
   { key: "SP3", label: "SP3", months: 6, issueRank: 3, directRank: 4 },
 ] as const;
@@ -221,9 +221,9 @@ export function needsApprovalForType(
   return coachingRoleRank(role) < rule.directRank;
 }
 
-export function approverLevelForType(type: string): "SUPERVISOR" | "ADMIN" {
-  const rule = getCoachingTypeRule(type);
-  return rule.directRank >= 4 ? "ADMIN" : "SUPERVISOR";
+export function approverLevelForType(_type: string): "ADMIN" {
+  void _type;
+  return "ADMIN";
 }
 
 export function todayIsoDate(): string {
@@ -368,23 +368,23 @@ export const COACHING_ACCESS_MATRIX = [
   {
     feature: "Coaching, CFS, Konseling",
     stakeholder: "Lihat di History",
-    leader: "Terbit langsung",
-    admin: "Terbit langsung",
-    superadmin: "Terbit langsung",
+    leader: "Usulan -> persetujuan Admin / Super Admin",
+    admin: "Terbit langsung + setujui / Recon",
+    superadmin: "Terbit langsung + setujui / Recon",
   },
   {
     feature: "BATL & SP1",
     stakeholder: "Lihat di History",
-    leader: "Terbit langsung + setujui (unitnya)",
-    admin: "Terbit langsung + setujui",
-    superadmin: "Terbit langsung + setujui",
+    leader: "Usulan -> persetujuan Admin / Super Admin",
+    admin: "Terbit langsung + setujui / Recon",
+    superadmin: "Terbit langsung + setujui / Recon",
   },
   {
     feature: "SP2 & SP3",
     stakeholder: "Lihat di History",
-    leader: "Usulan -> persetujuan Admin",
-    admin: "Terbit langsung + setujui",
-    superadmin: "Terbit langsung + setujui",
+    leader: "Usulan -> persetujuan Admin / Super Admin",
+    admin: "Terbit langsung + setujui / Recon",
+    superadmin: "Terbit langsung + setujui / Recon",
   },
   {
     feature: "Isi komitmen perbaikan",

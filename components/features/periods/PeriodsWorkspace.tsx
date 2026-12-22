@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ClipboardCheck,
   Lock,
@@ -31,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 
 interface PeriodsWorkspaceProps {
   initialPeriods: PeriodDto[];
@@ -66,6 +68,7 @@ export function PeriodsWorkspace({
   initialPeriods,
   canManage,
 }: PeriodsWorkspaceProps) {
+  const router = useRouter();
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
@@ -89,13 +92,18 @@ export function PeriodsWorkspace({
   const [label, setLabel] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
 
-  async function refreshPeriods() {
-    const res = await fetch("/api/periods");
+  const refreshPeriods = React.useCallback(async () => {
+    const res = await fetch("/api/periods", { cache: "no-store" });
     const json = (await res.json()) as { ok: boolean; data?: PeriodDto[] };
     if (json.ok && json.data) {
       setPeriods(json.data);
     }
-  }
+    router.refresh();
+  }, [router]);
+
+  useRealtimeSync(["periods"], () => {
+    void refreshPeriods();
+  });
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Calculator,
@@ -43,6 +44,7 @@ import { Switch } from "@/components/ui/switch";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import {
   DIRECTION_LABELS,
   OPERATOR_LABELS,
@@ -292,6 +294,7 @@ export function ScoringMasterWorkspace({
   initialSchemes,
   canManage,
 }: ScoringMasterWorkspaceProps) {
+  const router = useRouter();
   const [schemes, setSchemes] =
     React.useState<ScoringSchemeDto[]>(initialSchemes);
   const [filterType, setFilterType] = React.useState<string>("all");
@@ -320,9 +323,9 @@ export function ScoringMasterWorkspace({
   const [simWeight, setSimWeight] = React.useState("4");
   const [simActual, setSimActual] = React.useState("");
 
-  async function refreshSchemes() {
+  const refreshSchemes = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/scoring-schemes?limit=100");
+      const res = await fetch("/api/scoring-schemes", { cache: "no-store" });
       const json = (await res.json()) as {
         ok: boolean;
         data?: ScoringSchemeDto[];
@@ -333,7 +336,11 @@ export function ScoringMasterWorkspace({
     } catch {
       // Keep current state on network failure
     }
-  }
+  }, []);
+
+  useRealtimeSync(["scoring-schemes", "kpi-definitions"], () => {
+    void refreshSchemes();
+  });
 
   function openCreate() {
     setEditing(null);
@@ -503,6 +510,7 @@ export function ScoringMasterWorkspace({
       });
       setDialogOpen(false);
       await refreshSchemes();
+      router.refresh();
     } catch {
       toast.add({ title: "Terjadi kesalahan jaringan", type: "error" });
     } finally {
@@ -544,6 +552,7 @@ export function ScoringMasterWorkspace({
 
       toast.add({ title: "Master Scoring dihapus", type: "info" });
       await refreshSchemes();
+      router.refresh();
     } catch {
       toast.add({ title: "Terjadi kesalahan jaringan", type: "error" });
     }

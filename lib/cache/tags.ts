@@ -1,4 +1,5 @@
 import { revalidateTag } from "next/cache";
+import { publishRealtimeTags } from "@/lib/realtime/events";
 
 export const CACHE_TAGS = {
   USER_ACCESS: "user-access",
@@ -9,6 +10,7 @@ export const CACHE_TAGS = {
   KPI_DEFINITIONS: "kpi-definitions",
   KPI_ENTRIES: "kpi-entries",
   PERSONNEL: "personnel",
+  COACHING: "coaching",
 } as const;
 
 export function userAccessTag(userId: number): string {
@@ -16,7 +18,7 @@ export function userAccessTag(userId: number): string {
 }
 
 export function invalidateCacheTags(...tags: string[]): void {
-  const uniqueTags = new Set(tags);
+  const uniqueTags = Array.from(new Set(tags));
   for (const tag of uniqueTags) {
     try {
       revalidateTag(tag, { expire: 0 });
@@ -24,4 +26,6 @@ export function invalidateCacheTags(...tags: string[]): void {
       // Safe no-op outside Next.js request lifecycle (e.g. CLI scripts)
     }
   }
+
+  publishRealtimeTags(uniqueTags);
 }

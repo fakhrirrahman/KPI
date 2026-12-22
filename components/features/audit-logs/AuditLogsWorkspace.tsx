@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/table";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 
 interface AuditLogsWorkspaceProps {
   initialLogs: AuditLogDto[];
@@ -143,6 +144,7 @@ export function AuditLogsWorkspace({
     try {
       const res = await fetch(`/api/audit-logs?${cacheKey}`, {
         signal: controller.signal,
+        cache: "no-store",
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -203,6 +205,33 @@ export function AuditLogsWorkspace({
     setAction(next.action);
     void loadLogs(next);
   }
+
+  useRealtimeSync(
+    [
+      "kpi-entries",
+      "kpi-definitions",
+      "scoring-schemes",
+      "coaching",
+      "personnel",
+      "units",
+      "unit-groups",
+      "periods",
+      "user-access",
+    ],
+    () => {
+      cacheRef.current.clear();
+      void loadLogs(
+        {
+          periodId,
+          entityType,
+          action,
+          page: pagination.page,
+          pageSize: pagination.pageSize,
+        },
+        true
+      );
+    }
+  );
 
   return (
     <div className="flex flex-col gap-6">

@@ -128,3 +128,15 @@ export async function getCachedAllSlimKpiEntries(): Promise<SlimKpiEntryRow[]> {
     "isChecked"
   ).all();
 }
+
+export async function getCachedPendingCoachingApprovalsCount(): Promise<number> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.COACHING);
+
+  const result = await db.orm.public.CoachingCase.where({
+    status: "WAIT_APPROVAL",
+  }).aggregate((agg) => ({ total: agg.count() }));
+
+  return Number(result.total ?? 0);
+}

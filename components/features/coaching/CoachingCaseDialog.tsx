@@ -230,8 +230,8 @@ export function CoachingCaseDialog({
   const requiresApproval = !readOnly && !isNcLite && needsApprovalForType(actorRole, type);
   const approverText =
     approverLevelForType(type) === "ADMIN"
-      ? "Admin / HR"
-      : "Supervisor / Koordinator";
+      ? "Admin / Super Admin"
+      : "Admin / Super Admin";
 
   function handleAutoFillFromKpi() {
     if (!selectedKpi) return;
@@ -648,8 +648,9 @@ export function CoachingCaseDialog({
 
             {requiresApproval && (
               <div className="pulse-chip-warn rounded-lg px-3 py-2 text-xs font-medium">
-                Jenis <strong>{type}</strong> memerlukan persetujuan{" "}
-                <strong>{approverText}</strong> sebelum masuk tahap komitmen.
+                Usulan pembinaan <strong>{type}</strong> dari Leader akan masuk
+                antrean persetujuan <strong>{approverText}</strong> sebelum
+                sanksi diterbitkan &amp; masuk tahap komitmen.
               </div>
             )}
 
@@ -956,7 +957,9 @@ export function CoachingCaseDialog({
                       ? "Simpan Komitmen"
                       : mode === "nc"
                         ? "Kirim Temuan NC"
-                        : "Simpan Pembinaan"}
+                        : requiresApproval
+                          ? "Ajukan untuk Persetujuan"
+                          : "Simpan Pembinaan"}
                 </Button>
               )}
             </div>

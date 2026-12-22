@@ -1,7 +1,7 @@
 # PRD — NSOC PULSE (KPI, SLA & People Coaching Control Center)
 
 > **Dokumen Sumber Kebenaran Produk (Single Source of Truth)**  
-> Versi: `2.1` · Terakhir diperbarui: `2026-12-18`  
+> Versi: `2.2` · Terakhir diperbarui: `2026-12-22`  
 > Notion Project Home: https://app.notion.com/p/439b89b80ab781aa8debffdaaa1a672a?pvs=204  
 > Target: Referensi permanen untuk tim produk, developer, dan AI coding agent agar tidak perlu memindai ulang seluruh codebase pada setiap sesi.
 
@@ -26,7 +26,7 @@
 - **Typography & Brand**: Self-hosted `Poppins` (`--font-sans`) + `Geist Mono` (`--font-mono`) di `public/fonts/`; logo resmi NSOC di `public/images/nsoc.png` & `public/images/nsoc-light.png`.
 - **Database & Migration**: PostgreSQL + Prisma ORM 8 (`@prisma/orm-postgres`).
   - SOP perubahan skema: Edit `prisma/contract.prisma` -> `bun run contract:emit` -> `bun run db:migrate:plan -- --name <nama>` -> `bun run db:migrate`.
-- **Caching**: Next.js 16 `"use cache"` + `cacheLife("minutes")` + `cacheTag(...)` di `lib/cache/tags.ts`, `lib/db/queries/master-cache.ts`, dan `lib/auth/rbac.ts`, dengan invalidasi `revalidateTag(tag, { expire: 0 })` di setiap mutation service.
+- **Caching & Keamanan API**: Next.js 16 `"use cache"` + `cacheLife("minutes")` + `cacheTag(...)` di `lib/cache/tags.ts`, `lib/db/queries/master-cache.ts`, dan `lib/auth/rbac.ts`, dengan invalidasi `revalidateTag(tag, { expire: 0 })` di setiap mutation service. Seluruh endpoint REST API dilindungi sliding-window rate limiter (`lib/rate-limit.ts` & `app/api/_http/rate-limit.ts`: 5× gagal login/15 menit per akun+IP, 15 req/15 menit login per IP, 60 req/menit mutasi, 180 req/menit baca, pengecualian `/api/health`).
 - **REST API Pattern**: Single catch-all `app/api/[[...route]]/route.ts` -> `app/api/routes.ts` -> `app/api/<feature>/{routes,controller,service,repository,payload}/`.
 
 ---
@@ -93,7 +93,7 @@ Terdapat **31 permissions** dan **4 system roles** (`lib/auth/permissions.ts`):
 |---|---|---|---|
 | **Super Admin** (`superadmin`) | Semua unit & seluruh sistem | Semua 31 permission | Semua menu |
 | **Admin** (`admin`) | Semua unit | Users (read/create/update), Roles (read), Units (read/manage), Periods (read/manage), Master KPI & Scoring (read/manage), KPI Entry (read/create/update/check/delete), Audit Log (read), Reports (read/export), Settings (read/update), Personnel & Coaching (read/manage/create/nc_create/approve/commit) | Semua menu (tanpa hapus user & kelola role) |
-| **Leader** (`leader`) | Hanya unit yang ditetapkan (`allowedUnitIds`) | KPI Entry (read/create/update), Personnel (read/manage), Coaching (read/create/nc_create/approve/commit) | Ringkasan Eksekutif, KPI Scorecard L1/L2 (sesuai level unitnya), Trend & Heatmap, Input KPI, Pembinaan SDM |
+| **Leader** (`leader`) | Hanya unit yang ditetapkan (`allowedUnitIds`) | KPI Entry (read/create/update), Personnel (read/manage), Coaching (read/create/nc_create/commit) | Ringkasan Eksekutif, KPI Scorecard L1/L2 (sesuai level unitnya), Trend & Heatmap, Input KPI, Pembinaan SDM |
 | **Stakeholder** (`stakeholder`) | Semua unit (`hasAllUnitsAccess`) | `reports:read`, `personnel:read`, `coaching:read` (read-only) | Ringkasan Eksekutif, Wallboard, KPI Scorecard L1, KPI Scorecard L2, Trend & Heatmap, Pembinaan SDM (tanpa export/input/ubah) |
 
 - **Kredensial Seed Default (4 akun, 1 per role)**: `superadmin@kpi.local` (`superadmin`), `admin@kpi.local` (`admin`), `leader@kpi.local` (`leader`, default unit `L1_NIM`, grup/unit dapat diatur oleh Admin di `/users`), dan `stakeholder@kpi.local` (`stakeholder`) dengan password dari `SEED_ACCOUNT_PASSWORD` / `SEED_SUPERADMIN_PASSWORD` di `.env` (fallback `ChangeMe123!`).
@@ -113,7 +113,7 @@ Terdapat **31 permissions** dan **4 system roles** (`lib/auth/permissions.ts`):
    - **Data Anggota**: CRUD anggota (`NIK`, Nama, Jabatan, Unit, NIK TL, NIK Supervisor), Download Template CSV & Import CSV massal, pagination.
    - **Dashboard SDM**: 4 kartu ringkasan + metrik workflow, tabel **Keterkaitan KPI ↔ SDM**, daftar sanksi aktif, grafik **Tren Pembinaan vs Indeks KPI**.
    - **Temuan Eksternal (NC)**: input temuan `NCxxxx`, validasi TL atau kembalikan (*Recon*).
-   - **Persetujuan**: antrean approval `BATL/SP1` (Leader) & `SP2/SP3` (Admin/Super Admin).
+   - **Persetujuan**: seluruh usulan pembinaan dari Leader (`Coaching`, `CFS`, `Konseling`, `BATL`, `SP1`, `SP2`, `SP3`) masuk antrean `WAIT_APPROVAL` untuk ditinjau (`Setujui` / `Recon`) oleh **Admin atau Super Admin**, dilengkapi badge jumlah antrean langsung di menu sidebar **Pembinaan SDM** & banner aksi di Dashboard SDM.
    - **History Pembinaan**: filter Jenis/Status, indikator **Efektivitas** (*KPI Membaik* / *Belum Membaik* / *Menunggu Periode Berikut*), Export CSV.
    - **Pembinaan Saya**: status sanksi aktif, tanggal pemutihan, form isi komitmen.
    - **Kode Kategori (`401`–`411` + masa pemutihan 3/6 bulan)** & **Matriks Hak Akses**.

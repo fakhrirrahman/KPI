@@ -42,6 +42,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/toast";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 
 interface NavItem {
   title: string;
@@ -185,6 +186,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   permissions?: readonly string[];
   isSuperadmin?: boolean;
   scorecardLevels?: readonly ScorecardLevel[];
+  pendingCoachingApprovals?: number;
   userName?: string;
   userRoleLabel?: string;
 }
@@ -203,6 +205,7 @@ export function AppSidebar({
   permissions = [],
   isSuperadmin = false,
   scorecardLevels = [],
+  pendingCoachingApprovals = 0,
   userName = "Pengguna",
   userRoleLabel = "Operator",
   ...props
@@ -211,6 +214,17 @@ export function AppSidebar({
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+
+  const canApproveCoaching =
+    isSuperadmin || permissions.includes(PERMISSIONS.COACHING_APPROVE);
+
+  useRealtimeSync(
+    canApproveCoaching ? ["coaching", "user-access"] : ["user-access"],
+    () => {
+      router.refresh();
+    },
+    { debounceMs: 250 }
+  );
 
   const visibleGroups = navGroups
     .map((group) => ({
@@ -320,6 +334,11 @@ export function AppSidebar({
                     );
                   }
 
+                  const badgeCount =
+                    item.href === "/coaching" && pendingCoachingApprovals > 0
+                      ? pendingCoachingApprovals
+                      : 0;
+
                   return (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
@@ -330,11 +349,29 @@ export function AppSidebar({
                           />
                         }
                         isActive={isActive}
-                        tooltip={item.title}
+                        tooltip={
+                          badgeCount > 0
+                            ? `${item.title} (${badgeCount} menunggu persetujuan)`
+                            : item.title
+                        }
                         className="relative h-11 rounded-[10px] px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:bg-[var(--pulse-bad-bg)] data-[active=true]:font-semibold data-[active=true]:text-[var(--pulse-bad-text)] before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-sm before:bg-[var(--pulse-red)] before:opacity-0 data-[active=true]:before:opacity-100 sm:h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:before:-left-2"
                       >
                         <item.icon aria-hidden="true" className="size-[18px]" />
-                        <span>{item.title}</span>
+                        <span className="truncate">{item.title}</span>
+                        {badgeCount > 0 && (
+                          <>
+                            <span
+                              aria-label={`${badgeCount} menunggu persetujuan`}
+                              className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--pulse-red)] px-1.5 py-0.5 font-mono text-[10.5px] leading-none font-bold text-white tabular-nums group-data-[collapsible=icon]:hidden"
+                            >
+                              {badgeCount > 99 ? "99+" : badgeCount}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="absolute top-2 right-2 hidden size-2 rounded-full bg-[var(--pulse-red)] group-data-[collapsible=icon]:block"
+                            />
+                          </>
+                        )}
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
